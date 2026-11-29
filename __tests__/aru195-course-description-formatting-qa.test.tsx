@@ -113,6 +113,21 @@ describe('AC 7: descriptions saved before this story', () => {
     expect(screen.getByTestId('course-description-preview', hidden)).toHaveTextContent(text, { exact: true });
   });
 
+  // Reproduction for the bug "underscores inside words disappear" (found in ARU-195 QA): fails until it is decided.
+  it.each([
+    'Use snake_case_names here',
+    'Join https://t.me/sham_school_bot today',
+    'Open __init__.py first',
+    'Write to maths_club_2026@example.kz',
+  ])('underscores inside a word stay: "%s" reads the same on details and on the card', async (text) => {
+    setStore(fakeStore('S2', { courses: [withDescription(text)] }));
+    const details = await render(<CourseDetailScreen />);
+    expect(screen.getByTestId('markdown')).toHaveTextContent(text, { exact: true });
+    await details.unmount();
+    await render(<CourseCard course={withDescription(text)} />);
+    expect(screen.getByTestId('course-description-preview', hidden)).toHaveTextContent(text, { exact: true });
+  });
+
   it('keeps line breaks, and several blank lines show as one paragraph gap', async () => {
     setStore(fakeStore('S2', { courses: [withDescription('One\nTwo\n\n\n\nThree')] }));
     await render(<CourseDetailScreen />);
