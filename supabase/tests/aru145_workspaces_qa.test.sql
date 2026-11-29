@@ -67,6 +67,16 @@ insert into homework (id, student_id, course_id, assignment_id, title, photo_pat
 set session_replication_role = origin;
 -- ARU-191: a second photo of W2's homework (the guard sets its workspace from the homework).
 insert into homework_files (homework_id, path, position) values (t.x('XH'), t.x('XS') || '/' || t.x('XH') || '/2.jpg', 2);
+-- ARU-192: a W2 homework with a PDF (the guard sets the PDF row's workspace from the homework).
+set session_replication_role = replica;
+insert into homework_assignments (id, meeting_id, course_id, title, created_by, workspace_id)
+  values (t.x('XA2'), t.x('XMS'), t.x('XC'), 'Xassignment 2', t.x('XM'), t.x('W2'));
+insert into homework (id, student_id, course_id, assignment_id, title, status, workspace_id)
+  values (t.x('XHP'), t.x('XS'), t.x('XC'), t.x('XA2'), 'Xhomework pdf', 'submitted', t.x('W2'));
+set session_replication_role = origin;
+insert into storage.objects (bucket_id, name, owner, metadata)
+  values ('homework-files', t.x('XS') || '/' || t.x('XHP') || '/file.pdf', t.x('XS'), '{"size": 100}');
+insert into homework_pdfs (homework_id, path, name) values (t.x('XHP'), t.x('XS') || '/' || t.x('XHP') || '/file.pdf', 'X.pdf');
 -- ARU-193: a reminder for W2's homework (the guard sets its workspace from the course).
 insert into homework_reminders (assignment_id, course_id, sent_by) values (t.x('XA'), t.x('XC'), t.x('XM'));
 insert into meeting_attendance (meeting_id, user_id) values (t.x('XMT'), t.x('XS'));
@@ -104,8 +114,8 @@ insert into material_files (id, author_id, name, storage_path, size_bytes, cours
   values (t.x('AF'), t.id('M'), 'A pdf', t.id('M') || '/' || t.x('AF') || '.pdf', 100, t.id('A'), true);
 
 -- Every W2 row was set to W2 by the guard (no row defaults to the oldest workspace).
-select t.eq((select count(*) from information_schema.columns c where c.table_schema = 'public' and c.column_name = 'workspace_id'), 27::bigint,
-  'data: 27 workspace-scoped tables (23 + profiles; content_reports since ARU-158; push_devices and notification_settings since ARU-166; telegram_links dropped by ARU-171; homework_files since ARU-191; homework_reminders since ARU-193)');
+select t.eq((select count(*) from information_schema.columns c where c.table_schema = 'public' and c.column_name = 'workspace_id'), 28::bigint,
+  'data: 28 workspace-scoped tables (23 + profiles; content_reports since ARU-158; push_devices and notification_settings since ARU-166; telegram_links dropped by ARU-171; homework_files since ARU-191; homework_reminders since ARU-193; homework_pdfs since ARU-192)');
 do $$
 declare r record; n bigint; missing text := '';
 begin
@@ -148,7 +158,7 @@ select t.xlogin('XT');
 select t.eq((select count(*) from profiles where workspace_id <> t.x('W2')), 0::bigint, 'AC5 W2 teacher: no first-workspace account');
 select t.eq((select count(*) from homework) + (select count(*) from course_meetings where course_id = t.id('A'))
   + (select count(*) from material_files where id = t.x('AF')) + (select count(*) from notification_settings where user_id = t.id('T')),
-  1::bigint, 'AC5 W2 teacher: only W2''s homework; no meeting, PDF or notification settings of the first workspace');
+  2::bigint, 'AC5 W2 teacher: only W2''s 2 homework (photo, and ARU-192''s PDF one); no meeting, PDF or notification settings of the first workspace');
 select t.eq((select count(*) from storage.objects where name like t.id('S1') || '/%'), 0::bigint, 'AC6 W2 teacher: no first-workspace homework photo');
 select t.ok(not exists (select 1 from access_requests() where id = t.x('P1')), 'AC9 W2 teacher: the first workspace''s waiting account is not listed');
 reset role;

@@ -376,6 +376,16 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    `remind_missing_homework()`, all for the teacher, the course owner and mentors who aren't listeners of the course.
    Changes no existing table, policy or row. Then deploy the new `homework-reminder-notifications` Edge Function, see
    [Homework reminders](#homework-reminders-aru-193)),
+   `0084_homework_pdf.sql` (ARU-192: a homework has photos or one PDF. Adds the private bucket `homework-files` (PDF
+   only, 25 MB), `homework_pdfs` (homework, path `<uid>/<homework id>/file.pdf`, name, size taken from Storage,
+   workspace; readable with its homework, workspace-guarded) and `homework.pdf_removed_at` (set only by the daily job).
+   `submit_homework(...)` gets optional `pdf_path` / `pdf_name` (older six-argument calls still work); triggers refuse
+   photos together with a PDF (`sham:homework_photos_or_pdf`), a PDF outside the sender's folder
+   (`sham:homework_pdf_not_yours`) and one that isn't in Storage (`sham:homework_pdf_missing`). Every place that
+   covers the `homework` bucket gets a `homework-files` twin: storage policies, hidden-course and workspace rules,
+   listener / course / discipline / account / workspace clean-up, the daily job and the ZIP. **Apply it together with
+   redeploying `homework-photos-zip` and `photo-deletion`**: `homework_photos_for_zip()` changes its return type, so a
+   ZIP request between the two steps fails),
    `0085_daily_homework_reminder.sql` (ARU-199: one push a day at 18:00 the user's own time with the homework they
    still have to send and the homework waiting for them to check. Adds `profiles.time_zone` (saved by the app; an
    unknown name is refused), the `notify_daily_homework` switch (on for everyone) with `daily_homework` in

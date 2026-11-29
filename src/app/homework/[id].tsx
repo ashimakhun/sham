@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Linking, Pressable, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 
@@ -10,12 +10,13 @@ import { PhotoPreview } from '@/components/PhotoPreview';
 
 import { Button, Card, EmptyState, ErrorText, Field, StatusBadge, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
+import { formatSize, OPEN_FAILED, shortFileName } from '@/lib/files';
 import { homeworkPhotos } from '@/lib/photo';
 import { canCheckHomework } from '@/lib/roles';
 import { useStore } from '@/lib/store';
 import { useAction } from '@/lib/useAction';
 import { colors, formatDate, formatDateTime } from '@/lib/theme';
-import type { HomeworkPhoto } from '@/lib/types';
+import type { HomeworkPdf, HomeworkPhoto } from '@/lib/types';
 
 export default function HomeworkDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -101,6 +102,23 @@ export default function HomeworkDetailScreen() {
               onOpen={() => setPreviewPath(photo.path)}
             />
           ))}
+          {item.pdf ? <HomeworkPdfRow pdf={item.pdf} /> : null}
+          {!item.pdf && item.pdfRemovedAt ? (
+            // ARU-192 AC 8: the daily job removed the PDF.
+            <View
+              testID="homework-pdf-removed"
+              style={{
+                width: '100%',
+                minHeight: 56,
+                borderRadius: 10,
+                backgroundColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 12,
+              }}>
+              <Text style={styles.muted}>{t('homework.fileRemoved')}</Text>
+            </View>
+          ) : null}
         </Card>
 
         {item.status === 'checked' && (
@@ -201,5 +219,65 @@ function HomeworkPhotoTile({
         </View>
       )}
     </Pressable>
+  );
+}
+
+/**
+ * ARU-192 AC 6: the homework's PDF as a row with its name and size. A tap opens it in the phone's viewer or browser
+ * (a new tab on web) with a fresh 60-second link, as materials PDFs open; a link that can't be made or opened shows
+ * files.openFailed.
+ */
+function HomeworkPdfRow({ pdf }: { pdf: HomeworkPdf }) {
+  const { getHomeworkPdfUrl } = useStore();
+  const { t, lang } = useI18n();
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function open() {
+    if (opening) return;
+    setOpening(true);
+    setError(null);
+    try {
+      await Linking.openURL(await getHomeworkPdfUrl(pdf.path));
+    } catch {
+      setError(OPEN_FAILED);
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable
+        testID="homework-pdf"
+        accessibilityRole="button"
+        accessibilityLabel={t('homework.openPdfNamed', { name: pdf.name })}
+        accessibilityState={{ busy: opening, disabled: opening }}
+        disabled={opening}
+        onPress={() => void open()}
+        style={({ pressed }) => [
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            minHeight: 44,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+          },
+          pressed && { opacity: 0.7 },
+        ]}>
+        {/* ARU-211: the size is always shown. The name is shortened instead (shortFileName), and the text has no line
+            limit, so nothing after the name can be cut off on a narrow phone. */}
+        <Text testID="homework-pdf-name-size" style={[styles.body, { flex: 1, minWidth: 0 }]}>
+          {`📎 ${shortFileName(pdf.name)} · ${formatSize(pdf.size, lang)}`}
+        </Text>
+        <Text style={[styles.linkText, { color: colors.primary }]}>{opening ? t('files.opening') : t('files.openPdf')}</Text>
+      </Pressable>
+      <ErrorText error={error} />
+    </View>
   );
 }
