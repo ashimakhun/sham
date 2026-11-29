@@ -16,7 +16,27 @@ jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
-const month = localMonth();
+// ARU-206: a fixed device date inside the payment period (1-28). With the real clock the Profile's "Unpaid this
+// month" block is hidden on the 29th-31st (no course is in its period then, ARU-66 AC 3), so the test failed on
+// those days. Only Date is replaced; timers stay real.
+const NOW = new Date(2026, 10, 15, 12, 0).getTime();
+const REAL_TIMERS = [
+  'hrtime',
+  'nextTick',
+  'performance',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'setImmediate',
+  'clearImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+] as const;
+const month = localMonth(NOW);
 const accountantN: User = { ...users.N, isAccountant: true };
 const all = Object.values({ ...users, N: accountantN });
 const billing: CourseBilling = { courseId: 'A', startDay: 1, endDay: 28, selectedById: 'N', selectedAt: '2026-11-01T10:00:00.000Z' };
@@ -43,8 +63,10 @@ const paid = { courseId: 'A', userId: 'S1', month, markedById: 'N', markedAt: '2
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.useFakeTimers({ now: NOW, doNotFake: [...REAL_TIMERS] });
   params.id = 'A';
 });
+afterEach(() => jest.useRealTimers());
 
 it('AC 10: Exempt hides the waiting request; Clear exempt shows it again', async () => {
   setStore(staff({ paymentExemptions: [{ courseId: 'A', userId: 'S1' }] }));

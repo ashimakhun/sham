@@ -77,7 +77,10 @@ const inApp = (ui: React.ReactElement) => (
   <LanguageProvider>{ui}</LanguageProvider>
 );
 
-const month = localMonth();
+// ARU-206: a fixed device date inside the payment period (1-28). With the real clock the Profile's "Unpaid this
+// month" block is hidden on the 29th-31st, so the two "Profile accountant blocks" cases passed without checking it.
+const NOW = new Date(2026, 10, 15, 12, 0).getTime();
+const month = localMonth(NOW);
 const accountant = (u: User): User => ({ ...u, isAccountant: true });
 
 const post: Material = {
@@ -257,10 +260,13 @@ const cyrillic = () =>
       text !== "Русский",
   );
 
+let clock: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
+  clock = jest.spyOn(Date, "now").mockReturnValue(NOW);
   for (const k of Object.keys(params)) delete params[k as keyof typeof params];
 });
+afterEach(() => clock.mockRestore());
 
 type Case = [
   string,
