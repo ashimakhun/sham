@@ -1,8 +1,8 @@
 /**
  * @jest-environment node
  */
-// ARU-192 AC 8 / AC 9: homework PDFs in the ZIP and the daily job. A ZIP part holds at most 50 files and 100 MB of PDFs
-// (one split, shared by the app and the function); the GET streams the ZIP, one file in memory at a time; a PDF is
+// ARU-192 AC 8 / AC 9: homework PDFs in the ZIP and the daily job. A ZIP part holds at most 50 files and 50 MB of PDFs
+// (ARU-212: it was 100 MB; one split, shared by the app and the function); the GET streams the ZIP, one file at a time; a PDF is
 // named like its homework's photos with ".pdf" and comes from the homework-files bucket; the daily job sweeps PDFs too.
 import { zipEntries } from '../../../src/lib/photoRetention';
 import type { Homework } from '../../../src/lib/types';
@@ -44,23 +44,43 @@ const asHomework = (r: ZipPhoto): Homework => ({
 });
 
 describe('AC 9: the split', () => {
-  // AC 9's rule: 3 × 25 MB = 75 MB fits the 100 MB budget, so 3 PDFs + 10 photos are one part of 13; a 5th PDF
-  // (125 MB) needs a 2nd part. The app (zipEntries) and the function (pickPhotos) give the same parts.
-  it('3 × 25 MB PDFs + 10 photos: one part; 5 PDFs + 10 photos: 2 parts; the app and the function agree', () => {
+  // AC 9 as revised by ARU-212: 50 MB of PDFs per part. 3 × 25 MB + 10 photos are 2 parts (2 PDFs, then 1 PDF and the
+  // 10 photos, in the existing order); 5 PDFs are 3 parts of 2, 2 and 1. The app (zipEntries) and the function
+  // (pickPhotos) give the same parts.
+  it('3 × 25 MB PDFs + 10 photos: 2 parts; 5 PDFs + 10 photos: 3 parts; the app and the function agree', () => {
     const list = [row(1, 25), row(2, 25), row(3, 25), ...Array.from({ length: 10 }, (_, i) => row(10 + i))];
-    expect(splitZipParts(list).map((p) => p.length)).toEqual([13]);
-    expect(pickPhotos(list)).toHaveLength(13);
+    const two = splitZipParts(list);
+    expect(two.map((p) => p.length)).toEqual([2, 11]);
+    expect(two[0].map((p) => p.kind)).toEqual(['pdf', 'pdf']);
+    expect(two[1].map((p) => p.kind)).toEqual(['pdf', ...Array.from({ length: 10 }, () => 'photo')]);
+    expect(pickPhotos(list)).toBeNull();
+    expect(pickPhotos(list, 'A', 1)).toEqual(two[0]);
+    expect(pickPhotos(list, 'A', 2)).toEqual(two[1]);
     const more = [...list, row(30, 25), row(31, 25)];
     const parts = splitZipParts(more);
-    expect(parts.map((p) => p.length)).toEqual([14, 1]);
+    expect(parts.map((p) => p.length)).toEqual([2, 12, 1]);
     expect(pickPhotos(more)).toBeNull();
     expect(pickPhotos(more, 'A', 1)).toEqual(parts[0]);
     expect(pickPhotos(more, 'A', 2)).toEqual(parts[1]);
-    expect(pickPhotos(more, 'A', 3)).toBeNull();
+    expect(pickPhotos(more, 'A', 3)).toEqual(parts[2]);
+    expect(pickPhotos(more, 'A', 4)).toBeNull();
     expect(zipEntries(more.map(asHomework), () => 'Algebra').map((e) => [e.part, e.parts, e.count, !!e.pdf])).toEqual([
-      [1, 2, 14, true],
-      [2, 2, 1, true],
+      [1, 3, 2, true],
+      [2, 3, 12, true],
+      [3, 3, 1, true],
     ]);
+  });
+
+  it('ARU-212: five 25 MB PDFs are parts of 2, 2 and 1; 20 + 20 + 20 MB are 2 parts; 2 × 25 MB are one', () => {
+    const five = [1, 2, 3, 4, 5].map((n) => row(n, 25));
+    expect(splitZipParts(five).map((p) => p.length)).toEqual([2, 2, 1]);
+    expect(zipEntries(five.map(asHomework), () => 'Algebra').map((e) => [e.part, e.parts, e.count, !!e.pdf])).toEqual([
+      [1, 3, 2, true],
+      [2, 3, 2, true],
+      [3, 3, 1, true],
+    ]);
+    expect(splitZipParts([row(1, 20), row(2, 20), row(3, 20)]).map((p) => p.length)).toEqual([2, 1]);
+    expect(splitZipParts([row(1, 25), row(2, 25)]).map((p) => p.length)).toEqual([2]);
   });
 
   it('60 photos: parts of 50 and 10, as before', () => {
@@ -74,18 +94,26 @@ describe('AC 9: the split', () => {
 
   it('photos never count toward the PDF budget; a part closes before the PDF that would break it', () => {
     expect(PHOTO_ZIP_MAX).toBe(50);
-    expect(PDF_ZIP_MAX_BYTES).toBe(100 * MB);
+    // ARU-212: 50 MB (it was 100 MB).
+    expect(PDF_ZIP_MAX_BYTES).toBe(50 * MB);
     const big = Array.from({ length: 49 }, (_, i) => ({ kind: 'photo', size: 9 * MB, i }));
     expect(splitZipParts(big)).toHaveLength(1);
-    expect(splitZipParts([{ kind: 'pdf', size: 60 * MB }, { kind: 'pdf', size: 41 * MB }]).map((p) => p.length)).toEqual([1, 1]);
-    expect(splitZipParts([{ kind: 'pdf', size: 60 * MB }, { kind: 'pdf', size: 40 * MB }]).map((p) => p.length)).toEqual([2]);
+    // 2 PDFs and 48 photos of any size: one part (the worst case the function serves).
+    expect(splitZipParts([{ kind: 'pdf', size: 25 * MB }, { kind: 'pdf', size: 25 * MB }, ...big.slice(0, 48)])).toHaveLength(1);
+    expect(splitZipParts([{ kind: 'pdf', size: 30 * MB }, { kind: 'pdf', size: 21 * MB }]).map((p) => p.length)).toEqual([1, 1]);
+    expect(splitZipParts([{ kind: 'pdf', size: 30 * MB }, { kind: 'pdf', size: 20 * MB }]).map((p) => p.length)).toEqual([2]);
+    expect(splitZipParts([{ kind: 'pdf', size: 30 * MB }, { kind: 'pdf', size: 20 * MB + 1 }]).map((p) => p.length)).toEqual([1, 1]);
     expect(splitZipParts([])).toEqual([]);
   });
 
   it('a single ZIP is offered only when everything fits one part', () => {
-    expect(pickPhotos([row(1, 25), row(2, 25), row(3, 25), row(4, 25)])).toHaveLength(4);
-    expect(pickPhotos([row(1, 25), row(2, 25), row(3, 25), row(4, 25), row(5)])).toHaveLength(5);
-    expect(pickPhotos([row(1, 25), row(2, 25), row(3, 25), row(4, 25), row(5, 1)])).toBeNull();
+    // ARU-212: at most 50 files and 50 MB of PDFs.
+    expect(pickPhotos([row(1, 25), row(2, 25)])).toHaveLength(2);
+    expect(pickPhotos([row(1, 25), row(2, 25), row(5)])).toHaveLength(3);
+    expect(pickPhotos([row(1, 25), row(2, 25), ...Array.from({ length: 48 }, (_, i) => row(10 + i))])).toHaveLength(50);
+    expect(pickPhotos([row(1, 25), row(2, 25), ...Array.from({ length: 49 }, (_, i) => row(10 + i))])).toBeNull();
+    expect(pickPhotos([row(1, 25), row(2, 25), row(5, 1)])).toBeNull();
+    expect(pickPhotos([row(1, 20), row(2, 20), row(3, 20)])).toBeNull();
   });
 });
 
@@ -181,7 +209,8 @@ describe('AC 9: the streamed ZIP', () => {
     expect(most).toBe(1);
   });
 
-  it('analysis note 3: CRC-32 over a 100 MB part stays well within the Edge Function CPU limit', () => {
+  // ARU-212: a part now holds at most 50 MB of PDFs; 100 MB is kept here as the harder case.
+  it('analysis note 3: CRC-32 over 100 MB (twice a part\'s PDF budget) stays well within the Edge Function CPU limit', () => {
     const data = new Uint8Array(100 * MB);
     for (let i = 0; i < data.length; i += 4096) data[i] = i & 0xff;
     const t0 = Date.now();
@@ -198,6 +227,7 @@ type Link = { tokenHash: string; userId: string; homeworkIds: string[]; photoPat
 function setup(rows: ZipPhoto[], missing: string[] = []) {
   const links: Link[] = [];
   const downloads: [string, string | undefined][] = [];
+  const sizes: (number | null | undefined)[] = [];
   let n = 0;
   const d: PhotoZipDeps = {
     userFromToken: async () => ({ id: 'u-me' }),
@@ -211,8 +241,9 @@ function setup(rows: ZipPhoto[], missing: string[] = []) {
       l.used = true;
       return { userId: l.userId, homeworkIds: l.homeworkIds, photoPaths: l.photoPaths };
     },
-    download: async (path, kind) => {
+    download: async (path, kind, size) => {
       downloads.push([path, kind]);
+      sizes.push(size);
       return missing.includes(path) ? null : new TextEncoder().encode(`bytes of ${path}`);
     },
     newToken: () => `tok${++n}`,
@@ -220,7 +251,7 @@ function setup(rows: ZipPhoto[], missing: string[] = []) {
     functionUrl: FN,
     now: () => new Date('2026-11-08T10:00:00Z'),
   };
-  return { d, links, downloads };
+  return { d, links, downloads, sizes };
 }
 const post = (body: unknown = {}) =>
   new Request(FN, { method: 'POST', headers: { authorization: 'Bearer jwt-me' }, body: JSON.stringify(body) });
@@ -262,8 +293,41 @@ describe('AC 9: the function', () => {
     const res = await handlePhotoZipRequest(post(), setup(five).d);
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe('by_course');
+    // ARU-212 (50 MB of PDFs per part): parts of 2, 2 and 1.
     const part2 = await handlePhotoZipRequest(post({ courseId: 'A', part: 2 }), setup(five).d);
-    expect((await part2.json()).count).toBe(1);
+    expect((await part2.json()).count).toBe(2);
+    const part3 = await handlePhotoZipRequest(post({ courseId: 'A', part: 3 }), setup(five).d);
+    expect((await part3.json()).count).toBe(1);
+    expect((await handlePhotoZipRequest(post({ courseId: 'A', part: 4 }), setup(five).d)).status).toBe(404);
+  });
+
+  it('ARU-212: 3 × 20 MB PDFs answer by_course; 2 × 25 MB PDFs and 48 photos are one ZIP of 50', async () => {
+    const res = await handlePhotoZipRequest(post(), setup([row(1, 20), row(2, 20), row(3, 20)]).d);
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('by_course');
+    const full = [row(1, 25), row(2, 25), ...Array.from({ length: 48 }, (_, i) => row(10 + i))];
+    const ok = await handlePhotoZipRequest(post(), setup(full).d);
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).count).toBe(50);
+  });
+
+  it('ARU-212: a link made before the change, for 4 × 25 MB PDFs, still downloads all four (the GET doesn\'t split again)', async () => {
+    const rows = [row(1, 25), row(2, 25), row(3, 25), row(4, 25)];
+    const { d, links } = setup(rows);
+    // What the 100 MB budget saved: one link holding all four paths.
+    links.push({ tokenHash: 'hash:old', userId: 'u-me', homeworkIds: rows.map((r) => r.homework_id), photoPaths: rows.map((r) => r.photo_path) });
+    const res = await handlePhotoZipRequest(new Request(`${FN}?token=old`), d);
+    expect(res.status).toBe(200);
+    const entries = unzip(new Uint8Array(await res.arrayBuffer()));
+    expect(entries).toHaveLength(4);
+    expect(entries.every((e) => e.name.endsWith('.pdf'))).toBe(true);
+  });
+
+  it('ARU-212: the download is told a PDF\'s stored size (to make one buffer of that size); a photo has none', async () => {
+    const { d, sizes } = setup([row(1, 2), row(2), row(3, undefined, { kind: 'pdf', size: null, photo_path: 'u-me/h3/file.pdf' })]);
+    const { url } = await (await handlePhotoZipRequest(post(), d)).json();
+    await (await handlePhotoZipRequest(new Request(url), d)).arrayBuffer();
+    expect(sizes).toEqual([2 * MB, null, null]);
   });
 });
 

@@ -7,8 +7,10 @@
 //       without using the link. A used, expired or unknown link answers 410 with no files.
 // Only the token's user is ever served: the body can't name another user, and the GET re-reads that user's photos, so
 // homework they can no longer read is left out (AC 7). Nothing is deleted or changed (AC 10).
-// ARU-192: the user's homework PDFs come too. A part holds at most 50 files and 100 MB of PDFs (splitZipParts(), shared
-// with the app), and the GET streams the ZIP, one file in memory at a time (zipStream()).
+// ARU-192: the user's homework PDFs come too. A part holds at most 50 files and 50 MB of PDFs (ARU-212; splitZipParts(),
+// shared with the app). The GET streams the ZIP (zipStream()): the next file is downloaded only after the previous one
+// was handed to the response, and `download` holds a file's bytes once (ARU-212, storage-download.ts). The GET serves
+// the link's stored paths and doesn't split again, so a link made for a bigger part still downloads all its files.
 // No Deno-only imports, so Jest can test it.
 
 import { PHOTO_ZIP_MAX, splitZipParts } from './zip-parts.ts';
@@ -56,8 +58,9 @@ export type PhotoZipDeps = {
    *  used). photoPaths is null for a link made before ARU-191. */
   claimLink: (tokenHash: string) => Promise<{ userId: string; homeworkIds: string[]; photoPaths?: string[] | null } | null>;
   /** The file's bytes, or null when the file is gone. Throws on other errors. ARU-192: `kind` says the bucket
-   *  ('pdf' = homework-files, otherwise homework). */
-  download: (path: string, kind?: 'photo' | 'pdf') => Promise<Uint8Array | null>;
+   *  ('pdf' = homework-files, otherwise homework). ARU-212: `size` is a PDF's stored size in bytes (null for a photo),
+   *  for a download that can't tell the size itself; the bytes are held once (no Blob and then a copy). */
+  download: (path: string, kind?: 'photo' | 'pdf', size?: number | null) => Promise<Uint8Array | null>;
   /** Builds the whole ZIP in memory (tests). Without it the ZIP is streamed with zipStream() (ARU-192 AC 9). */
   zip?: (files: { name: string; data: Uint8Array }[]) => Uint8Array;
   /** A new random token (URL-safe) and its hash. */
@@ -201,7 +204,10 @@ async function serveZip(request: Request, deps: PhotoZipDeps): Promise<Response>
       wantedPaths ? wantedPaths.has(p.photo_path) : wanted.has(p.homework_id),
     );
     const names = zipFileNames(photos);
-    const fetchFile = (i: number) => deps.download(photos[i].photo_path, photos[i].kind === 'pdf' ? 'pdf' : 'photo');
+    const fetchFile = (i: number) =>
+      photos[i].kind === 'pdf'
+        ? deps.download(photos[i].photo_path, 'pdf', Number(photos[i].size) > 0 ? Number(photos[i].size) : null)
+        : deps.download(photos[i].photo_path, 'photo', null);
     if (deps.zip) {
       const files: { name: string; data: Uint8Array }[] = [];
       for (let i = 0; i < photos.length; i++) {

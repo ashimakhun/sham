@@ -11,7 +11,7 @@ export const PHOTO_RULE = 'Photos are kept for 6 months after the homework is ch
 export const PHOTO_REMOVED = 'Photo removed 6 months after checking';
 export const PHOTOS_ZIP_ERROR = "Couldn't prepare your photos. Check your connection and try again.";
 /** At most this many files in one ZIP (the server's PHOTO_ZIP_MAX); more opens Download by course (AC 6). ARU-192:
- *  shared with the Edge Function, with the 100 MB PDF budget, in supabase/functions/_shared/zip-parts.ts. */
+ *  shared with the Edge Function, with the 50 MB PDF budget (ARU-212), in supabase/functions/_shared/zip-parts.ts. */
 export { PDF_ZIP_MAX_BYTES, PHOTO_ZIP_MAX, splitZipParts } from '../../supabase/functions/_shared/zip-parts';
 /** The banner shows photos whose deletion date is at most this many days away (AC 4). */
 export const WARNING_DAYS = 30;
@@ -133,7 +133,7 @@ export type ZipEntry = {
 };
 
 /** AC 6: one entry per course with stored files, a course that doesn't fit one ZIP in parts (split as the server does,
- *  ARU-192: at most 50 files and 100 MB of PDFs each); sorted by course title. */
+ *  ARU-192 / ARU-212: at most 50 files and 50 MB of PDFs each); sorted by course title. */
 export function zipEntries(photos: Homework[], courseTitle: (courseId: string) => string | undefined): ZipEntry[] {
   const byCourse = new Map<string, ZipFile[]>();
   for (const f of zipFiles(photos)) if (f.courseId) byCourse.set(f.courseId, [...(byCourse.get(f.courseId) ?? []), f]);

@@ -16,7 +16,7 @@ import { colors } from '@/lib/theme';
  */
 export default function DownloadByCourseScreen() {
   const { currentUser, visibleHomework, getCourse } = useStore();
-  // ARU-192: homework PDFs too (parts hold at most 50 files and 100 MB of PDFs).
+  // ARU-192: homework PDFs too (parts hold at most 50 files and 50 MB of PDFs, ARU-212).
   const photos = storedOwnFiles(visibleHomework, currentUser?.id);
   const files = hasStoredPdf(photos);
   const entries = zipEntries(photos, (id) => getCourse(id)?.title);

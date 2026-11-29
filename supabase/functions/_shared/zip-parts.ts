@@ -4,8 +4,11 @@
 
 /** At most this many files (photos and PDFs) in one ZIP part (ARU-107 AC 6). */
 export const PHOTO_ZIP_MAX = 50;
-/** At most this many bytes of PDFs in one ZIP part (photos don't count). One 25 MB PDF always fits. */
-export const PDF_ZIP_MAX_BYTES = 100 * 1024 * 1024;
+/**
+ * At most this many bytes of PDFs in one ZIP part (photos don't count): 50 MB (ARU-212; it was 100 MB). A PDF is at
+ * most 25 MB, so a part always holds at least one, and two 25 MB PDFs (exactly 50 MB) fit together.
+ */
+export const PDF_ZIP_MAX_BYTES = 50 * 1024 * 1024;
 
 /** A file as the split sees it: its kind ('pdf' or a photo) and, for a PDF, its stored size in bytes. */
 export type ZipPartFile = { kind?: string | null; size?: number | null };

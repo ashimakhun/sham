@@ -319,9 +319,12 @@ describe('ZIP texts (AC 9)', () => {
   });
 
   it('a single ZIP only when everything fits one part', () => {
-    const four = ['a', 'b', 'c', 'd'].map((id) => checked(id, { pdf: pdfOf(id, 25) }));
-    expect(fitsOneZip(four)).toBe(true);
-    expect(fitsOneZip([...four, checked('e', { pdf: pdfOf('e', 1) })])).toBe(false);
+    // ARU-212: at most 50 MB of PDFs in one ZIP (it was 100 MB).
+    const two = ['a', 'b'].map((id) => checked(id, { pdf: pdfOf(id, 25) }));
+    expect(fitsOneZip(two)).toBe(true);
+    expect(fitsOneZip([...two, checked('p', { photos: photosOf('p', 10) })])).toBe(true);
+    expect(fitsOneZip([...two, checked('e', { pdf: pdfOf('e', 1) })])).toBe(false);
+    expect(fitsOneZip(['a', 'b', 'c'].map((id) => checked(id, { pdf: pdfOf(id, 20) })))).toBe(false);
   });
 
   it('Download by course: the files intro, and a part with a PDF counts files', async () => {
@@ -331,8 +334,10 @@ describe('ZIP texts (AC 9)', () => {
     setStore(fakeStore('S1', { courseMembers: members, visibleHomework: list }));
     await render(<DownloadByCourseScreen />);
     expect(screen.getByText('Your homework photos and files, one ZIP per course (at most 50 files each).')).toBeTruthy();
-    expect(screen.getByText('Part 1 of 2 · 4 files')).toBeTruthy();
-    expect(screen.getByText('Part 2 of 2 · 1 file')).toBeTruthy();
+    // ARU-212: five 25 MB PDFs are three parts of 2, 2 and 1 (50 MB of PDFs per part).
+    expect(screen.getByText('Part 1 of 3 · 2 files')).toBeTruthy();
+    expect(screen.getByText('Part 2 of 3 · 2 files')).toBeTruthy();
+    expect(screen.getByText('Part 3 of 3 · 1 file')).toBeTruthy();
     expect(translate('ru', 'homework.fileCount', { count: 2 })).toBe('2 файла');
     expect(translate('ru', 'homework.fileCount', { count: 5 })).toBe('5 файлов');
     expect(translate('ru', 'homework.fileCount', { count: 1 })).toBe('1 файл');

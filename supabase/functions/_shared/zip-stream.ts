@@ -1,7 +1,9 @@
-// ARU-192 AC 9: a ZIP written as a stream, one file in memory at a time. Entries are stored (method 0, not
-// recompressed: JPEGs and PDFs are compressed already), with UTF-8 names. The next file is asked for only after the
-// previous one was handed to the reader, so a part's size doesn't depend on the function's memory. No imports, so
-// Jest can test it. Limits: at most 65535 entries and 4 GB (a part holds at most 50 files and about 600 MB).
+// ARU-192 AC 9: a ZIP written as a stream. Entries are stored (method 0, not recompressed: JPEGs and PDFs are
+// compressed already), with UTF-8 names. The next file is asked for only after the previous one was handed to the
+// reader. A whole file is in memory while it is written (its CRC and size go before its bytes), so what limits memory
+// is how often a file's bytes are held: once (ARU-212; the caller's download must not copy them). No imports, so Jest
+// can test it. Limits: at most 65535 entries and 4 GB (a part holds at most 50 files: 50 MB of PDFs, ARU-212, and
+// photos of up to 10 MB each).
 
 export type ZipStreamFile = { name: string; data: Uint8Array };
 

@@ -196,6 +196,8 @@ describe('QA AC 8 / AC 9: a user whose only stored file is a PDF', () => {
     expect(screen.getByRole('button', { name: 'Download my photos and files' })).toBeTruthy();
   });
 
+  // ARU-212 (ANALYSIS: CRITERION CHANGE): one ZIP holds at most 50 MB of PDFs (it was 100 MB), so three 25 MB PDFs
+  // open Download by course and two fit. The next two tests were updated by the dev with that change.
   it('five 25 MB PDFs don\'t fit one ZIP: the button opens Download by course and asks for no link', async () => {
     const list = ['a', 'b', 'c', 'd', 'e'].map((id, i) => checked(id, { pdf: pdfOf(id, 25), createdAt: `2026-04-1${i}T10:00:00.000Z` }));
     const store = fakeStore('S1', { courseMembers: [member('A', 'S1')], visibleHomework: list, photoDeletionStart: '2026-01-01' });
@@ -206,8 +208,18 @@ describe('QA AC 8 / AC 9: a user whose only stored file is a PDF', () => {
     expect(store.requestPhotoZip).not.toHaveBeenCalled();
   });
 
-  it('four 25 MB PDFs fit: the button asks for one ZIP', async () => {
-    const list = ['a', 'b', 'c', 'd'].map((id, i) => checked(id, { pdf: pdfOf(id, 25), createdAt: `2026-04-1${i}T10:00:00.000Z` }));
+  it('three 25 MB PDFs don\'t fit one ZIP either (ARU-212): the button opens Download by course', async () => {
+    const list = ['a', 'b', 'c'].map((id, i) => checked(id, { pdf: pdfOf(id, 25), createdAt: `2026-04-1${i}T10:00:00.000Z` }));
+    const store = fakeStore('S1', { courseMembers: [member('A', 'S1')], visibleHomework: list, photoDeletionStart: '2026-01-01' });
+    setStore(store);
+    await render(<HomeworkScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Download photos and files' }));
+    expect(expoRouter.router.push).toHaveBeenCalledWith('/homework/photos');
+    expect(store.requestPhotoZip).not.toHaveBeenCalled();
+  });
+
+  it('two 25 MB PDFs fit: the button asks for one ZIP', async () => {
+    const list = ['a', 'b'].map((id, i) => checked(id, { pdf: pdfOf(id, 25), createdAt: `2026-04-1${i}T10:00:00.000Z` }));
     const store = fakeStore('S1', { courseMembers: [member('A', 'S1')], visibleHomework: list, photoDeletionStart: '2026-01-01' });
     setStore(store);
     await render(<HomeworkScreen />);

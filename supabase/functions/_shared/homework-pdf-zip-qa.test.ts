@@ -7,7 +7,7 @@
 //   * a link made before this change (no photo_paths) still works; HEAD doesn't use a link up;
 //   * a download that fails half-way cuts the stream (edge case), and the next file is never asked for;
 //   * the app's Download by course parts and the function's parts hold the same files for many mixed lists;
-//   * a PDF with an unknown size, an exact 100 MB part, and one PDF over the budget.
+//   * a PDF with an unknown size, an exact 50 MB part (ARU-212: the budget was 100 MB), and one PDF over the budget.
 import { execFileSync } from 'child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
@@ -256,10 +256,11 @@ describe('QA AC 9: the app and the function split the same way', () => {
     expect(fitsOneZip(list)).toBe(pickPhotos(rows) !== null);
   });
 
-  it('exactly 100 MB of PDFs is one part; one byte more starts a second', () => {
-    const four = [1, 2, 3, 4].map((n) => ({ kind: 'pdf', size: 25 * MB }));
-    expect(splitZipParts(four)).toHaveLength(1);
-    expect(splitZipParts([...four.slice(0, 3), { kind: 'pdf', size: 25 * MB + 1 }]).map((p) => p.length)).toEqual([3, 1]);
+  // ARU-212 (ANALYSIS: CRITERION CHANGE): the budget is 50 MB, it was 100 MB. Updated by the dev with that change.
+  it('exactly 50 MB of PDFs is one part; one byte more starts a second', () => {
+    const two = [1, 2].map((n) => ({ kind: 'pdf', size: 25 * MB }));
+    expect(splitZipParts(two)).toHaveLength(1);
+    expect(splitZipParts([two[0], { kind: 'pdf', size: 25 * MB + 1 }]).map((p) => p.length)).toEqual([1, 1]);
   });
 
   it('a PDF over the whole budget (can\'t happen: the bucket stops at 25 MB) still gets a part, alone', () => {
