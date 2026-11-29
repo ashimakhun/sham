@@ -64,6 +64,29 @@ function lengthOf(response: Response): number | null {
 }
 
 /**
+ * ARU-216: true when every part of the path is a real name: no empty part (so no leading, trailing or double slash),
+ * no '.' or '..', no backslash and no control character.
+ */
+export function isSafeObjectPath(path: string): boolean {
+  if (typeof path !== 'string' || !path) return false;
+  // eslint-disable-next-line no-control-regex
+  if (/[\\\u0000-\u001f\u007f]/.test(path)) return false;
+  return path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+}
+
+/** The address, after URL parsing resolves it, is on the project's origin and under the bucket's prefix. */
+function sendsInside(url: string, baseUrl: string, prefix: string): boolean {
+  try {
+    const sent = new URL(url);
+    const base = new URL(baseUrl);
+    const basePath = base.pathname.replace(/\/+$/, '');
+    return sent.origin === base.origin && sent.pathname.startsWith(`${basePath}${prefix}`);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * One object of a private bucket, authenticated with the service key: its bytes held once (readBody), null when it
  * isn't there (the ZIP leaves that file out), and an error for anything else (the ZIP is cut off), as before.
  * `size` is used only when the response has no usable content-length (a PDF's stored size).
@@ -74,8 +97,15 @@ export async function downloadObject(
   path: string,
   size?: number | null,
 ): Promise<Uint8Array | null> {
+  // ARU-216: a path that could leave the object (a '.' or '..' part, an empty part, a backslash) is never asked for;
+  // the ZIP leaves that file out. fetch would resolve the dots and send the service key to another address.
+  if (!isSafeObjectPath(path)) return null;
   const object = path.split('/').map(encodeURIComponent).join('/');
-  const response = await deps.fetch(`${deps.baseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${object}`, {
+  const prefix = `/storage/v1/object/${encodeURIComponent(bucket)}/`;
+  const url = `${deps.baseUrl}${prefix}${object}`;
+  // Second guard: the address as fetch will send it must still be inside the bucket.
+  if (!sendsInside(url, deps.baseUrl, prefix)) return null;
+  const response = await deps.fetch(url, {
     headers: { authorization: `Bearer ${deps.key}`, apikey: deps.key },
   });
   if (!response.ok) {

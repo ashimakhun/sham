@@ -385,7 +385,13 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    covers the `homework` bucket gets a `homework-files` twin: storage policies, hidden-course and workspace rules,
    listener / course / discipline / account / workspace clean-up, the daily job and the ZIP. **Apply it together with
    redeploying `homework-photos-zip` and `photo-deletion`**: `homework_photos_for_zip()` changes its return type, so a
-   ZIP request between the two steps fails).
+   ZIP request between the two steps fails),
+   `0085_homework_path_no_dots.sql` (ARU-216: a homework file path may not climb out of its folder. Adds
+   `homework_path_is_clean(path)` and triggers on `homework.photo_path`, `homework_files.path` and
+   `homework_pdfs.path` that refuse an empty, `.` or `..` part, a backslash or a control character
+   (`sham:homework_photo_not_yours` / `sham:homework_pdf_not_yours`). Existing rows are unchanged; check first that
+   `select count(*) from homework_photo_paths where not homework_path_is_clean(path)` is 0. Redeploy
+   `homework-photos-zip` too: it now leaves such a file out of the ZIP instead of fetching it).
    Each migration has its own number; `npm run test:db` fails if two files share one.
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
