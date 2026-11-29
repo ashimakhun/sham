@@ -1,5 +1,5 @@
 // ARU-193: the homework-reminder-notifications Edge Function's logic. Called through pg_net by the after-insert
-// trigger on homework_reminders (migration 0084) with {"reminder_id": "<id>"} and "Authorization: Bearer <secret>".
+// trigger on homework_reminders (migration 0083) with {"reminder_id": "<id>"} and "Authorization: Bearer <secret>".
 // Asks homework_reminder_recipients() for the listeners who still haven't sent the homework (Approved accounts) and
 // sends each one "Homework reminder: send «<homework>» for <course>." in their language through the push sender.
 // The Homework due soon switch and "no phone registered" are the sender's job (kind homework_reminder → notify_homework_due).

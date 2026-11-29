@@ -34,6 +34,9 @@ export function Card({ children, onPress, style, accessible, testID }: CardProps
       testID={testID}
       onPress={onPress}
       accessible={accessible}
+      // ARU-205: a grouped card that opens something is announced as a button; its name is its own text, so no label
+      // is set. A card that holds its own buttons (accessible={false}) gets no role: a button must not wrap buttons.
+      accessibilityRole={accessible === false ? undefined : 'button'}
       // ARU-204: a card that opts out of grouping holds its own buttons, so it is no keyboard stop either.
       // react-native-web's Pressable renders tabIndex 0 unless -1 is passed (as for ARU-201's owner line).
       focusable={accessible === false ? false : undefined}
@@ -187,6 +190,16 @@ export function HiddenBadge() {
   return (
     <View style={[styles.badge, { backgroundColor: '#F3F4F6', flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
       <Text style={[styles.badgeText, { color: colors.muted }]}>{t('common.hidden')}</Text>
+    </View>
+  );
+}
+
+/** ARU-197: "Completed" next to a completed course's title, grey like the Hidden badge; read with the title. */
+export function CompletedBadge() {
+  const { t } = useI18n();
+  return (
+    <View testID="completed-badge" style={[styles.badge, { backgroundColor: '#F3F4F6' }]}>
+      <Text style={[styles.badgeText, { color: colors.muted }]}>{t('courses.completedBadge')}</Text>
     </View>
   );
 }

@@ -1,4 +1,4 @@
--- ARU-193 (QA): gaps left by aru193_homework_reminders.test.sql. Rules under test: 0084_homework_reminders.sql.
+-- ARU-193 (QA): gaps left by aru193_homework_reminders.test.sql. Rules under test: 0083_homework_reminders.sql.
 --   * AC 10: the server rule is canSeeAttendance()'s, checked for can_see_homework_sent(), the list, the status, the
 --     reminder rows and the send function, per role: teacher, owner, mentor outside the course, listener mentor,
 --     student listener, non-member, pending, another workspace, hidden course. The rule follows membership as it

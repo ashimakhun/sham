@@ -1,6 +1,6 @@
 // ARU-193: a push reminder to the listeners who haven't sent a meeting's homework, when the teacher, the course owner
 // or a mentor taps "Remind all who didn't send". Called through pg_net by the after-insert trigger on
-// homework_reminders (migration 0084), with "Authorization: Bearer <secret>". The logic is in
+// homework_reminders (migration 0083), with "Authorization: Bearer <secret>". The logic is in
 // ../_shared/homework-reminder.ts (tested with Jest); this file only wires it to Supabase and push.
 //
 // Secrets (Supabase dashboard → Edge Functions → Secrets, or `npx supabase secrets set ...`):

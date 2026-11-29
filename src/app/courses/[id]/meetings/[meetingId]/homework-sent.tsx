@@ -21,7 +21,7 @@ import { colors, formatDateTime } from '@/lib/theme';
 /**
  * ARU-193: who sent a meeting's homework and who didn't, with one push reminder to everyone who didn't (at most once
  * every 24 hours per homework). For the teacher, the course owner and mentors who don't listen to the course (the
- * attendance rule); the database checks the same rule (0084). Loaded each time the screen opens or gets focus and
+ * attendance rule); the database checks the same rule (0083). Loaded each time the screen opens or gets focus and
  * after a reminder; it doesn't update live while open (AC 3).
  */
 export default function HomeworkSentScreen() {

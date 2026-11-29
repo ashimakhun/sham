@@ -364,7 +364,13 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    the ZIP, the daily deletion job) reads the list; `photo_zip_links` gets `photo_paths`. Then redeploy the
    `homework-photos-zip` Edge Function (see [Download my photos](#download-my-photos-aru-107)); `photo-deletion` is
    unchanged and needs no redeploy),
-   `0084_homework_reminders.sql` (ARU-193: who sent a meeting's homework and who didn't, and a push reminder to
+   `0082_complete_course.sql` (ARU-197: adds `courses.completed_at` / `completed_by` (null = active; a new course is
+   always active) and `complete_course(course)` / `reopen_course(course)` for the course owner and the teacher.
+   Completing also cancels the course's Scheduled meetings. A completed course refuses new meetings, homework
+   assignments and listeners (a before-insert trigger with `sham:course_completed_no_*` codes plus restrictive insert
+   policies); existing rows are untouched. The feedback insert policy also accepts a completed course. No read rule
+   changes; deletes nothing; no Edge Function needs redeploying),
+   `0083_homework_reminders.sql` (ARU-193: who sent a meeting's homework and who didn't, and a push reminder to
    everyone who didn't, at most once every 24 hours per homework. Adds `homework_reminders` (workspace-guarded; the
    app only reads it) and the functions `homework_sent_list()`, `homework_reminder_status()` and
    `remind_missing_homework()`, all for the teacher, the course owner and mentors who aren't listeners of the course.
@@ -849,7 +855,7 @@ which asks `homework_reminder_recipients()` (service role only) who is still mis
 dropped, never retried. No cron job.
 
 1. Dashboard → **Database → Extensions**: make sure **pg_net** is on.
-2. Run `supabase/migrations/0084_homework_reminders.sql`.
+2. Run `supabase/migrations/0083_homework_reminders.sql`.
 3. Make a random secret (`openssl rand -hex 24`) and set it as the function's secret:
    ```bash
    npx supabase secrets set HOMEWORK_REMINDER_NOTIFY_SECRET=<secret>

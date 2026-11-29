@@ -1,5 +1,5 @@
 // ARU-193: the Homework sent screen's data. The names and the reminder never go through the store: only the teacher,
-// the course owner and non-listener mentors may read them, the database decides that (migration 0084), and the screen
+// the course owner and non-listener mentors may read them, the database decides that (migration 0083), and the screen
 // reloads them each time it opens, so nothing is kept between visits.
 import { dbErrorMessage, type Language, translate } from '@/i18n';
 

@@ -3,7 +3,7 @@
 //   * AC 11: a refusal that isn't "too soon" shows the database's text and reloads; "nobody is missing any more"
 //     reloads silently.
 //   * AC 4 / AC 5 / AC 7: the exact English and Russian texts, the Russian plural of the confirmation.
-//   * Data: migration 0084 only adds (no alter / drop / replace of anything older, no data statements).
+//   * Data: migration 0083 only adds (no alter / drop / replace of anything older, no data statements).
 // (The Edge Function's QA checks are in supabase/functions/_shared/homework-reminder-qa.test.ts.)
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
@@ -176,9 +176,9 @@ describe('texts', () => {
 
 });
 
-describe('data: migration 0084 only adds', () => {
+describe('data: migration 0083 only adds', () => {
   it('each refusal\'s English message in the migration is the catalog\'s db.* text (ARU-111: English shows the server\'s message)', () => {
-    const migration = read('supabase/migrations/0084_homework_reminders.sql');
+    const migration = read('supabase/migrations/0083_homework_reminders.sql');
     const E = en as Record<string, string>;
     const codes = [...migration.matchAll(/hint = 'sham:(homework_reminder_\w+)'/g)].map((m) => m[1]);
     expect(codes.sort()).toEqual(['homework_reminder_nobody', 'homework_reminder_not_allowed', 'homework_reminder_not_completed', 'homework_reminder_not_found', 'homework_reminder_too_soon']);
@@ -186,7 +186,7 @@ describe('data: migration 0084 only adds', () => {
   });
 
   // Function bodies are checked by the database tests; here only the statements outside them.
-  const sql = read('supabase/migrations/0084_homework_reminders.sql')
+  const sql = read('supabase/migrations/0083_homework_reminders.sql')
     .replace(/--.*$/gm, '')
     .replace(/\$\$[\s\S]*?\$\$/g, '$$body$$');
 
@@ -220,7 +220,7 @@ describe('data: migration 0084 only adds', () => {
     ]);
     const older = fs
       .readdirSync('supabase/migrations')
-      .filter((f) => f < '0084')
+      .filter((f) => f < '0083')
       .map((f) => read(`supabase/migrations/${f}`))
       .join('\n');
     for (const name of created) expect([name, new RegExp(`function\\s+${name}\\s*\\(`, 'i').test(older)]).toEqual([name, false]);

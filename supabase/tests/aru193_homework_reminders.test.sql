@@ -1,5 +1,5 @@
 -- ARU-193: who sent homework and who didn't, and the once-a-day reminder. Rules under test:
--- supabase/migrations/0084_homework_reminders.sql.
+-- supabase/migrations/0083_homework_reminders.sql.
 -- Fixture (t.seed): teacher T; mentors M (owns A), N (owns B), M2; students S1, S2, S3. Here: course A has listeners
 -- S1, S2, S3, the mentor M2 and the Pending account P (5 listeners). F is a former listener of A; K a mentor outside
 -- it; R a declined mentor; D a deactivated mentor. Course B (owner N) is hidden, with listener S1. Workspace W2 has
