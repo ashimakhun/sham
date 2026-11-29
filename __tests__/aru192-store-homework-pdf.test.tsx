@@ -250,3 +250,46 @@ describe('ARU-192 edge case: a very long file name', () => {
     expect([...homeworkPdfName('😀'.repeat(300))]).toHaveLength(200);
   });
 });
+
+// QA ARU-192: files that aren't really a PDF, at the moment of sending.
+describe('QA ARU-192: what the send itself refuses', () => {
+  it('a 0-byte file is refused with the PDF rule before anything is uploaded or saved', async () => {
+    await mount();
+    globalThis.fetch = jest.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(0) })) as unknown as typeof fetch;
+    await expect(send(pdf({ size: 0 }))).rejects.toThrow('The file must be a PDF up to 25 MB.');
+    expect(mockState.uploads).toEqual([]);
+    expect(mockLog).not.toContain('homework.insert');
+  });
+
+  it('a renamed program (.exe name, or a type that isn\'t PDF) is refused before uploading', async () => {
+    await mount();
+    await expect(send(pdf({ name: 'setup.exe', mimeType: undefined }))).rejects.toThrow('The file must be a PDF up to 25 MB.');
+    await expect(send(pdf({ name: 'setup.pdf', mimeType: 'application/x-msdownload' }))).rejects.toThrow('The file must be a PDF up to 25 MB.');
+    expect(mockState.uploads).toEqual([]);
+  });
+
+  it('the bucket refusing the type (415) shows the PDF rule, and nothing is saved', async () => {
+    await mount();
+    mockState.uploadError = { message: 'mime type text/plain is not supported', statusCode: '415' };
+    await expect(send()).rejects.toThrow('The file must be a PDF up to 25 MB.');
+    expect(mockLog).not.toContain('homework.insert');
+  });
+
+  // The story's edge case: no content check. A file named .pdf with other bytes is uploaded as application/pdf, so
+  // the bucket's type rule can't tell either; only the 25 MB limit is enforced on the server for such a file.
+  it('a file with a .pdf name but other content is sent as a PDF (accepted by design: no content check)', async () => {
+    await mount();
+    globalThis.fetch = jest.fn(async () => ({ arrayBuffer: async () => new TextEncoder().encode('MZ\u0090\u0000 not a pdf').buffer })) as unknown as typeof fetch;
+    await act(() => send(pdf({ name: 'setup.pdf', mimeType: undefined, size: 20 })));
+    expect(mockState.uploadOptions[0]).toEqual({ contentType: 'application/pdf' });
+    expect(mockState.inserted).toEqual(expect.objectContaining({ pdf_path: 'S1/h1/file.pdf', pdf_name: 'setup.pdf' }));
+  });
+
+  it('a failed upload saves nothing and leaves the form\'s error', async () => {
+    await mount();
+    mockState.uploadError = { message: 'Network request failed' };
+    await expect(send()).rejects.toThrow('Network request failed');
+    expect(mockLog).not.toContain('homework.insert');
+    expect(mockState.rpcs).not.toContain('submit_homework');
+  });
+});
