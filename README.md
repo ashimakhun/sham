@@ -364,6 +364,12 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    the ZIP, the daily deletion job) reads the list; `photo_zip_links` gets `photo_paths`. Then redeploy the
    `homework-photos-zip` Edge Function (see [Download my photos](#download-my-photos-aru-107)); `photo-deletion` is
    unchanged and needs no redeploy),
+   `0082_complete_course.sql` (ARU-197: adds `courses.completed_at` / `completed_by` (null = active; a new course is
+   always active) and `complete_course(course)` / `reopen_course(course)` for the course owner and the teacher.
+   Completing also cancels the course's Scheduled meetings. A completed course refuses new meetings, homework
+   assignments and listeners (a before-insert trigger with `sham:course_completed_no_*` codes plus restrictive insert
+   policies); existing rows are untouched. The feedback insert policy also accepts a completed course. No read rule
+   changes; deletes nothing; no Edge Function needs redeploying),
    `0084_homework_pdf.sql` (ARU-192: a homework has photos or one PDF. Adds the private bucket `homework-files` (PDF
    only, 25 MB), `homework_pdfs` (homework, path `<uid>/<homework id>/file.pdf`, name, size taken from Storage,
    workspace; readable with its homework, workspace-guarded) and `homework.pdf_removed_at` (set only by the daily job).
