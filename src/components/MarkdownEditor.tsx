@@ -5,7 +5,17 @@ import { Text, TextInput } from '@/components/AppText';
 
 import { ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
-import { counterFrom, type Edit, NOTES_MAX, type Selection, toggleList, toggleWrap } from '@/lib/markdown';
+import {
+  type CountBy,
+  counterFrom,
+  countLength,
+  cutToLimit,
+  type Edit,
+  NOTES_MAX,
+  type Selection,
+  toggleList,
+  toggleWrap,
+} from '@/lib/markdown';
 import { colors } from '@/lib/theme';
 import { useKeyboardHeight } from '@/lib/useKeyboardHeight';
 import { font } from '@/lib/fonts';
@@ -15,6 +25,11 @@ type Props = {
   onChange: (text: string) => void;
   placeholder?: string;
   maxLength?: number;
+  /**
+   * ARU-209: how `maxLength` is counted. 'units' (the default; notes and Share material) counts like `text.length`,
+   * so an emoji is 2 or more. 'visible' (course descriptions) counts what the user sees: an emoji is 1.
+   */
+  countBy?: CountBy;
   /** What the screen reader calls the text field (ARU-38: "Content" on Share material). */
   accessibilityLabel?: string;
   /** Shown when an edit would go past `maxLength`; defaults to the meeting-notes wording. */
@@ -55,6 +70,7 @@ export function MarkdownEditor({
   onChange,
   placeholder,
   maxLength = NOTES_MAX,
+  countBy = 'units',
   accessibilityLabel,
   limitMessage,
   editable = true,
@@ -81,8 +97,15 @@ export function MarkdownEditor({
 
   // ARU-142: an over-limit value may shrink but never grow, and the native field must not cut it (Android cuts a
   // prefilled value to maxLength).
-  const nativeMax = Math.max(maxLength, value.length);
-  const grows = (text: string) => text.length > maxLength && text.length > value.length;
+  // ARU-209: the native limit counts UTF-16 units. When this editor counts visible characters it would refuse an
+  // emoji early and without a message, so there is no native limit then: onChangeText below keeps what fits.
+  const nativeMax = countBy === 'visible' ? undefined : Math.max(maxLength, value.length);
+  const length = (text: string) => countLength(text, countBy);
+  const valueLength = length(value);
+  const grows = (text: string) => {
+    const n = length(text);
+    return n > maxLength && n > valueLength;
+  };
 
   function apply(edit: Edit) {
     if (grows(edit.text)) {
@@ -105,7 +128,7 @@ export function MarkdownEditor({
   }
 
   // ARU-195: the counter follows this editor's own limit (notes and Share material keep 9,000 / 10,000).
-  const counter = value.length >= counterFrom(maxLength);
+  const counter = valueLength >= counterFrom(maxLength);
 
   return (
     <View style={{ gap: 8 }}>
@@ -175,12 +198,16 @@ export function MarkdownEditor({
           if (forced) setForced(undefined);
           // Typing or pasting past the limit: keep what fits and say why the rest was not added (ARU-38). The native
           // maxLength already cuts on iOS / Android; this also covers web and reaching the limit exactly.
-          const hitLimit = grows(text) || (text.length === maxLength && text.length > value.length);
-          setError(hitLimit ? tooLong : null);
+          // ARU-209: with no native limit (visible counting) nothing is cut before this point, so reaching the limit
+          // exactly refuses nothing and shows no message.
+          const tooMuch = grows(text);
+          const filled = countBy === 'units' && text.length === maxLength && text.length > value.length;
+          setError(tooMuch || filled ? tooLong : null);
           // Growing past the limit keeps what fits (or, over the limit already, the text as it was); shrinking is
           // always accepted, so a migrated over-limit note can be shortened (ARU-142).
-          if (!grows(text)) onChange(text);
-          else onChange(value.length > maxLength ? value : text.slice(0, maxLength));
+          // ARU-209: the cut never ends inside an emoji, in any editor.
+          if (!tooMuch) onChange(text);
+          else onChange(valueLength > maxLength ? value : cutToLimit(text, maxLength, countBy));
         }}
         scrollEnabled
         textAlignVertical="top"
@@ -188,13 +215,13 @@ export function MarkdownEditor({
       />
       {counter && (
         <Text
-          accessibilityLabel={t('notes.counterLabel', { n: value.length, max: maxLength })}
+          accessibilityLabel={t('notes.counterLabel', { n: valueLength, max: maxLength })}
           style={[
             styles.muted,
-            { textAlign: 'right', color: value.length >= maxLength ? colors.danger : colors.muted },
+            { textAlign: 'right', color: valueLength >= maxLength ? colors.danger : colors.muted },
           ]}>
           {/* ARU-109: the counter's "9,500 / 10,000" with the numbers in the app language ("9 500 / 10 000"). */}
-          {`${formatNumber(value.length)} / ${formatNumber(maxLength)}`}
+          {`${formatNumber(valueLength)} / ${formatNumber(maxLength)}`}
         </Text>
       )}
       <ErrorText error={error} />

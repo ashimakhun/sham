@@ -11,6 +11,104 @@ export const COURSE_DESCRIPTION_MAX = 10_000;
 /** Where an editor's "n / max" counter starts showing: 90% of its limit (9,000 of 10,000, as notes: ARU-28 AC 6). */
 export const counterFrom = (max: number) => Math.round(max * 0.9);
 
+// ---------------------------------------------------------------------------------------------------------------
+// ARU-209: characters as the user sees them. An emoji (also with a skin tone, a flag or a family emoji) and a letter
+// with an accent are each one visible character, though they take 2 to 11 UTF-16 units.
+
+/** How an editor measures its text: UTF-16 units (`text.length`, as notes always did) or visible characters. */
+export type CountBy = 'units' | 'visible';
+
+type GraphemeSegmenter = { segment(text: string): Iterable<{ index: number; segment: string }> };
+let cachedSegmenter: { from: unknown; segmenter: GraphemeSegmenter } | undefined;
+
+/** `Intl.Segmenter` where the engine has it (browsers). Hermes's documented Intl list has no Segmenter: null there. */
+function graphemeSegmenter(): GraphemeSegmenter | null {
+  const Segmenter = (globalThis as { Intl?: { Segmenter?: unknown } }).Intl?.Segmenter;
+  if (typeof Segmenter !== 'function') return null;
+  if (cachedSegmenter?.from !== Segmenter) {
+    const Ctor = Segmenter as new (locale: undefined, options: { granularity: 'grapheme' }) => GraphemeSegmenter;
+    cachedSegmenter = { from: Segmenter, segmenter: new Ctor(undefined, { granularity: 'grapheme' }) };
+  }
+  return cachedSegmenter.segmenter;
+}
+
+// For engines without Intl.Segmenter: what attaches to the character before it. Accents and other combining marks
+// (this includes the emoji variation selector and the keycap mark), skin tones, the joiners, and the tag characters
+// of flags like England's. The bundled Hermes compiler accepts these property escapes.
+const ATTACHES = /^[\p{M}\p{Grapheme_Extend}\p{Emoji_Modifier}\u200c\u200d\u{e0020}-\u{e007f}]$/u;
+const FLAG_LETTER = /^\p{Regional_Indicator}$/u;
+const PICTURE = /^\p{Extended_Pictographic}$/u;
+const ZWJ = '\u200d';
+
+/** Where the visible character that starts at `i` ends, without Intl.Segmenter. */
+function visibleCharEnd(text: string, i: number) {
+  const first = String.fromCodePoint(text.codePointAt(i)!);
+  let j = i + first.length;
+  if (first === '\r') return text[j] === '\n' ? j + 1 : j;
+  if (first === '\n') return j;
+  // A flag is two regional-indicator letters.
+  if (FLAG_LETTER.test(first) && j < text.length) {
+    const second = String.fromCodePoint(text.codePointAt(j)!);
+    if (FLAG_LETTER.test(second)) j += second.length;
+  }
+  while (j < text.length) {
+    const next = String.fromCodePoint(text.codePointAt(j)!);
+    // Marks and skin tones attach; so does a picture right after a joiner (a family or profession emoji).
+    if (ATTACHES.test(next) || (text[j - 1] === ZWJ && PICTURE.test(next))) j += next.length;
+    else break;
+  }
+  return j;
+}
+
+/** Below U+0300 (and with no "\r") every UTF-16 unit is one visible character: the common case, with no scan. */
+const ONLY_SIMPLE = /^[^\r\u0300-\uffff]*$/;
+
+/** Calls `visit` with the end offset of each visible character, in order, until it returns false. */
+function eachVisibleEnd(text: string, visit: (end: number) => boolean) {
+  const segmenter = graphemeSegmenter();
+  if (segmenter) {
+    for (const s of segmenter.segment(text)) if (!visit(s.index + s.segment.length)) return;
+    return;
+  }
+  for (let i = 0; i < text.length; ) {
+    i = visibleCharEnd(text, i);
+    if (!visit(i)) return;
+  }
+}
+
+/** The number of characters as the user sees them: an emoji, a flag or an accented letter counts as 1. */
+export function visibleLength(text: string): number {
+  if (ONLY_SIMPLE.test(text)) return text.length;
+  let n = 0;
+  eachVisibleEnd(text, () => {
+    n += 1;
+    return true;
+  });
+  return n;
+}
+
+/** The length of `text` the way this editor counts it. */
+export const countLength = (text: string, by: CountBy = 'units') => (by === 'visible' ? visibleLength(text) : text.length);
+
+/**
+ * The start of `text` that fits in `max` (counted in units or in visible characters), always ending with a whole
+ * visible character: never half an emoji, and never a flag or family emoji cut in two.
+ */
+export function cutToLimit(text: string, max: number, by: CountBy = 'units'): string {
+  if (max <= 0) return '';
+  if (ONLY_SIMPLE.test(text)) return text.slice(0, max);
+  if (by === 'units' && text.length <= max) return text;
+  let kept = 0;
+  let n = 0;
+  eachVisibleEnd(text, (end) => {
+    n += 1;
+    if ((by === 'visible' ? n : end) > max) return false;
+    kept = end;
+    return true;
+  });
+  return text.slice(0, kept);
+}
+
 export type Inline =
   | { type: 'text'; text: string }
   | { type: 'bold'; children: Inline[] }

@@ -10,7 +10,7 @@ import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, EmptyState, ErrorText, Field, styles, ThemedSwitch } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { newId } from '@/lib/id';
-import { COURSE_DESCRIPTION_MAX } from '@/lib/markdown';
+import { COURSE_DESCRIPTION_MAX, visibleLength } from '@/lib/markdown';
 import { canCreateCourse } from '@/lib/roles';
 import { useStore } from '@/lib/store';
 import { useAction } from '@/lib/useAction';
@@ -76,7 +76,7 @@ export default function NewCourseScreen() {
       <Button
         title={busy ? t('courses.creating') : t('courses.create')}
         onPress={submit}
-        disabled={!title.trim() || description.trim().length > COURSE_DESCRIPTION_MAX || busy}
+        disabled={!title.trim() || visibleLength(description.trim()) > COURSE_DESCRIPTION_MAX || busy}
       />
     </KeyboardForm>
   );

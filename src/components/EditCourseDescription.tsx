@@ -5,7 +5,7 @@ import { canChangeCourseDiscipline } from '@/components/Disciplines';
 import { DescriptionEditor } from '@/components/DescriptionEditor';
 import { Button, Card, ErrorText } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
-import { COURSE_DESCRIPTION_MAX } from '@/lib/markdown';
+import { COURSE_DESCRIPTION_MAX, visibleLength } from '@/lib/markdown';
 import { useStore } from '@/lib/store';
 import type { Course } from '@/lib/types';
 import { useAction } from '@/lib/useAction';
@@ -33,7 +33,7 @@ export function EditCourseDescriptionSection({ course }: { course: Course }) {
   const text = draft ?? course.description;
   const trimmed = text.trim();
   // ARU-195 AC 8: an older description over the limit opens whole, but Save waits until it fits.
-  const canSave = !busy && trimmed !== course.description && trimmed.length <= COURSE_DESCRIPTION_MAX;
+  const canSave = !busy && trimmed !== course.description && visibleLength(trimmed) <= COURSE_DESCRIPTION_MAX;
 
   const save = () => {
     if (!canSave || saving.current) return;
