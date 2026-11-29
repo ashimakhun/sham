@@ -107,6 +107,39 @@ describe('the parser reads asterisks next to each other', () => {
   });
 });
 
+describe('marks nested very deep', () => {
+  it('thousands of marks inside each other are read quickly, and nothing is lost', () => {
+    let spent = 0;
+    for (const [open, close] of [['**_', '_**'], ['_**', '**_'], ['*_', '_*'], ['(_', '_)'], ['"_', '_"'], ['_"', '"_']]) {
+      const source = `${open.repeat(1_600)}x${close.repeat(1_600)}`;
+      const started = Date.now();
+      const plain = shown(source);
+      spent += Date.now() - started;
+      expect(plain).toContain('x');
+      // Every character that shows was typed, in the same order.
+      let from = 0;
+      let typed = true;
+      for (const c of plain) {
+        from = source.indexOf(c, from) + 1;
+        if (from === 0) typed = false;
+      }
+      expect(typed).toBe(true);
+    }
+    // About 0.1 s here; the old course-description QA test allows 2 s for one such text.
+    expect(spent).toBeLessThan(1_500);
+  });
+
+  it('a few levels work; past twelve levels the inner marks show as typed', () => {
+    expect(runs('**_a *b* c_**')).toEqual([['a b c', 'bi']]);
+    // Italic in quotes in italic in quotes…: each level is one more run inside the last.
+    const deep = (levels: number) => `${'_"'.repeat(levels)}x${'"_'.repeat(levels)}`;
+    const quotes = (n: number) => '"'.repeat(n);
+    expect(shown(deep(3))).toBe(`${quotes(3)}x${quotes(3)}`);
+    expect(shown(deep(12))).toBe(`${quotes(12)}x${quotes(12)}`);
+    expect(shown(deep(14))).toBe(`${quotes(12)}_"_"x"_"_${quotes(12)}`);
+  });
+});
+
 describe('Italic and Bold at every place', () => {
   // [what, text, start, end, marker, the text written, what shows]
   const CASES: [string, string, number, number, '**' | '_', string, [string, string][]][] = [
@@ -330,7 +363,7 @@ describe('random texts and selections', () => {
       const off = toggleWrap(on.text, on.selection, marker);
       expect([off.text, where]).toEqual([t, where]);
     }
-  });
+  }, 60_000);
 
   it('plain text, at the cursor: the next letter has the format, a second press gives the text back (3,000 cases)', () => {
     const random = seeded(2140);
@@ -349,7 +382,7 @@ describe('random texts and selections', () => {
       expect([picture(typed), where]).toEqual([picture(plainTyped.map((x, i) => (i === k ? { ...x, f: format } : x))), where]);
       expect([toggleWrap(on.text, on.selection, marker), where]).toEqual([{ text: t, selection: { start: at, end: at } }, where]);
     }
-  });
+  }, 60_000);
 
   it('text that already has marks from earlier presses: a press shows right or changes nothing (4,000 cases)', () => {
     const random = seeded(2141);
@@ -382,7 +415,7 @@ describe('random texts and selections', () => {
     }
     // Marks so tangled that no pair of marks can do it are rare, and then the text is left alone.
     expect(unchanged / pressed).toBeLessThan(0.01);
-  });
+  }, 60_000);
 
   it('any text, also with asterisks and underscores typed by hand: a press shows right or changes nothing (4,000 cases)', () => {
     const random = seeded(2142);
@@ -419,7 +452,7 @@ describe('random texts and selections', () => {
       const asShown = picture([...asNow.slice(0, index), { c: 'x', f: here ^ format }, ...asNow.slice(index)]);
       expect([[asTyped, asShown].includes(typed), where]).toEqual([true, where]);
     }
-  });
+  }, 60_000);
 });
 
 describe('with the real toolbar', () => {

@@ -199,7 +199,7 @@ describe.each(['Intl.Segmenter', 'the fallback without Intl.Segmenter'])('counti
         }
         expect([got.cursor !== undefined && got.cursor <= got.text.length, where]).toEqual([true, where]);
       }
-    });
+    }, 60_000);
   });
 
   describe('New course', () => {

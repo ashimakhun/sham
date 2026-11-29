@@ -356,7 +356,10 @@ export type Shown = {
   spans: Span[];
 };
 
-function parseAt(text: string, base: number, formats: number, shown?: Shown): Inline[] {
+/** Bold and italic inside each other more than this deep show as typed. Real text has two or three levels. */
+const DEEPEST = 12;
+
+function parseAt(text: string, base: number, formats: number, shown?: Shown, depth = 0): Inline[] {
   const out: Inline[] = [];
   let plain = '';
   const flush = () => {
@@ -370,6 +373,11 @@ function parseAt(text: string, base: number, formats: number, shown?: Shown): In
     shown.formats.push(formats);
     shown.links.push(link);
   };
+  if (depth >= DEEPEST) {
+    // Thousands of marks nested in each other would take long to read, and deeper than the phone can go.
+    for (let k = 0; k < text.length; k++) show(text[k], base + k);
+    return text ? [{ type: 'text', text }] : [];
+  }
   const stars = starPairs(text);
   const lastMiddle = text.lastIndexOf('](');
   // From here on no underscore closes italic: an opening one need not look for its partner again.
@@ -402,7 +410,7 @@ function parseAt(text: string, base: number, formats: number, shown?: Shown): In
     if (close >= 0) {
       flush();
       const format = len === 2 ? BOLD : ITALIC;
-      const children = parseAt(text.slice(i + len, close), base + i + len, formats | format, shown);
+      const children = parseAt(text.slice(i + len, close), base + i + len, formats | format, shown, depth + 1);
       out.push({ type: len === 2 ? 'bold' : 'italic', children });
       shown?.spans.push({ format, open: base + i, close: base + close, len });
       i = close + len;
