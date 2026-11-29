@@ -438,7 +438,7 @@ type HomeworkRow = {
   photo_removed_at?: string | null;
   /** ARU-203 (0081); undefined before that migration runs. */
   photos_removed_count?: number | null;
-  /** ARU-192 (0083); undefined before that migration runs. */
+  /** ARU-192 (0084); undefined before that migration runs. */
   pdf_removed_at?: string | null;
 };
 type AssignmentRow = {
@@ -877,7 +877,7 @@ async function deleteWithStorageFiles(what: 'course' | 'discipline', args: Recor
     const list = async () => {
       const res = await supabase.rpc(step.rpc, args);
       if (res.error?.code === NOT_FOUND) return null;
-      // Before 0047 runs there are no payment proofs; before 0083, no homework PDFs.
+      // Before 0047 runs there are no payment proofs; before 0084, no homework PDFs.
       if (res.error?.code === NO_FUNCTION && (step.bucket === 'payment-proofs' || step.bucket === 'homework-files')) return [];
       return rows<Record<string, string>>(res).map((r) => r[step.column]);
     };
@@ -950,7 +950,7 @@ async function sendHomeworkPdf(studentId: string, input: NewHomework, picked: Pi
   checkInsert(res);
 }
 
-/** ARU-192 AC 2: the "homework-files" bucket refuses a file over 25 MB or not a PDF (0083). */
+/** ARU-192 AC 2: the "homework-files" bucket refuses a file over 25 MB or not a PDF (0084). */
 export function homeworkPdfUploadError(error: { message: string; statusCode?: string | number }) {
   const status = String(error.statusCode ?? '');
   return status === '413' || status === '415' || /maximum allowed size|too large|mime type|not supported/i.test(error.message)
@@ -1243,7 +1243,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // ARU-191: every homework's photos (RLS: those of homework I can read). A failure (offline, or before 0081)
         // gives null here: each homework then shows its photo_path as one photo.
         Promise.resolve(supabase.from('homework_files').select('homework_id, path, position')).catch(() => null),
-        // ARU-192: every homework's PDF (RLS: those of homework I can read). A failure (offline, or before 0083) gives
+        // ARU-192: every homework's PDF (RLS: those of homework I can read). A failure (offline, or before 0084) gives
         // null here: no PDFs are shown.
         Promise.resolve(supabase.from('homework_pdfs').select('homework_id, path, name, size')).catch(() => null),
       ]);
@@ -2279,7 +2279,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       //    nothing else has changed. Deleting a photo that is already gone is not an error (retry).
       const paths = items.map((i) => i.photo_path).filter((p): p is string => !!p);
       if (paths.length) check(await supabase.storage.from('homework').remove(paths));
-      // ARU-192 AC 10: and their homework PDFs (none before 0083 runs).
+      // ARU-192 AC 10: and their homework PDFs (none before 0084 runs).
       const pdfs = await supabase.rpc('listener_homework_pdfs', { course: courseId, member: userId });
       if (pdfs.error?.code !== NO_FUNCTION) {
         const pdfPaths = rows<{ pdf_path: string | null }>(pdfs)

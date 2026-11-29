@@ -1,4 +1,4 @@
--- ARU-192: a homework has photos or one PDF. Rules under test: supabase/migrations/0083_homework_pdf.sql.
+-- ARU-192: a homework has photos or one PDF. Rules under test: supabase/migrations/0084_homework_pdf.sql.
 -- Fixture (t.seed): S1 sent HW_A1 (A, photo S1/a1.jpg) and HW_B1 (B); course A is M's, B is N's. Below S1 and S2 are
 -- listeners of A, A has five assignments, and S1 sends with submit_homework().
 select t.seed();

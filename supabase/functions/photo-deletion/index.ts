@@ -1,7 +1,7 @@
 // ARU-112: deletes homework photos 6 months after checking and removes leftover photos from failed sends. ARU-170: the
 // 30- and 7-day warnings are local reminders on the sender's phone now; this function sends nothing.
 // Called once a day by the pg_cron job from migration 0053 (through pg_net, with the secret in x-cron-secret). The logic is in ../_shared/photo-deletion.ts (tested with Jest); this
-// file only wires it to Supabase and Storage. ARU-192: also homework PDFs (bucket homework-files, migration 0083).
+// file only wires it to Supabase and Storage. ARU-192: also homework PDFs (bucket homework-files, migration 0084).
 //
 // Secrets (Supabase dashboard → Edge Functions → Secrets, or `npx supabase secrets set ...`):
 //   PHOTO_DELETION_SECRET  a random string; the same value goes into Vault as 'photo_deletion_secret'

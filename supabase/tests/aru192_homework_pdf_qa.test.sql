@@ -1,4 +1,4 @@
--- QA ARU-192: gaps in aru192_homework_pdf.test.sql. Rules under test: supabase/migrations/0083_homework_pdf.sql.
+-- QA ARU-192: gaps in aru192_homework_pdf.test.sql. Rules under test: supabase/migrations/0084_homework_pdf.sql.
 --   * AC 10: for every role a homework PDF (file and row) is readable and deletable exactly when that sender's
 --     homework photo in the same course is: sender, course owner, teacher, another mentor, a mentor listener, another
 --     listener, a non-member, a waiting account, signed out, another workspace's teacher / mentor / student, and all of

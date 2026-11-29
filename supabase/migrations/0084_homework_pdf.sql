@@ -1,5 +1,5 @@
--- ARU-192: a homework has photos (ARU-191, 0081) or one PDF up to 25 MB. Numbered 0083: 0082 is ARU-197's
--- (0082_complete_course.sql, merges first) and 0084 is ARU-193's. Nothing here depends on 0082.
+-- ARU-192: a homework has photos (ARU-191, 0081) or one PDF up to 25 MB. Numbered 0084: 0082 is ARU-197's
+-- (0082_complete_course.sql, merges first) and 0083 is ARU-193's (PR #184, merges before this one). Nothing here depends on 0082.
 --
 --   1. A new private bucket "homework-files": application/pdf only, up to 25 MB, whatever the app sends (AC 11). The
 --      "homework" bucket stays JPEG up to 10 MB. Files are `<sender id>/<homework id>/file.pdf`.
