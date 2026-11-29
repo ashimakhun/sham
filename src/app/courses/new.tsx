@@ -4,11 +4,13 @@ import { View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 
+import { DescriptionEditor } from '@/components/DescriptionEditor';
 import { DisciplinePicker } from '@/components/Disciplines';
 import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, EmptyState, ErrorText, Field, styles, ThemedSwitch } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { newId } from '@/lib/id';
+import { COURSE_DESCRIPTION_MAX } from '@/lib/markdown';
 import { canCreateCourse } from '@/lib/roles';
 import { useStore } from '@/lib/store';
 import { useAction } from '@/lib/useAction';
@@ -53,13 +55,8 @@ export default function NewCourseScreen() {
         value={title}
         onChangeText={setTitle}
       />
-      <Field
-        label={t('courses.descriptionLabel')}
-        placeholder={t('courses.descriptionPlaceholder')}
-        value={description}
-        onChangeText={setDescription}
-        multiline
-      />
+      {/* ARU-195: formatted with the notes toolbar, at most 10,000 characters. */}
+      <DescriptionEditor value={description} onChange={setDescription} testID="new-course-description" />
       <View style={[styles.row, { alignItems: 'flex-start' }]}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={styles.body}>{t('courses.hiddenCourse')}</Text>
@@ -76,7 +73,11 @@ export default function NewCourseScreen() {
       {/* Only when there is something to pick; with no disciplines every course has none. */}
       {disciplines.length > 0 && <DisciplinePicker value={disciplineId} onChange={setDisciplineId} disabled={busy} />}
       <ErrorText error={error} />
-      <Button title={busy ? t('courses.creating') : t('courses.create')} onPress={submit} disabled={!title.trim() || busy} />
+      <Button
+        title={busy ? t('courses.creating') : t('courses.create')}
+        onPress={submit}
+        disabled={!title.trim() || description.trim().length > COURSE_DESCRIPTION_MAX || busy}
+      />
     </KeyboardForm>
   );
 }

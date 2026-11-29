@@ -5,6 +5,11 @@
 export const NOTES_MAX = 10_000;
 /** The character counter shows from here on (ARU-28 AC 6). */
 export const NOTES_COUNTER_FROM = 9_000;
+/** ARU-195: a course description is at most this long, checked in the app only (no database limit). */
+export const COURSE_DESCRIPTION_MAX = 10_000;
+
+/** Where an editor's "n / max" counter starts showing: 90% of its limit (9,000 of 10,000, as notes: ARU-28 AC 6). */
+export const counterFrom = (max: number) => Math.round(max * 0.9);
 
 export type Inline =
   | { type: 'text'; text: string }

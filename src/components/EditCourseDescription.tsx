@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { canChangeCourseDiscipline } from '@/components/Disciplines';
-import { Button, Card, ErrorText, Field } from '@/components/ui';
+import { DescriptionEditor } from '@/components/DescriptionEditor';
+import { Button, Card, ErrorText } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
+import { COURSE_DESCRIPTION_MAX } from '@/lib/markdown';
 import { useStore } from '@/lib/store';
 import type { Course } from '@/lib/types';
 import { useAction } from '@/lib/useAction';
@@ -30,7 +32,8 @@ export function EditCourseDescriptionSection({ course }: { course: Course }) {
 
   const text = draft ?? course.description;
   const trimmed = text.trim();
-  const canSave = !busy && trimmed !== course.description;
+  // ARU-195 AC 8: an older description over the limit opens whole, but Save waits until it fits.
+  const canSave = !busy && trimmed !== course.description && trimmed.length <= COURSE_DESCRIPTION_MAX;
 
   const save = () => {
     if (!canSave || saving.current) return;
@@ -48,15 +51,8 @@ export function EditCourseDescriptionSection({ course }: { course: Course }) {
 
   return (
     <Card style={{ gap: 8 }}>
-      <Field
-        label={t('courses.descriptionLabel')}
-        placeholder={t('courses.descriptionPlaceholder')}
-        value={text}
-        onChangeText={setDraft}
-        multiline
-        editable={!busy}
-        testID="edit-course-description"
-      />
+      {/* ARU-195: formatted with the notes toolbar; the field and toolbar are disabled while saving (AC 9). */}
+      <DescriptionEditor value={text} onChange={setDraft} editable={!busy} testID="edit-course-description" />
       <ErrorText error={error} />
       <View>
         <Button title={busy ? t('common.saving') : t('common.save')} onPress={save} disabled={!canSave} />

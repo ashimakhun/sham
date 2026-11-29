@@ -5,7 +5,7 @@ import { Text, TextInput } from '@/components/AppText';
 
 import { ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
-import { type Edit, NOTES_MAX, notesCounter, type Selection, toggleList, toggleWrap } from '@/lib/markdown';
+import { counterFrom, type Edit, NOTES_MAX, type Selection, toggleList, toggleWrap } from '@/lib/markdown';
 import { colors } from '@/lib/theme';
 import { useKeyboardHeight } from '@/lib/useKeyboardHeight';
 import { font } from '@/lib/fonts';
@@ -19,6 +19,9 @@ type Props = {
   accessibilityLabel?: string;
   /** Shown when an edit would go past `maxLength`; defaults to the meeting-notes wording. */
   limitMessage?: string;
+  /** ARU-195: false while a save runs; disables the field and every toolbar button. */
+  editable?: boolean;
+  testID?: string;
 };
 
 // ARU-109: `label` is a catalog ID, translated when rendered.
@@ -54,6 +57,8 @@ export function MarkdownEditor({
   maxLength = NOTES_MAX,
   accessibilityLabel,
   limitMessage,
+  editable = true,
+  testID,
 }: Props) {
   const { t, formatNumber } = useI18n();
   const tooLong = limitMessage ?? t('notes.tooLong', { max: formatNumber(maxLength) });
@@ -92,13 +97,15 @@ export function MarkdownEditor({
   }
 
   function onTool(tool: Tool) {
+    if (!editable) return;
     const sel = selection.current;
     if (tool === 'bold') apply(toggleWrap(value, sel, '**'));
     else if (tool === 'italic') apply(toggleWrap(value, sel, '_'));
     else apply(toggleList(value, sel, tool));
   }
 
-  const counter = notesCounter(value.length);
+  // ARU-195: the counter follows this editor's own limit (notes and Share material keep 9,000 / 10,000).
+  const counter = value.length >= counterFrom(maxLength);
 
   return (
     <View style={{ gap: 8 }}>
@@ -111,8 +118,11 @@ export function MarkdownEditor({
             key={tool.key}
             accessibilityRole="button"
             accessibilityLabel={t(tool.label)}
+            accessibilityState={{ disabled: !editable }}
+            disabled={!editable}
             onPress={() => onTool(tool.key)}
             style={({ pressed }) => ({
+              opacity: editable ? 1 : 0.5,
               minWidth: 44,
               height: 44,
               paddingHorizontal: 10,
@@ -148,6 +158,8 @@ export function MarkdownEditor({
 
       <TextInput
         ref={input}
+        testID={testID}
+        editable={editable}
         accessibilityLabel={accessibilityLabel ?? t('notes.title')}
         multiline
         value={value}
@@ -181,8 +193,8 @@ export function MarkdownEditor({
             styles.muted,
             { textAlign: 'right', color: value.length >= maxLength ? colors.danger : colors.muted },
           ]}>
-          {/* ARU-109: notesCounter's "9,500 / 10,000" with the numbers in the app language ("9 500 / 10 000"). */}
-          {`${formatNumber(value.length)} / ${formatNumber(NOTES_MAX)}`}
+          {/* ARU-109: the counter's "9,500 / 10,000" with the numbers in the app language ("9 500 / 10 000"). */}
+          {`${formatNumber(value.length)} / ${formatNumber(maxLength)}`}
         </Text>
       )}
       <ErrorText error={error} />
