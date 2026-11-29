@@ -56,7 +56,8 @@ export function parseInline(text: string): Inline[] {
       }
     } else if (rest[0] === '_' || rest[0] === '*') {
       const marker = rest[0];
-      const close = findSingle(text, marker, i + 1);
+      // ARU-208: an underscore inside a word is never a mark, so "snake_case_names" keeps its underscores.
+      const close = marker === '*' || underscoreOpens(text, i) ? findSingle(text, marker, i + 1) : -1;
       if (close > i + 1 && text[i + 1] !== ' ' && text[close - 1] !== ' ') {
         flush();
         out.push({ type: 'italic', children: parseInline(text.slice(i + 1, close)) });
@@ -79,11 +80,64 @@ export function parseInline(text: string): Inline[] {
   return out;
 }
 
-/** Next single marker (not part of "**") at or after `from`, or -1. */
+// ARU-208: letters, digits and their accents in any language (Russian and Kazakh included). The bundled Hermes
+// compiler accepts these Unicode property escapes.
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+const MARK_CHAR = /\p{M}/u;
+
+/** The whole character (never half of a surrogate pair) that ends just before `i`, or ''. */
+function charBefore(text: string, i: number) {
+  if (i <= 0) return '';
+  const low = text.charCodeAt(i - 1);
+  if (i >= 2 && low >= 0xdc00 && low <= 0xdfff) {
+    const high = text.charCodeAt(i - 2);
+    if (high >= 0xd800 && high <= 0xdbff) return text.slice(i - 2, i);
+  }
+  return text[i - 1];
+}
+
+/** Is the character before `i` a letter or digit? Accents and other marks belong to the character they sit on. */
+function wordBefore(text: string, i: number) {
+  let j = i;
+  for (;;) {
+    const c = charBefore(text, j);
+    if (c === '') return false;
+    if (!MARK_CHAR.test(c)) return WORD_CHAR.test(c);
+    j -= c.length;
+  }
+}
+
+function wordAt(text: string, i: number) {
+  const code = text.codePointAt(i);
+  return code !== undefined && WORD_CHAR.test(String.fromCodePoint(code));
+}
+
+const blankOrEnd = (c: string | undefined) => c === undefined || /\s/.test(c);
+
+/**
+ * ARU-208: can the "_" at `i` start italic? Only when no letter or digit comes before it, it is not next to another
+ * "_", and the italic text does not start with a space.
+ */
+export function underscoreOpens(text: string, i: number) {
+  return text[i - 1] !== '_' && text[i + 1] !== '_' && !blankOrEnd(text[i + 1]) && !wordBefore(text, i);
+}
+
+/** ARU-208: can the "_" at `i` end italic? The mirror of `underscoreOpens`: no letter or digit after it. */
+export function underscoreCloses(text: string, i: number) {
+  return text[i - 1] !== '_' && text[i + 1] !== '_' && i > 0 && !blankOrEnd(text[i - 1]) && !wordAt(text, i + 1);
+}
+
+/** Can the "*" at `i` be one side of `*italic*`? Not when it is part of "**". */
+const singleStar = (text: string, i: number) => text[i] === '*' && text[i - 1] !== '*' && text[i + 1] !== '*';
+
+/**
+ * Next single marker at or after `from` that can close italic, or -1: a "*" that is not part of "**", or (ARU-208) a
+ * "_" with no letter or digit after it, so `_snake_case_` is one italic run.
+ */
 function findSingle(text: string, marker: string, from: number) {
   for (let j = from; j < text.length; j++) {
     if (text[j] !== marker) continue;
-    if (marker === '*' && (text[j + 1] === '*' || text[j - 1] === '*')) continue;
+    if (marker === '*' ? !singleStar(text, j) : !underscoreCloses(text, j)) continue;
     return j;
   }
   return -1;
@@ -164,16 +218,26 @@ function normalize(sel: Selection): Selection {
  * Bold (`**`) or italic (`_`). With only a cursor, inserts an empty pair with the cursor inside, or removes an empty
  * pair around the cursor. With a selection, wraps the selected text on each line (outside any list prefix and
  * surrounding spaces); if every selected part is already wrapped (inside or just outside the selection), unwraps.
+ *
+ * ARU-208: an underscore next to a letter or digit is not a mark, so italic that starts or ends inside a word is
+ * written with asterisks (`re*work*ed`), which do work there. Underscores that are not marks count as plain text:
+ * they never make a part "already italic", and they are never removed.
  */
 export function toggleWrap(text: string, selection: Selection, marker: '**' | '_'): Edit {
   const sel = normalize(selection);
   const m = marker.length;
+  const italic = marker === '_';
   if (sel.start === sel.end) {
     const at = sel.start;
-    if (text.slice(at - m, at) === marker && text.slice(at, at + m) === marker) {
+    const emptyPair = (mark: string) => text.slice(at - m, at) === mark && text.slice(at, at + m) === mark;
+    // "*|*" is an empty italic pair, but "**|**" is an empty bold pair: Italic there adds its own pair inside.
+    const emptyStars = italic && emptyPair('*') && text[at - 2] !== '*' && text[at + 1] !== '*';
+    if (emptyPair(marker) || emptyStars) {
       return { text: text.slice(0, at - m) + text.slice(at + m), selection: { start: at - m, end: at - m } };
     }
-    return { text: text.slice(0, at) + marker + marker + text.slice(at), selection: { start: at + m, end: at + m } };
+    const besideWord = wordBefore(text, at) || wordAt(text, at) || text[at - 1] === '_' || text[at] === '_';
+    const mark = italic && besideWord ? '*' : marker;
+    return { text: text.slice(0, at) + mark + mark + text.slice(at), selection: { start: at + m, end: at + m } };
   }
 
   // The selected part of each touched line, trimmed of spaces and (at the line start) of a list prefix.
@@ -192,12 +256,22 @@ export function toggleWrap(text: string, selection: Selection, marker: '**' | '_
     .filter((p) => p.end > p.start);
   if (parts.length === 0) return { text, selection: sel };
 
-  const wrappedInside = (p: { start: number; end: number }) =>
-    p.end - p.start >= 2 * m + 1 &&
-    text.slice(p.start, p.start + m) === marker &&
-    text.slice(p.end - m, p.end) === marker;
-  const wrappedOutside = (p: { start: number; end: number }) =>
-    text.slice(p.start - m, p.start) === marker && text.slice(p.end, p.end + m) === marker;
+  type Part = { start: number; end: number };
+  // Do the characters at `open` and `close` wrap the text between them in this format?
+  const isPair = (open: number, close: number) => {
+    if (!italic) return text.slice(open, open + m) === marker && text.slice(close, close + m) === marker;
+    if (text[open] === '_') return text[close] === '_' && underscoreOpens(text, open) && underscoreCloses(text, close);
+    return singleStar(text, open) && singleStar(text, close);
+  };
+  const wrappedInside = (p: Part) => p.end - p.start >= 2 * m + 1 && isPair(p.start, p.end - m);
+  const wrappedOutside = (p: Part) => p.start >= m && isPair(p.start - m, p.end);
+  // Italic uses "_" where the parser reads it as a mark: at word edges, and not next to another underscore.
+  const markFor = (p: Part) => {
+    if (!italic) return marker;
+    const atEdges = !wordBefore(text, p.start) && !wordAt(text, p.end);
+    const besideUnderscore = [p.start - 1, p.start, p.end - 1, p.end].some((i) => text[i] === '_');
+    return atEdges && !besideUnderscore ? '_' : '*';
+  };
 
   const unwrap = parts.every((p) => wrappedInside(p) || wrappedOutside(p));
   let out = '';
@@ -219,7 +293,8 @@ export function toggleWrap(text: string, selection: Selection, marker: '**' | '_
       lastEnd = p.end + delta - m;
       delta -= 2 * m;
     } else {
-      out += text.slice(cursor, p.start) + marker + text.slice(p.start, p.end) + marker;
+      const mark = markFor(p);
+      out += text.slice(cursor, p.start) + mark + text.slice(p.start, p.end) + mark;
       cursor = p.end;
       if (idx === 0) firstStart = p.start + delta + m;
       lastEnd = p.end + delta + m;
