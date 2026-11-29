@@ -83,6 +83,29 @@ export const NOTIFICATION_TEXTS = {
     ru: 'Напоминание: отправьте домашнее задание «{assignment}» по курсу {course}.',
     note: 'Homework reminder · to each listener who hasn\'t sent the homework, when the teacher, the course owner or a mentor taps Remind all who didn\'t send (follows the Homework due soon switch; names no person)',
   },
+  // ARU-199: the daily 18:00 homework reminder. One or both lines, "to send" first, joined by a line break
+  // (daily-homework.ts picks the form and fills {n}). English has a form for 1 and one for every other count; Russian
+  // puts the number after a colon, so one form is right for every count.
+  dailyHomeworkToSendOne: {
+    en: 'You have {n} homework to send.',
+    ru: 'Нужно отправить домашних заданий: {n}.',
+    note: 'Daily homework reminder · to a listener at 18:00 their time, when exactly 1 homework of their courses is not sent yet (counts only; names no person)',
+  },
+  dailyHomeworkToSendOther: {
+    en: 'You have {n} homework to send.',
+    ru: 'Нужно отправить домашних заданий: {n}.',
+    note: 'Daily homework reminder · to a listener at 18:00 their time, for any other number of homework not sent yet',
+  },
+  dailyHomeworkToCheckOne: {
+    en: '{n} homework is waiting for checking.',
+    ru: 'Ждут проверки: {n}.',
+    note: 'Daily homework reminder · to a mentor or the teacher at 18:00 their time, when exactly 1 homework is waiting to be checked (counts only; names no person)',
+  },
+  dailyHomeworkToCheckOther: {
+    en: '{n} homework are waiting for checking.',
+    ru: 'Ждут проверки: {n}.',
+    note: 'Daily homework reminder · to a mentor or the teacher at 18:00 their time, for any other number of homework waiting to be checked',
+  },
 } satisfies Record<string, Entry>;
 
 export type NotificationTextId = keyof typeof NOTIFICATION_TEXTS;

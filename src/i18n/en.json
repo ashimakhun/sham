@@ -517,6 +517,7 @@
   "notifications.saveFailed": "Could not save. Please try again.",
   "notifications.loadFailed": "Could not load notification settings. Please try again.",
   "notifications.switch.homework_due": "Homework due soon",
+  "notifications.switch.daily_homework": "Daily homework reminder",
   "reminders.meetingStarted": "{course} meeting has started",
   "reminders.homeworkDue": "Homework in {course} is due in 24 hours: {assignment}",
   "reminders.photoDeletion_one": "{count} homework photo will be deleted on {date}. Open Sham → Homework to download them.",
@@ -1019,5 +1020,6 @@
   "db.homework_reminder_not_allowed": "Only the course owner, the teacher and mentors who aren't listeners of the course can send a homework reminder.",
   "db.homework_reminder_not_completed": "A reminder can only be sent for a completed meeting.",
   "db.homework_reminder_too_soon": "A reminder was already sent for this homework in the last 24 hours.",
-  "db.homework_reminder_nobody": "Everyone has sent their homework."
+  "db.homework_reminder_nobody": "Everyone has sent their homework.",
+  "db.time_zone_unknown": "This time zone is not known."
 }

@@ -517,6 +517,7 @@
   "notifications.saveFailed": "Notifications · error when a switch isn't saved (the switch flips back)",
   "notifications.loadFailed": "Notifications · error when the switches can't be loaded",
   "notifications.switch.homework_due": "Notifications (ARU-170) · switch right after New homework (students and mentors): the reminder 24 hours before homework is due",
+  "notifications.switch.daily_homework": "Notifications (ARU-199) · switch for every role (right after Homework due soon for students and mentors, first for the teacher): one push a day at 18:00 with the homework still to send and waiting to be checked",
   "reminders.meetingStarted": "Reminder (ARU-170) · scheduled on the phone, fires when a meeting of a course the listener is in starts",
   "reminders.homeworkDue": "Reminder (ARU-170) · fires 24 hours before an assignment's due time, if the listener hasn't sent homework for it",
   "reminders.photoDeletion_one": "Reminder (ARU-170) · 09:00 phone time, 30 and 7 days before own homework photos are deleted (count ends in 1, not 11)",
@@ -1019,5 +1020,6 @@
   "db.homework_reminder_not_allowed": "Database error · a homework reminder sent by someone who isn't allowed to",
   "db.homework_reminder_not_completed": "Database error · a homework reminder for a meeting that isn't Completed",
   "db.homework_reminder_too_soon": "Database error · a second homework reminder within 24 hours (the app reloads the screen instead of showing it)",
-  "db.homework_reminder_nobody": "Database error · a homework reminder when nobody is missing (the app reloads the screen instead of showing it)"
+  "db.homework_reminder_nobody": "Database error · a homework reminder when nobody is missing (the app reloads the screen instead of showing it)",
+  "db.time_zone_unknown": "Database error · the app saved a time zone name the server doesn't know (ARU-199; saved silently, so normally never shown)"
 }
