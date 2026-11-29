@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import { periodProblem } from './billing';
+import { COURSE_SAVE_FAILED } from './courseCompletion';
 import { ACCOUNT_DELETED, DELETE_FAILED, DELETE_OFFLINE, WORKSPACE_DELETE_FAILED, WORKSPACE_DELETED } from './deleteAccount';
 import { FEEDBACK_MAX } from './feedback';
 import { FILE_NAME_MAX, fileFieldsError, isAllowedPdf, PDF_MAX_BYTES, PDF_RULE } from './files';
@@ -126,6 +127,11 @@ export type Store = {
   /** ARU-182: the course owner, or the teacher on any course, changes its description (saved trimmed; '' clears it).
    *  Offline: NETWORK_ERROR, nothing changes. */
   setCourseDescription: (courseId: string, description: string) => Promise<void>;
+  /** ARU-197: the course owner, or the teacher on any course, marks it Completed; its Scheduled meetings are canceled
+   *  in the same step. Completing a completed course changes nothing. Offline: COURSE_SAVE_FAILED, nothing changes. */
+  completeCourse: (courseId: string) => Promise<void>;
+  /** ARU-197: the same people make a completed course active again; the canceled meetings stay canceled. */
+  reopenCourse: (courseId: string) => Promise<void>;
   loading: boolean;
   /** True once data has been fetched (successfully or not) for the signed-in user. */
   dataLoaded: boolean;
@@ -438,7 +444,7 @@ type HomeworkRow = {
   photo_removed_at?: string | null;
   /** ARU-203 (0081); undefined before that migration runs. */
   photos_removed_count?: number | null;
-  /** ARU-192 (0082); undefined before that migration runs. */
+  /** ARU-192 (0083); undefined before that migration runs. */
   pdf_removed_at?: string | null;
 };
 type AssignmentRow = {
@@ -459,6 +465,8 @@ type CourseRow = {
   created_at: string;
   hidden?: boolean | null;
   discipline_id?: string | null;
+  completed_at?: string | null;
+  completed_by?: string | null;
 };
 type DisciplineRow = { id: string; name: string; hidden: boolean; created_by: string | null; created_at: string };
 type CourseMemberRow = { course_id: string; user_id: string; added_by: string | null; added_at: string };
@@ -657,6 +665,9 @@ const toCourse = (r: CourseRow): Course => ({
   createdAt: r.created_at,
   hidden: !!r.hidden,
   disciplineId: r.discipline_id ?? undefined,
+  // ARU-197: undefined before 0082 runs, and for an active course.
+  completedAt: r.completed_at ?? undefined,
+  completedById: r.completed_by ?? undefined,
 });
 
 const toDiscipline = (r: DisciplineRow): Discipline => ({
@@ -877,7 +888,7 @@ async function deleteWithStorageFiles(what: 'course' | 'discipline', args: Recor
     const list = async () => {
       const res = await supabase.rpc(step.rpc, args);
       if (res.error?.code === NOT_FOUND) return null;
-      // Before 0047 runs there are no payment proofs; before 0082, no homework PDFs.
+      // Before 0047 runs there are no payment proofs; before 0083, no homework PDFs.
       if (res.error?.code === NO_FUNCTION && (step.bucket === 'payment-proofs' || step.bucket === 'homework-files')) return [];
       return rows<Record<string, string>>(res).map((r) => r[step.column]);
     };
@@ -950,7 +961,7 @@ async function sendHomeworkPdf(studentId: string, input: NewHomework, picked: Pi
   checkInsert(res);
 }
 
-/** ARU-192 AC 2: the "homework-files" bucket refuses a file over 25 MB or not a PDF (0082). */
+/** ARU-192 AC 2: the "homework-files" bucket refuses a file over 25 MB or not a PDF (0083). */
 export function homeworkPdfUploadError(error: { message: string; statusCode?: string | number }) {
   const status = String(error.statusCode ?? '');
   return status === '413' || status === '415' || /maximum allowed size|too large|mime type|not supported/i.test(error.message)
@@ -1243,7 +1254,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // ARU-191: every homework's photos (RLS: those of homework I can read). A failure (offline, or before 0081)
         // gives null here: each homework then shows its photo_path as one photo.
         Promise.resolve(supabase.from('homework_files').select('homework_id, path, position')).catch(() => null),
-        // ARU-192: every homework's PDF (RLS: those of homework I can read). A failure (offline, or before 0082) gives
+        // ARU-192: every homework's PDF (RLS: those of homework I can read). A failure (offline, or before 0083) gives
         // null here: no PDFs are shown.
         Promise.resolve(supabase.from('homework_pdfs').select('homework_id, path, name, size')).catch(() => null),
       ]);
@@ -1745,6 +1756,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return currentUser;
   };
 
+  // ARU-197: complete_course() / reopen_course(). Both are safe to retry (a second call changes nothing).
+  const setCourseCompleted = async (fn: 'complete_course' | 'reopen_course', courseId: string) => {
+    requireRole('teacher', 'mentor');
+    const res = await Promise.resolve(supabase.rpc(fn, { course: courseId })).catch(() => null);
+    // No answer from the server (offline): supabase-js reports a fetch error without a code.
+    if (!res || (res.error && !res.error.hint && !res.error.code)) throw new Error(COURSE_SAVE_FAILED);
+    if (res.error) throw new Error(dbErrorMessage(res.error));
+    await load();
+  };
+
   const store: Store = {
     ready,
     session,
@@ -2243,6 +2264,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       await load();
     },
+    completeCourse: (courseId) => setCourseCompleted('complete_course', courseId),
+    reopenCourse: (courseId) => setCourseCompleted('reopen_course', courseId),
     changeCourseOwner: async (courseId, userId) => {
       requireRole('teacher', 'mentor');
       // Idempotent on the server: a retry after a lost response is a no-op.
@@ -2279,7 +2302,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       //    nothing else has changed. Deleting a photo that is already gone is not an error (retry).
       const paths = items.map((i) => i.photo_path).filter((p): p is string => !!p);
       if (paths.length) check(await supabase.storage.from('homework').remove(paths));
-      // ARU-192 AC 10: and their homework PDFs (none before 0082 runs).
+      // ARU-192 AC 10: and their homework PDFs (none before 0083 runs).
       const pdfs = await supabase.rpc('listener_homework_pdfs', { course: courseId, member: userId });
       if (pdfs.error?.code !== NO_FUNCTION) {
         const pdfPaths = rows<{ pdf_path: string | null }>(pdfs)

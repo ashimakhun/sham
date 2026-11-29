@@ -5,7 +5,7 @@
 // No secrets to set: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 // Needs migration 0050_homework_photo_rule.sql (homework_photos_for_zip, claim_photo_zip_link, photo_zip_links) and
 // ARU-191's 0081_homework_photos.sql (one row per photo; photo_zip_links.photo_paths) and ARU-192's
-// 0082_homework_pdf.sql (homework PDFs, with kind and size). Redeploy together with 0082 (its return type changed).
+// 0083_homework_pdf.sql (homework PDFs, with kind and size). Redeploy together with 0083 (its return type changed).
 // ARU-192: the ZIP is streamed by ../_shared/zip-stream.ts (no fflate any more), one file in memory at a time.
 //
 // Deploy without JWT verification, because the GET link is opened without an auth header. The POST checks the user's

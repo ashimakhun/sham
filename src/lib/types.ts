@@ -121,7 +121,7 @@ export type Homework = {
   photosRemovedCount?: number;
   /** ARU-192: the homework's PDF (a homework has photos or one PDF), until the daily job removes it. */
   pdf?: HomeworkPdf;
-  /** ARU-192: when the daily job removed the PDF (0082). */
+  /** ARU-192: when the daily job removed the PDF (0083). */
   pdfRemovedAt?: string;
   status: HomeworkStatus;
   createdAt: string;
@@ -184,6 +184,10 @@ export type Course = {
   hidden?: boolean;
   /** ARU-63: the course's discipline, if any. An id the viewer can't resolve is a discipline hidden from them. */
   disciplineId?: string;
+  /** ARU-197: when the owner or the teacher marked the course Completed; undefined = active. DB: completed_at. */
+  completedAt?: string;
+  /** ARU-197: who completed it; undefined when active, or when that account was deleted. DB: completed_by. */
+  completedById?: string;
 };
 
 /** ARU-63: a group of courses, created by the teacher. Hidden ones are visible only to the teacher. */
