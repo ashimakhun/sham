@@ -33,7 +33,7 @@ export type ZipPhoto = {
   /** ARU-191 (0081): the photo's place in its homework (1-based) and how many photos the homework has. */
   position?: number;
   photo_count?: number;
-  /** ARU-192 (0082): 'photo' or 'pdf' (missing before 0082: a photo) and the stored size in bytes. */
+  /** ARU-192 (0083): 'photo' or 'pdf' (missing before 0083: a photo) and the stored size in bytes. */
   kind?: 'photo' | 'pdf' | null;
   size?: number | null;
 };

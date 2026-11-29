@@ -121,7 +121,7 @@ export type Homework = {
   photosRemovedCount?: number;
   /** ARU-192: the homework's PDF (a homework has photos or one PDF), until the daily job removes it. */
   pdf?: HomeworkPdf;
-  /** ARU-192: when the daily job removed the PDF (0082). */
+  /** ARU-192: when the daily job removed the PDF (0083). */
   pdfRemovedAt?: string;
   status: HomeworkStatus;
   createdAt: string;

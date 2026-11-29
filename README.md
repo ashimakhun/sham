@@ -364,7 +364,7 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    the ZIP, the daily deletion job) reads the list; `photo_zip_links` gets `photo_paths`. Then redeploy the
    `homework-photos-zip` Edge Function (see [Download my photos](#download-my-photos-aru-107)); `photo-deletion` is
    unchanged and needs no redeploy),
-   `0082_homework_pdf.sql` (ARU-192: a homework has photos or one PDF. Adds the private bucket `homework-files` (PDF
+   `0083_homework_pdf.sql` (ARU-192: a homework has photos or one PDF. Adds the private bucket `homework-files` (PDF
    only, 25 MB), `homework_pdfs` (homework, path `<uid>/<homework id>/file.pdf`, name, size taken from Storage,
    workspace; readable with its homework, workspace-guarded) and `homework.pdf_removed_at` (set only by the daily job).
    `submit_homework(...)` gets optional `pdf_path` / `pdf_name` (older six-argument calls still work); triggers refuse
