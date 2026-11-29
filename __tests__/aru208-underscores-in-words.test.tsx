@@ -66,7 +66,8 @@ describe('_italic_ at word edges', () => {
     ['_курсив_, _қазақша_ және _2026_', 'курсив, қазақша және 2026', ['курсив', 'қазақша', '2026']],
     ['**_x_**', 'x', ['x']],
     ['_two words_ ok', 'two words ok', ['two words']],
-    ['😀_x_😀', '😀x😀', ['x']],
+    // ARU-215 (AC 7, second revision, row 14): an emoji is no longer a word edge, so this shows as typed.
+    ['😀_x_😀', '😀_x_😀', []],
   ])('"%s" shows "%s"', (source, plain, expected) => {
     expect(shown(source)).toBe(plain);
     expect(italics(parseInline(source))).toEqual(expected);
