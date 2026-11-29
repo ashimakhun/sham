@@ -39,7 +39,8 @@ describe('catalogs', () => {
   });
 
   // Left in Latin on purpose: "Email" (used as is in Russian), the address example, and English's own name.
-  const latinOk = ['signIn.email', 'signIn.emailPlaceholder', 'profile.languageEnglish'];
+  // ARU-192 AC 7: the card's "📎 PDF" is "the same in Russian".
+  const latinOk = ['signIn.email', 'signIn.emailPlaceholder', 'profile.languageEnglish', 'homework.cardPdf'];
   it('no other Russian text is left untranslated (Latin only)', () => {
     const latinOnly = Object.entries(ru as Record<string, string>).filter(
       ([id, v]) => !latinOk.includes(id) && !/[а-яё]/i.test(v.replace(/\{\w+\}/g, '')),

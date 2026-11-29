@@ -127,7 +127,7 @@ describe('AC 9 / AC 10: every kind, through the real sender', () => {
     },
   );
 
-  it.each(Object.keys(SWITCH_COLUMN) as NotificationKind[])('%s off: skipped; the other nine on still send', async (kind) => {
+  it.each(Object.keys(SWITCH_COLUMN) as NotificationKind[])('%s off: skipped; the other kinds on still send', async (kind) => {
     const messages = (Object.keys(SWITCH_COLUMN) as NotificationKind[]).map((k) => ({ userId: U, kind: k, text: `t ${k}` }));
     const { client } = fakeClient({
       devices: [{ user_id: U, token: 'ExponentPushToken[a]' }],
@@ -135,7 +135,8 @@ describe('AC 9 / AC 10: every kind, through the real sender', () => {
     });
     const f = fakeFetch();
     const res = await sendPushMessages(client, f.fetch, messages, noWait);
-    expect(res.sent).toBe(9);
+    // ARU-193 added an eleventh kind (homework_reminder), so the count follows SWITCH_COLUMN: every other kind sends.
+    expect(res.sent).toBe(Object.keys(SWITCH_COLUMN).length - 1);
     expect(res.skipped).toBe(1);
     expect(f.calls.flatMap((c) => c.batch.map((b) => b.body))).not.toContain(`t ${kind}`);
   });

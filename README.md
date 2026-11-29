@@ -369,7 +369,23 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    Completing also cancels the course's Scheduled meetings. A completed course refuses new meetings, homework
    assignments and listeners (a before-insert trigger with `sham:course_completed_no_*` codes plus restrictive insert
    policies); existing rows are untouched. The feedback insert policy also accepts a completed course. No read rule
-   changes; deletes nothing; no Edge Function needs redeploying).
+   changes; deletes nothing; no Edge Function needs redeploying),
+   `0083_homework_reminders.sql` (ARU-193: who sent a meeting's homework and who didn't, and a push reminder to
+   everyone who didn't, at most once every 24 hours per homework. Adds `homework_reminders` (workspace-guarded; the
+   app only reads it) and the functions `homework_sent_list()`, `homework_reminder_status()` and
+   `remind_missing_homework()`, all for the teacher, the course owner and mentors who aren't listeners of the course.
+   Changes no existing table, policy or row. Then deploy the new `homework-reminder-notifications` Edge Function, see
+   [Homework reminders](#homework-reminders-aru-193)),
+   `0084_homework_pdf.sql` (ARU-192: a homework has photos or one PDF. Adds the private bucket `homework-files` (PDF
+   only, 25 MB), `homework_pdfs` (homework, path `<uid>/<homework id>/file.pdf`, name, size taken from Storage,
+   workspace; readable with its homework, workspace-guarded) and `homework.pdf_removed_at` (set only by the daily job).
+   `submit_homework(...)` gets optional `pdf_path` / `pdf_name` (older six-argument calls still work); triggers refuse
+   photos together with a PDF (`sham:homework_photos_or_pdf`), a PDF outside the sender's folder
+   (`sham:homework_pdf_not_yours`) and one that isn't in Storage (`sham:homework_pdf_missing`). Every place that
+   covers the `homework` bucket gets a `homework-files` twin: storage policies, hidden-course and workspace rules,
+   listener / course / discipline / account / workspace clean-up, the daily job and the ZIP. **Apply it together with
+   redeploying `homework-photos-zip` and `photo-deletion`**: `homework_photos_for_zip()` changes its return type, so a
+   ZIP request between the two steps fails).
    Each migration has its own number; `npm run test:db` fails if two files share one.
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
@@ -836,6 +852,36 @@ never retried.
 
 To change a Vault value later: `select vault.update_secret((select id from vault.secrets where name = 'meeting_notes_notify_secret'), '<new>');`.
 
+#### Homework reminders (ARU-193)
+
+On the **Homework sent** screen (opened from "Homework sent: x of y" on a completed meeting's tile) the teacher, the
+course owner or a mentor who isn't a listener of the course taps **Remind all who didn't send**. Each listener who
+hasn't sent that homework (Approved accounts) gets the push "Homework reminder: send «<homework>» for <course>." in
+their language, if they left **Homework due soon** on and have a phone registered. At most one reminder per homework
+every 24 hours: `remind_missing_homework()` refuses a second one, also when two people tap at the same moment. It
+records the reminder in `homework_reminders`; an after-insert trigger queues one `pg_net` POST
+`{"reminder_id": "<id>"}` with `Authorization: Bearer <secret>` to the Edge Function `homework-reminder-notifications`,
+which asks `homework_reminder_recipients()` (service role only) who is still missing and sends. A failed send is
+dropped, never retried. No cron job.
+
+1. Dashboard → **Database → Extensions**: make sure **pg_net** is on.
+2. Run `supabase/migrations/0083_homework_reminders.sql`.
+3. Make a random secret (`openssl rand -hex 24`) and set it as the function's secret:
+   ```bash
+   npx supabase secrets set HOMEWORK_REMINDER_NOTIFY_SECRET=<secret>
+   ```
+4. Deploy the function (the trigger sends `Authorization: Bearer <secret>`, not a Supabase JWT):
+   ```bash
+   npx supabase functions deploy homework-reminder-notifications --no-verify-jwt
+   ```
+5. Store the URL and the same secret in Vault (SQL Editor). Until both exist reminders are recorded but nothing is sent:
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/homework-reminder-notifications', 'homework_reminder_notify_url');
+   select vault.create_secret('<secret>', 'homework_reminder_notify_secret');
+   ```
+6. Check: send a reminder, then `select status_code, content from net._http_response order by created desc limit 5;`
+   shows `200` with `{"recipients":…,"sent":…}`. A `401` means the two secrets differ.
+
 ### Delete account (ARU-75)
 
 The Delete account screen calls the Edge Function `delete-account` with the user's access token and password. It
@@ -1081,7 +1127,8 @@ src/app/                  screens (Expo Router — every file is a route)
   courses/[id]/edit.tsx   Edit course (pencil in the course name card): description (ARU-182), discipline and owner, teacher or mentor (ARU-103)
   courses/[id]/owner.tsx  teacher or mentor changes the course owner (opened from Edit course)
   courses/[id]/meetings/  schedule / edit a meeting; [meetingId]/notes.tsx notes; [meetingId]/assign-homework.tsx;
-                          [meetingId]/attendance.tsx who attended
+                          [meetingId]/attendance.tsx who attended; [meetingId]/homework-sent.tsx who sent
+                          homework and the reminder (ARU-193)
   roles.tsx               teacher accepts / rejects new accounts and switches users between student and mentor
   accountant/courses.tsx  an accountant selects / unselects paid courses
   accountant/[id].tsx     a paid course's period (Change period, Unselect) and listeners: Paid / Unpaid / Exempt this
@@ -1153,6 +1200,7 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | Mark a completed meeting's homework checked (ARU-126: no undo in the app) | | any course they can see, not one they're a listener of | any course |
 | Mark / undo own attendance of a started meeting | courses they're in | courses they're in |  |
 | See how many listeners sent homework for an assignment (ARU-130; count only) | courses they're in | all courses (not hidden ones they aren't in) | ✓ |
+| See who sent homework for an assignment and who didn't, and remind those who didn't (ARU-193; once every 24 hours) | | own courses and courses they don't listen to (not hidden ones they aren't in) | ✓ |
 | See who attended a meeting | own marks only | ✓ (own courses and courses they don't listen to; own marks only where a listener) | ✓ |
 | See materials              | ✓         | ✓                  | ✓       |
 | Share / delete materials   |           | ✓ (own materials)  | ✓ (own) |

@@ -81,6 +81,7 @@ create table storage.objects (
   name text not null,
   owner uuid,
   created_at timestamptz default now(), -- as in Supabase (ARU-112's leftover sweep reads it)
+  metadata jsonb, -- as in Supabase: {"size": <bytes>, "mimetype": …} (ARU-192 takes a PDF's size from it)
   unique (bucket_id, name)
 );
 alter table storage.objects enable row level security;

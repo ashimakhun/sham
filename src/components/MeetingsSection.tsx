@@ -446,12 +446,9 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     // title on history tiles. Hidden when the count didn't load (AC 6), so a wrong number is never shown. Plain text
     // (AC 7): one accessible element with its own label and no button or link role.
     const sent = m.status === 'completed' && assignment ? assignmentSentCounts[assignment.id] : undefined;
-    const sentLine = sent ? (
-      <View
-        testID={`homework-sent-${m.id}`}
-        accessible
-        accessibilityLabel={t('meetings.homeworkSentLabel', { sent: sent.sent, count: sent.listeners })}
-        style={tile.sent}>
+    const sentLabel = sent ? t('meetings.homeworkSentLabel', { sent: sent.sent, count: sent.listeners }) : '';
+    const sentText = sent ? (
+      <>
         <Ionicons name="document-text-outline" size={14} color={colors.muted} />
         <Text style={styles.muted}>
           {t('meetings.homeworkSent')}{' '}
@@ -459,8 +456,31 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
             {t('meetings.homeworkSentOf', { sent: sent.sent, listeners: sent.listeners })}
           </Text>
         </Text>
-      </View>
+      </>
     ) : null;
+    // ARU-193 AC 1: for those who see attendance (the teacher, the owner, non-listener mentors) the line is a link to
+    // the Homework sent screen, with the same label. For everyone else it stays exactly the plain text above.
+    const sentLine = !sent ? null : seesAttendance ? (
+      <Pressable
+        testID={`homework-sent-${m.id}`}
+        accessibilityRole="link"
+        accessibilityLabel={sentLabel}
+        hitSlop={8}
+        onPress={() =>
+          router.push({
+            pathname: '/courses/[id]/meetings/[meetingId]/homework-sent',
+            params: { id: course.id, meetingId: m.id },
+          })
+        }
+        style={({ pressed }) => [tile.sent, pressed && { opacity: 0.6 }]}>
+        {sentText}
+        <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+      </Pressable>
+    ) : (
+      <View testID={`homework-sent-${m.id}`} accessible accessibilityLabel={sentLabel} style={tile.sent}>
+        {sentText}
+      </View>
+    );
 
     // ARU-88 AC 1/2: its own tile, with a left bar in the group's colour. Not `accessible` as a whole, so screen
     // readers still reach each action (ARU-27).

@@ -6,7 +6,8 @@
 //   * Homework due soon (AC 7-8): 24 hours before an assignment's due time, while more than 24 hours are left and I
 //     haven't sent homework for it (any own homework row for the assignment counts, whatever its review status).
 //   * Photo deletion (AC 10-11): at 09:00 phone time on the day 30 and the day 7 days before each of my stored photos'
-//     deletion date; photos whose marks fall on the same day share one reminder.
+//     deletion date; photos whose marks fall on the same day share one reminder. ARU-192: a homework PDF counts too;
+//     a reminder that covers a PDF counts homework (reminders.fileDeletion), one with photos only counts photos.
 // At most the 60 soonest are scheduled (AC 4; iOS keeps 64 pending notifications).
 import { type Language, translate } from '@/i18n';
 
@@ -104,11 +105,13 @@ export function remindersFor(input: ReminderInput): Reminder[] {
   // AC 10-11: photo deletion. Own homework whose photo is still stored (photoPath set, not removed by the daily job),
   // with a deletion date (checked, and the start date set): the same rule as the job that deletes them.
   if (on(settings, 'photo_deletion') && input.photoDeletionStart) {
-    const byDay = new Map<string, { count: number; earliest: string }>();
+    const byDay = new Map<string, { count: number; homework: number; pdf: boolean; earliest: string }>();
     for (const h of input.homework) {
-      // ARU-191: count photos, not homework (the text says "N photos").
-      const photos = homeworkPhotos(h).length;
-      if (h.studentId !== userId || !photos || h.photoRemovedAt) continue;
+      if (h.studentId !== userId) continue;
+      // ARU-191: count photos, not homework (the text says "N photos"). ARU-192: or the homework's PDF.
+      const photos = h.photoRemovedAt ? 0 : homeworkPhotos(h).length;
+      const pdf = !!h.pdf && !h.pdfRemovedAt;
+      if (!photos && !pdf) continue;
       const deletion = photoDeletionDate(h.checkedAt, input.photoDeletionStart);
       if (!deletion) continue;
       for (const days of PHOTO_MARK_DAYS) {
@@ -116,18 +119,23 @@ export function remindersFor(input: ReminderInput): Reminder[] {
         const day = addDays(deletion, -days);
         if (localNineOn(day) <= nowMs) continue;
         const group = byDay.get(day);
-        if (!group) byDay.set(day, { count: photos, earliest: deletion });
+        if (!group) byDay.set(day, { count: photos, homework: 1, pdf, earliest: deletion });
         else {
           group.count += photos;
+          group.homework += 1;
+          group.pdf ||= pdf;
           if (deletion < group.earliest) group.earliest = deletion;
         }
       }
     }
-    for (const [day, { count, earliest }] of byDay) {
+    for (const [day, { count, homework, pdf, earliest }] of byDay) {
+      const date = formatUtcDate(earliest, lang);
       out.push({
         id: `${REMINDER_PREFIX}photos:${day}`,
         fireAt: localNineOn(day),
-        body: translate(lang, 'reminders.photoDeletion', { count, date: formatUtcDate(earliest, lang) }),
+        body: pdf
+          ? translate(lang, 'reminders.fileDeletion', { count: homework, date })
+          : translate(lang, 'reminders.photoDeletion', { count, date }),
       });
     }
   }

@@ -77,6 +77,12 @@ export const NOTIFICATION_TEXTS = {
     ru: '{count} фотографий домашних заданий будут удалены {date}. Откройте Sham → Задания, чтобы скачать их.',
     note: 'Photo deletion · to the sender, 30 and 7 days before their photos are deleted (any other count)',
   },
+  // ARU-193: the teacher's, owner's or a mentor's manual reminder (at most once every 24 hours per homework).
+  homeworkReminder: {
+    en: 'Homework reminder: send «{assignment}» for {course}.',
+    ru: 'Напоминание: отправьте домашнее задание «{assignment}» по курсу {course}.',
+    note: 'Homework reminder · to each listener who hasn\'t sent the homework, when the teacher, the course owner or a mentor taps Remind all who didn\'t send (follows the Homework due soon switch; names no person)',
+  },
 } satisfies Record<string, Entry>;
 
 export type NotificationTextId = keyof typeof NOTIFICATION_TEXTS;

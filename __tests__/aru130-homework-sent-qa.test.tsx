@@ -224,7 +224,9 @@ describe("AC 3 / AC 7: an info line, the same for everyone", () => {
   );
 
   it("not upper-cased (an info line, not a badge or action: ARU-122) and pressing it does nothing", async () => {
-    set("M", "en", { "a-C": { sent: 5, listeners: 8 } });
+    // ARU-193 AC 1: for the owner (M), the teacher and non-listener mentors this line is now a link to the Homework
+    // sent screen, so the "plain text, pressing does nothing" rule is checked as a listener (S1), for whom it still holds.
+    set("S1", "en", { "a-C": { sent: 5, listeners: 8 } });
     await render(inApp(<CourseDetailScreen />));
     await flush();
     const el = line("C");
