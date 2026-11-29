@@ -11,7 +11,7 @@ import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, EmptyState, ErrorText, Field, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { PHOTO_PREPARE_ERROR, preparePhoto } from '@/lib/compressPhoto';
-import { formatSize, isAllowedPdf, OPEN_FAILED, PDF_RULE } from '@/lib/files';
+import { formatSize, isAllowedPdf, OPEN_FAILED, PDF_RULE, shortFileName } from '@/lib/files';
 import { newId } from '@/lib/id';
 import { MAX_HOMEWORK_PHOTOS } from '@/lib/photo';
 import { useStore } from '@/lib/store';
@@ -235,8 +235,10 @@ export default function NewHomeworkScreen() {
               borderColor: colors.border,
               backgroundColor: colors.card,
             }}>
-            <Text style={[styles.body, { flex: 1 }]} numberOfLines={2}>
-              {`${pdf.name || 'file.pdf'} · ${formatSize(pdf.size, lang)}`}
+            {/* ARU-211: the size is always shown. The name is shortened instead (shortFileName), and the text has no
+                line limit, so nothing after the name can be cut off on a narrow phone. */}
+            <Text testID="homework-pdf-name-size" style={[styles.body, { flex: 1, minWidth: 0, paddingVertical: 10 }]}>
+              {`${shortFileName(pdf.name || 'file.pdf')} · ${formatSize(pdf.size, lang)}`}
             </Text>
             <Pressable
               accessibilityRole="button"

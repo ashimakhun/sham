@@ -39,6 +39,24 @@ export function formatSize(bytes: number | undefined, lang: Language = currentLa
   return size(kb / 1024, 'mb');
 }
 
+/** ARU-211: the longest file name shown next to a size; longer names are shortened in the middle. */
+export const FILE_NAME_SHOWN_MAX = 40;
+const FILE_NAME_TAIL = 12;
+
+/**
+ * ARU-211: a file name for a "name · size" row. Up to 40 characters it is unchanged; a longer one keeps its start
+ * and its last 12 characters (the end of the name and the extension) around "…", so the row stays short and the size
+ * after it is never pushed out. Counted in code points, so an emoji is never split. Only for display: the stored name
+ * and the screen-reader label keep the full name.
+ */
+export function shortFileName(name: string, max: number = FILE_NAME_SHOWN_MAX) {
+  const all = [...name];
+  if (all.length <= max) return name;
+  const tail = Math.min(FILE_NAME_TAIL, Math.max(1, Math.floor((max - 1) / 2)));
+  const head = Math.max(1, max - 1 - tail);
+  return `${all.slice(0, head).join('').trimEnd()}…${all.slice(all.length - tail).join('').trimStart()}`;
+}
+
 /** ARU-113 AC 4: a limit such as "2,000" / "2 000". */
 export const formatLimit = (n: number, lang: Language = currentLanguage()) => formatNumberIn(lang, n);
 

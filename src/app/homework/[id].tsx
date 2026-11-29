@@ -10,7 +10,7 @@ import { PhotoPreview } from '@/components/PhotoPreview';
 
 import { Button, Card, EmptyState, ErrorText, Field, StatusBadge, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
-import { formatSize, OPEN_FAILED } from '@/lib/files';
+import { formatSize, OPEN_FAILED, shortFileName } from '@/lib/files';
 import { homeworkPhotos } from '@/lib/photo';
 import { canCheckHomework } from '@/lib/roles';
 import { useStore } from '@/lib/store';
@@ -270,8 +270,10 @@ function HomeworkPdfRow({ pdf }: { pdf: HomeworkPdf }) {
           },
           pressed && { opacity: 0.7 },
         ]}>
-        <Text style={[styles.body, { flex: 1 }]} numberOfLines={2}>
-          {`📎 ${pdf.name} · ${formatSize(pdf.size, lang)}`}
+        {/* ARU-211: the size is always shown. The name is shortened instead (shortFileName), and the text has no line
+            limit, so nothing after the name can be cut off on a narrow phone. */}
+        <Text testID="homework-pdf-name-size" style={[styles.body, { flex: 1, minWidth: 0 }]}>
+          {`📎 ${shortFileName(pdf.name)} · ${formatSize(pdf.size, lang)}`}
         </Text>
         <Text style={[styles.linkText, { color: colors.primary }]}>{opening ? t('files.opening') : t('files.openPdf')}</Text>
       </Pressable>
