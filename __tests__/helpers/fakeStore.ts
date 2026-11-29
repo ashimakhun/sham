@@ -93,6 +93,7 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     addAssignment: jest.fn(async () => {}),
     checkHomework: jest.fn(async () => {}),
     getPhotoUrl: jest.fn(async (path: string) => `https://signed.example/${path}`),
+    getHomeworkPdfUrl: jest.fn(async (path: string) => `https://signed.example/homework-files/${path}`),
     addMaterial: jest.fn(async () => {}),
     addCourse: jest.fn(async () => {}),
     addListeners: jest.fn(async () => {}),

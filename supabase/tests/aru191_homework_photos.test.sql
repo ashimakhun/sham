@@ -181,7 +181,7 @@ select t.ok((select array_agg(name) from workspace_storage_objects((select works
 -- AC 10: the ZIP lists every photo, in order, with its position and the homework's count.
 insert into storage.objects (bucket_id, name, owner) select 'homework', p, t.id('S1') from unnest(t.ps('S1', 'ten', 3)) p;
 select t.eq((select string_agg(position || '/' || photo_count, ',' order by ord)
-  from homework_photos_for_zip(t.id('S1')) with ordinality as z(a, b, c, d, e, f, g, position, photo_count, ord) where a = t.h('three')), '1/3,2/3,3/3',
+  from homework_photos_for_zip(t.id('S1')) with ordinality as z(a, b, c, d, e, f, g, position, photo_count, kind, size, ord) where a = t.h('three')), '1/3,2/3,3/3',
   'AC10 3 rows for a 3-photo homework, in order');
 select t.eq((select count(*) from homework_photos_for_zip(t.id('S1')) where homework_id = t.h('ten')), 3::bigint,
   'AC10 photos not in Storage are left out');
@@ -209,7 +209,7 @@ reset role;
 select t.eq((select count(*) from homework_files where homework_id = t.h('ten')), 0::bigint, 'AC11 listener removal: rows gone');
 
 -- No app user can call the job or trigger helpers.
-select t.ok(not has_function_privilege('anon', 'submit_homework(uuid, uuid, uuid, text, text, text[])', 'execute'),
+select t.ok(not has_function_privilege('anon', 'submit_homework(uuid, uuid, uuid, text, text, text[], text, text)', 'execute'),
   'signed out can''t call submit_homework');
 select t.ok(not has_function_privilege('authenticated', 'homework_files_limit()', 'execute')
   and not has_function_privilege('authenticated', 'homework_photo_path_to_files()', 'execute'), 'trigger functions are not callable');

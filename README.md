@@ -363,7 +363,17 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    copies it into the list. Every photo reader (storage policies, listener removal, course / discipline deletion,
    the ZIP, the daily deletion job) reads the list; `photo_zip_links` gets `photo_paths`. Then redeploy the
    `homework-photos-zip` Edge Function (see [Download my photos](#download-my-photos-aru-107)); `photo-deletion` is
-   unchanged and needs no redeploy).
+   unchanged and needs no redeploy),
+   `0082_homework_pdf.sql` (ARU-192: a homework has photos or one PDF. Adds the private bucket `homework-files` (PDF
+   only, 25 MB), `homework_pdfs` (homework, path `<uid>/<homework id>/file.pdf`, name, size taken from Storage,
+   workspace; readable with its homework, workspace-guarded) and `homework.pdf_removed_at` (set only by the daily job).
+   `submit_homework(...)` gets optional `pdf_path` / `pdf_name` (older six-argument calls still work); triggers refuse
+   photos together with a PDF (`sham:homework_photos_or_pdf`), a PDF outside the sender's folder
+   (`sham:homework_pdf_not_yours`) and one that isn't in Storage (`sham:homework_pdf_missing`). Every place that
+   covers the `homework` bucket gets a `homework-files` twin: storage policies, hidden-course and workspace rules,
+   listener / course / discipline / account / workspace clean-up, the daily job and the ZIP. **Apply it together with
+   redeploying `homework-photos-zip` and `photo-deletion`**: `homework_photos_for_zip()` changes its return type, so a
+   ZIP request between the two steps fails).
    Each migration has its own number; `npm run test:db` fails if two files share one.
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,

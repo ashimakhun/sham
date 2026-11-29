@@ -1,3 +1,4 @@
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -10,10 +11,12 @@ import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, EmptyState, ErrorText, Field, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { PHOTO_PREPARE_ERROR, preparePhoto } from '@/lib/compressPhoto';
+import { formatSize, isAllowedPdf, OPEN_FAILED, PDF_RULE } from '@/lib/files';
 import { newId } from '@/lib/id';
 import { MAX_HOMEWORK_PHOTOS } from '@/lib/photo';
 import { useStore } from '@/lib/store';
 import { colors, formatDateTime } from '@/lib/theme';
+import type { PickedFile } from '@/lib/types';
 import { useAction } from '@/lib/useAction';
 
 /** Send homework for an assignment (ARU-32): opened from a card in New, with the course and assignment fixed. */
@@ -29,6 +32,9 @@ export default function NewHomeworkScreen() {
   const [pickError, setPickError] = useState<string | null>(null);
   // AC 2: more were picked than fit.
   const [overLimit, setOverLimit] = useState(false);
+  // ARU-192: one PDF instead of photos (never both), and the picker's own error.
+  const [pdf, setPdf] = useState<PickedFile | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   // One id per form: a retry after a network error cannot save the homework twice.
   const [id] = useState(newId);
   const { busy, error, run } = useAction();
@@ -84,6 +90,34 @@ export default function NewHomeworkScreen() {
     }
   }
 
+  // ARU-192 AC 1–3: one PDF up to 25 MB from the system file picker, on a button press (as the web picker requires).
+  // Cancelling keeps what was attached; a refused file leaves the form as it was.
+  async function pickPdf() {
+    if (photos.length) return;
+    setPdfError(null);
+    let file: PickedFile;
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        copyToCacheDirectory: true,
+        // Web: a file URL, not a base64 copy of up to 25 MB.
+        base64: false,
+      });
+      if (result.canceled || !result.assets?.length) return;
+      const a = result.assets[0];
+      file = { uri: a.uri, name: a.name ?? '', size: a.size ?? undefined, mimeType: a.mimeType ?? undefined };
+    } catch {
+      // AC 2: e.g. a cloud file that couldn't be downloaded.
+      setPdfError(OPEN_FAILED);
+      return;
+    }
+    if (!isAllowedPdf(file)) {
+      setPdfError(PDF_RULE);
+      return;
+    }
+    setPdf(file);
+  }
+
   function removePhoto(key: string) {
     setPhotos((list) => list.filter((p) => p.key !== key));
     setOverLimit(false);
@@ -97,7 +131,8 @@ export default function NewHomeworkScreen() {
         assignmentId: assignment!.id,
         title,
         description,
-        photoUris: photos.map((p) => p.uri),
+        photoUris: pdf ? [] : photos.map((p) => p.uri),
+        pdf: pdf ?? undefined,
       });
       if (router.canGoBack()) router.back();
       else router.replace('/homework');
@@ -179,10 +214,52 @@ export default function NewHomeworkScreen() {
           }
           variant="secondary"
           onPress={pickPhotos}
-          disabled={preparing || busy || free <= 0}
+          disabled={preparing || busy || free <= 0 || !!pdf}
         />
+        {/* ARU-192 AC 4: photos or a PDF. */}
+        {pdf ? <Text style={styles.muted}>{t('homework.photosNeedNoPdf')}</Text> : null}
         {free <= 0 || overLimit ? <Text style={styles.muted}>{t('homework.photoLimit')}</Text> : null}
         <ErrorText error={pickError} />
+        {pdf ? (
+          // ARU-192 AC 3: the attached PDF's name and size, with ✕ and Change PDF.
+          <View
+            testID="homework-pdf-attached"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              minHeight: 44,
+              paddingHorizontal: 12,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.card,
+            }}>
+            <Text style={[styles.body, { flex: 1 }]} numberOfLines={2}>
+              {`${pdf.name || 'file.pdf'} · ${formatSize(pdf.size, lang)}`}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('homework.removePdf')}
+              hitSlop={8}
+              disabled={busy}
+              onPress={() => {
+                setPdf(null);
+                setPdfError(null);
+              }}
+              style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={[styles.body, { color: colors.muted }]}>✕</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        <Button
+          title={pdf ? t('homework.changePdf') : t('homework.attachPdf')}
+          variant="secondary"
+          onPress={pickPdf}
+          disabled={preparing || busy || photos.length > 0}
+        />
+        {photos.length > 0 ? <Text style={styles.muted}>{t('homework.pdfNeedsNoPhotos')}</Text> : null}
+        <ErrorText error={pdfError} />
       </View>
       <ErrorText error={error} />
       <Button

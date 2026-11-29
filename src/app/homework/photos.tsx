@@ -5,18 +5,20 @@ import { Text } from '@/components/AppText';
 import { usePhotoZipDownload } from '@/components/PhotoDownload';
 import { EmptyState, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
-import { storedOwnPhotos, zipEntries, type ZipEntry } from '@/lib/photoRetention';
+import { hasStoredPdf, storedOwnFiles, zipEntries, type ZipEntry } from '@/lib/photoRetention';
 import { useStore } from '@/lib/store';
 import { colors } from '@/lib/theme';
 
 /**
- * ARU-107 AC 6: Download by course, for a sender with more photos than one ZIP holds. One entry per course with its
+ * ARU-107 AC 6: Download by course, for a sender with more photos (ARU-192: and files) than one ZIP holds. One entry per course with its
  * photo count; a course with more than 50 photos comes in parts. Each entry downloads its own ZIP, with its own
  * "Preparing…" state and error.
  */
 export default function DownloadByCourseScreen() {
   const { currentUser, visibleHomework, getCourse } = useStore();
-  const photos = storedOwnPhotos(visibleHomework, currentUser?.id);
+  // ARU-192: homework PDFs too (parts hold at most 50 files and 100 MB of PDFs).
+  const photos = storedOwnFiles(visibleHomework, currentUser?.id);
+  const files = hasStoredPdf(photos);
   const entries = zipEntries(photos, (id) => getCourse(id)?.title);
   const { t } = useI18n();
 
@@ -28,7 +30,7 @@ export default function DownloadByCourseScreen() {
       data={entries}
       keyExtractor={(e) => e.key}
       ListHeaderComponent={
-        <Text style={styles.muted}>{t('homework.photosByCourseIntro')}</Text>
+        <Text style={styles.muted}>{files ? t('homework.filesByCourseIntro') : t('homework.photosByCourseIntro')}</Text>
       }
       renderItem={({ item }) => <EntryRow entry={item} />}
       ListEmptyComponent={<EmptyState title={t('homework.photosNone')} />}
@@ -38,10 +40,11 @@ export default function DownloadByCourseScreen() {
 
 function EntryRow({ entry }: { entry: ZipEntry }) {
   // Part entries are never a total over 50: the course and part are always passed.
-  const { busy, error, download } = usePhotoZipDownload(entry.count);
+  const { busy, error, download } = usePhotoZipDownload(true);
   const { t } = useI18n();
   const part = entry.parts > 1 ? t('homework.photosPart', { part: entry.part, parts: entry.parts }) : '';
-  const count = t('homework.photoCount', { count: entry.count });
+  // ARU-192: a part with a PDF counts files.
+  const count = entry.pdf ? t('homework.fileCount', { count: entry.count }) : t('homework.photoCount', { count: entry.count });
   const label = `${entry.title}${part ? ` · ${part}` : ''} · ${count}`;
   return (
     <View style={{ gap: 4 }}>

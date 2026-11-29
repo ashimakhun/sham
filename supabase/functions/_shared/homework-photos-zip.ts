@@ -7,10 +7,15 @@
 //       without using the link. A used, expired or unknown link answers 410 with no files.
 // Only the token's user is ever served: the body can't name another user, and the GET re-reads that user's photos, so
 // homework they can no longer read is left out (AC 7). Nothing is deleted or changed (AC 10).
+// ARU-192: the user's homework PDFs come too. A part holds at most 50 files and 100 MB of PDFs (splitZipParts(), shared
+// with the app), and the GET streams the ZIP, one file in memory at a time (zipStream()).
 // No Deno-only imports, so Jest can test it.
 
-/** At most this many photos in one ZIP (AC 6), so a ZIP stays within the function's memory and time limits. */
-export const PHOTO_ZIP_MAX = 50;
+import { PHOTO_ZIP_MAX, splitZipParts } from './zip-parts.ts';
+import { zipStream } from './zip-stream.ts';
+
+/** At most this many files in one ZIP (AC 6); ARU-192: and at most PDF_ZIP_MAX_BYTES of PDFs (zip-parts.ts). */
+export { PDF_ZIP_MAX_BYTES, PHOTO_ZIP_MAX, splitZipParts } from './zip-parts.ts';
 /** A link works once, within this many seconds (AC 5). */
 export const LINK_SECONDS = 60;
 
@@ -28,6 +33,9 @@ export type ZipPhoto = {
   /** ARU-191 (0081): the photo's place in its homework (1-based) and how many photos the homework has. */
   position?: number;
   photo_count?: number;
+  /** ARU-192 (0082): 'photo' or 'pdf' (missing before 0082: a photo) and the stored size in bytes. */
+  kind?: 'photo' | 'pdf' | null;
+  size?: number | null;
 };
 
 export type PhotoZipDeps = {
@@ -47,10 +55,11 @@ export type PhotoZipDeps = {
   /** claim_photo_zip_link(hash): the link's user, homework and photos if it is unused and unexpired (and marks it
    *  used). photoPaths is null for a link made before ARU-191. */
   claimLink: (tokenHash: string) => Promise<{ userId: string; homeworkIds: string[]; photoPaths?: string[] | null } | null>;
-  /** The photo's bytes from the homework bucket, or null when the file is gone. Throws on other errors. */
-  download: (path: string) => Promise<Uint8Array | null>;
-  /** Builds the ZIP (stored, not recompressed: the photos are JPEGs already). */
-  zip: (files: { name: string; data: Uint8Array }[]) => Uint8Array;
+  /** The file's bytes, or null when the file is gone. Throws on other errors. ARU-192: `kind` says the bucket
+   *  ('pdf' = homework-files, otherwise homework). */
+  download: (path: string, kind?: 'photo' | 'pdf') => Promise<Uint8Array | null>;
+  /** Builds the whole ZIP in memory (tests). Without it the ZIP is streamed with zipStream() (ARU-192 AC 9). */
+  zip?: (files: { name: string; data: Uint8Array }[]) => Uint8Array;
   /** A new random token (URL-safe) and its hash. */
   newToken: () => string;
   hash: (token: string) => Promise<string>;
@@ -103,18 +112,19 @@ export function zipFileNames(photos: ZipPhoto[]): string[] {
       base = n === 1 ? plain : `${plain} (${n})`;
       baseOf.set(p.homework_id, base);
     }
+    if (p.kind === 'pdf') return `${base}.pdf`;
     return (p.photo_count ?? 1) > 1 ? `${base} ${p.position ?? 1}.jpg` : `${base}.jpg`;
   });
 }
 
-/** AC 5–6: the photos one request asks for. Without a course: all of them, if there are at most PHOTO_ZIP_MAX. With a
- *  course: that course's part `part` (1-based) of PHOTO_ZIP_MAX photos each. Null for a part or set that doesn't fit. */
+/** AC 5–6: the files one request asks for. Without a course: all of them, if they fit in one part. With a course:
+ *  that course's part `part` (1-based), split by splitZipParts() (ARU-192: at most PHOTO_ZIP_MAX files and
+ *  PDF_ZIP_MAX_BYTES of PDFs each). Null for a part or set that doesn't fit. */
 export function pickPhotos(photos: ZipPhoto[], courseId?: string | null, part = 1): ZipPhoto[] | null {
-  if (!courseId) return photos.length <= PHOTO_ZIP_MAX ? photos : null;
+  if (!courseId) return splitZipParts(photos).length <= 1 ? photos : null;
   const inCourse = photos.filter((p) => p.course_id === courseId);
   if (!Number.isInteger(part) || part < 1) return null;
-  const slice = inCourse.slice((part - 1) * PHOTO_ZIP_MAX, part * PHOTO_ZIP_MAX);
-  return slice.length ? slice : null;
+  return splitZipParts(inCourse)[part - 1] ?? null;
 }
 
 async function createLink(request: Request, deps: PhotoZipDeps): Promise<Response> {
@@ -191,15 +201,45 @@ async function serveZip(request: Request, deps: PhotoZipDeps): Promise<Response>
       wantedPaths ? wantedPaths.has(p.photo_path) : wanted.has(p.homework_id),
     );
     const names = zipFileNames(photos);
-    const files: { name: string; data: Uint8Array }[] = [];
-    for (let i = 0; i < photos.length; i++) {
-      const data = await deps.download(photos[i].photo_path);
-      if (data) files.push({ name: names[i], data });
+    const fetchFile = (i: number) => deps.download(photos[i].photo_path, photos[i].kind === 'pdf' ? 'pdf' : 'photo');
+    if (deps.zip) {
+      const files: { name: string; data: Uint8Array }[] = [];
+      for (let i = 0; i < photos.length; i++) {
+        const data = await fetchFile(i);
+        if (data) files.push({ name: names[i], data });
+      }
+      if (!files.length) return gone();
+      const zip = deps.zip(files);
+      deps.log?.(`zip for ${link.userId}: ${files.length} file(s), ${zip.byteLength} bytes`);
+      return new Response(zip, { status: 200, headers: { ...zipHeaders, 'content-length': String(zip.byteLength) } });
     }
-    if (!files.length) return gone();
-    const zip = deps.zip(files);
-    deps.log?.(`zip for ${link.userId}: ${files.length} photo(s), ${zip.byteLength} bytes`);
-    return new Response(zip, { status: 200, headers: { ...zipHeaders, 'content-length': String(zip.byteLength) } });
+    // ARU-192 AC 9: streamed. The first file that still exists is read before answering, so a link whose files are
+    // all gone still answers 410; then each next file is downloaded only after the previous one was handed over.
+    let i = 0;
+    let first: { name: string; data: Uint8Array } | null = null;
+    while (!first && i < photos.length) {
+      const data = await fetchFile(i);
+      if (data) first = { name: names[i], data };
+      i++;
+    }
+    if (!first) return gone();
+    const userId = link.userId;
+    const log = deps.log;
+    async function* files() {
+      let n = 1;
+      yield first!;
+      first = null;
+      for (; i < photos.length; i++) {
+        const data = await fetchFile(i);
+        if (data) {
+          n++;
+          yield { name: names[i], data };
+        }
+      }
+      log?.(`zip for ${userId}: ${n} file(s), streamed`);
+    }
+    // No content-length: the size is known only at the end.
+    return new Response(zipStream(files(), now), { status: 200, headers: zipHeaders });
   } catch (e) {
     deps.log?.(`zip failed: ${message(e)}`);
     return new Response("Couldn't prepare your photos. Try again in Sham.", {

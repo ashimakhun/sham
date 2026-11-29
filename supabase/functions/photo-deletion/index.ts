@@ -1,7 +1,7 @@
 // ARU-112: deletes homework photos 6 months after checking and removes leftover photos from failed sends. ARU-170: the
 // 30- and 7-day warnings are local reminders on the sender's phone now; this function sends nothing.
 // Called once a day by the pg_cron job from migration 0053 (through pg_net, with the secret in x-cron-secret). The logic is in ../_shared/photo-deletion.ts (tested with Jest); this
-// file only wires it to Supabase and Storage.
+// file only wires it to Supabase and Storage. ARU-192: also homework PDFs (bucket homework-files, migration 0082).
 //
 // Secrets (Supabase dashboard → Edge Functions → Secrets, or `npx supabase secrets set ...`):
 //   PHOTO_DELETION_SECRET  a random string; the same value goes into Vault as 'photo_deletion_secret'
@@ -49,6 +49,26 @@ Deno.serve((request) =>
         homework_ids: photos.map((p) => p.homework_id),
         photo_paths: photos.map((p) => p.photo_path),
       });
+    },
+    pdfs: {
+      async leftovers(max) {
+        const rows = await rpc<{ name: string }[]>('leftover_homework_pdfs', { max_files: max });
+        return (rows ?? []).map((r) => r.name);
+      },
+      async due(max) {
+        const rows = await rpc<{ homework_id: string; pdf_path: string }[]>('due_homework_pdfs', { max_files: max });
+        return (rows ?? []).map((r) => ({ homework_id: r.homework_id, photo_path: r.pdf_path }));
+      },
+      async remove(paths) {
+        const { error } = await supabase.storage.from('homework-files').remove(paths);
+        if (error) throw new Error(error.message);
+      },
+      async markRemoved(pdfs) {
+        return await rpc<number>('mark_homework_pdfs_removed', {
+          homework_ids: pdfs.map((p) => p.homework_id),
+          pdf_paths: pdfs.map((p) => p.photo_path),
+        });
+      },
     },
     log: (line) => console.log(line),
   }),

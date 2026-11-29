@@ -5,6 +5,7 @@
 //   3. deletes the photos that are due (not on the first run, AC 1), file first and then the row (AC 2, AC 3);
 // ARU-170: the 30-day and 7-day warnings are no longer sent from here: the app schedules them on the sender's phone as
 // local reminders. The job records no photo_deletion_warnings rows and its response has no warning counts.
+// ARU-192: steps 2 and 3 also run for homework PDFs (the homework-files bucket), when `pdfs` is given.
 // No Deno-only imports: Supabase and Storage are passed in, so Jest can test it.
 
 import { timingSafeEqual } from './timing-safe-equal.ts';
@@ -25,6 +26,14 @@ export type PhotoDeletionDeps = {
   remove: (paths: string[]) => Promise<void>;
   /** mark_homework_photos_removed(ids, paths): how many rows changed. */
   markRemoved: (photos: DuePhoto[]) => Promise<number>;
+  /** ARU-192: the same steps for homework PDFs (leftover_homework_pdfs, due_homework_pdfs, the homework-files bucket,
+   *  mark_homework_pdfs_removed). photo_path holds the PDF's path. */
+  pdfs?: {
+    leftovers: (max: number) => Promise<string[]>;
+    due: (max: number) => Promise<DuePhoto[]>;
+    remove: (paths: string[]) => Promise<void>;
+    markRemoved: (pdfs: DuePhoto[]) => Promise<number>;
+  };
   log?: (line: string) => void;
 };
 
@@ -43,6 +52,11 @@ export type PhotoDeletionReport = {
   failed: number;
   leftovers_deleted: number;
   leftovers_failed: number;
+  /** ARU-192: only when the PDF steps ran. */
+  pdfs_deleted?: number;
+  pdfs_failed?: number;
+  pdf_leftovers_deleted?: number;
+  pdf_leftovers_failed?: number;
 };
 
 const chunks = <T>(items: T[], size: number) =>
@@ -83,51 +97,73 @@ export async function handlePhotoDeletionRequest(
     leftovers_failed: 0,
   };
 
-  // AC 7: leftovers, on every run.
+  // AC 7 / AC 1-3, once for photos and (ARU-192) once for PDFs.
+  const photos = await sweep(deps, start.first_run, 'photo', log);
+  Object.assign(report, photos);
+  if (deps.pdfs) {
+    const pdfs = await sweep(deps.pdfs, start.first_run, 'pdf', log);
+    report.pdfs_deleted = pdfs.deleted;
+    report.pdfs_failed = pdfs.failed;
+    report.pdf_leftovers_deleted = pdfs.leftovers_deleted;
+    report.pdf_leftovers_failed = pdfs.leftovers_failed;
+  }
+
+  log(
+    `start ${report.start_date}${report.start_date_set ? ' (set now)' : ''}, deleted ${report.deleted}, ` +
+      `failed ${report.failed}, leftovers ${report.leftovers_deleted} (failed ${report.leftovers_failed})` +
+      (deps.pdfs
+        ? `, pdfs deleted ${report.pdfs_deleted} (failed ${report.pdfs_failed}), pdf leftovers ` +
+          `${report.pdf_leftovers_deleted} (failed ${report.pdf_leftovers_failed})`
+        : ''),
+  );
+  return json(report);
+}
+
+type SweepDeps = Pick<PhotoDeletionDeps, 'leftovers' | 'due' | 'remove' | 'markRemoved'>;
+
+/** One kind of file: leftovers on every run (AC 7), then the due files, never on the first run (AC 1-3). File first;
+ *  a failed call keeps the paths for the next run. A failure in one step is logged and the next step still runs. */
+async function sweep(deps: SweepDeps, firstRun: boolean, what: 'photo' | 'pdf', log: (line: string) => void) {
+  const out = { deleted: 0, failed: 0, leftovers_deleted: 0, leftovers_failed: 0 };
+  const prefix = what === 'pdf' ? 'pdf ' : '';
   try {
     const leftovers = await deps.leftovers(MAX_LEFTOVERS_PER_RUN);
     for (const part of chunks(leftovers, REMOVE_CHUNK)) {
       try {
         await deps.remove(part);
-        report.leftovers_deleted += part.length;
+        out.leftovers_deleted += part.length;
       } catch (e) {
-        report.leftovers_failed += part.length;
-        log(`leftover delete failed for ${part.length} file(s): ${message(e)}`);
+        out.leftovers_failed += part.length;
+        log(`${prefix}leftover delete failed for ${part.length} file(s): ${message(e)}`);
       }
     }
   } catch (e) {
-    log(`leftover list failed: ${message(e)}`);
+    log(`${prefix}leftover list failed: ${message(e)}`);
   }
 
-  // AC 1 / AC 2 / AC 3: due photos, never on the first run. File first; a failed call keeps the paths for next run.
-  if (!start.first_run) {
+  if (!firstRun) {
     try {
       const due = await deps.due(MAX_PHOTOS_PER_RUN);
       for (const part of chunks(due, REMOVE_CHUNK)) {
         try {
           await deps.remove(part.map((p) => p.photo_path));
         } catch (e) {
-          report.failed += part.length;
-          log(`photo delete failed for ${part.length} photo(s): ${message(e)}`);
+          out.failed += part.length;
+          log(`${what} delete failed for ${part.length} ${what}(s): ${message(e)}`);
           continue;
         }
         try {
-          report.deleted += await deps.markRemoved(part);
+          out.deleted += await deps.markRemoved(part);
         } catch (e) {
           // The files are gone but the rows still point at them: next run lists them again, and deleting a missing
           // file succeeds, so they are marked then (AC 3).
-          report.failed += part.length;
-          log(`marking ${part.length} photo(s) removed failed: ${message(e)}`);
+          out.failed += part.length;
+          log(`marking ${part.length} ${what}(s) removed failed: ${message(e)}`);
         }
       }
     } catch (e) {
-      log(`due list failed: ${message(e)}`);
+      log(`${prefix}due list failed: ${message(e)}`);
     }
   }
-
-  log(
-    `start ${report.start_date}${report.start_date_set ? ' (set now)' : ''}, deleted ${report.deleted}, ` +
-      `failed ${report.failed}, leftovers ${report.leftovers_deleted} (failed ${report.leftovers_failed})`,
-  );
-  return json(report);
+  return out;
 }

@@ -96,6 +96,9 @@ export type HomeworkStatus = 'submitted' | 'checked';
 /** ARU-191: one photo of a homework: its path in the "homework" bucket and a short-lived signed URL (none when the
  *  file is gone or the link couldn't be made). */
 export type HomeworkPhoto = { path: string; url?: string };
+/** ARU-192: a homework's one PDF (instead of photos): `<sender>/<homework id>/file.pdf` in the "homework-files" bucket.
+ *  `name` is the original file name, `size` the stored size in bytes; `url` is a signed link (none: the file is gone). */
+export type HomeworkPdf = { path: string; name: string; size: number; url?: string };
 
 export type Homework = {
   id: string;
@@ -116,6 +119,10 @@ export type Homework = {
   photoRemovedAt?: string;
   /** ARU-203: how many photos the daily job removed (0081); undefined before that migration runs. */
   photosRemovedCount?: number;
+  /** ARU-192: the homework's PDF (a homework has photos or one PDF), until the daily job removes it. */
+  pdf?: HomeworkPdf;
+  /** ARU-192: when the daily job removed the PDF (0082). */
+  pdfRemovedAt?: string;
   status: HomeworkStatus;
   createdAt: string;
   checkedById?: string;
@@ -315,6 +322,8 @@ export type NewHomework = {
   photoUris?: string[];
   /** One photo (before ARU-191); used when photoUris is not given. */
   photoUri?: string;
+  /** ARU-192: one picked PDF instead of photos (never both). */
+  pdf?: PickedFile;
 };
 export type NewAssignment = {
   id: string;
