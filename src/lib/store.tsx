@@ -6,7 +6,7 @@ import { periodProblem } from './billing';
 import { COURSE_SAVE_FAILED } from './courseCompletion';
 import { ACCOUNT_DELETED, DELETE_FAILED, DELETE_OFFLINE, WORKSPACE_DELETE_FAILED, WORKSPACE_DELETED } from './deleteAccount';
 import { FEEDBACK_MAX } from './feedback';
-import { fileFieldsError, isAllowedPdf, PDF_MAX_BYTES, PDF_RULE } from './files';
+import { FILE_NAME_MAX, fileFieldsError, isAllowedPdf, PDF_MAX_BYTES, PDF_RULE } from './files';
 import { dbErrorMessage, type Language, phoneLanguage, translate } from '@/i18n';
 
 import { PHOTO_TOO_LARGE } from './compressPhoto';
@@ -71,6 +71,7 @@ import type {
   NewCourse,
   NewAssignment,
   NewHomework,
+  PickedFile,
   NewMaterial,
   NewMaterialFile,
   NewMeeting,
@@ -215,6 +216,8 @@ export type Store = {
   /** A fresh signed URL for a homework photo (ARU-18). Storage policies allow it only for users who can read
    *  that homework. With `download`, the file is served as an attachment under that file name. */
   getPhotoUrl: (path: string, options?: { expiresIn?: number; download?: string }) => Promise<string>;
+  /** ARU-192 AC 6: a fresh 60-second link to a homework PDF ("homework-files" bucket), as materials PDFs open. */
+  getHomeworkPdfUrl: (path: string) => Promise<string>;
   addMaterial: (input: NewMaterial) => Promise<void>;
   /** Teachers and mentors only (also enforced by RLS). */
   addCourse: (input: NewCourse) => Promise<void>;
@@ -441,6 +444,8 @@ type HomeworkRow = {
   photo_removed_at?: string | null;
   /** ARU-203 (0081); undefined before that migration runs. */
   photos_removed_count?: number | null;
+  /** ARU-192 (0084); undefined before that migration runs. */
+  pdf_removed_at?: string | null;
 };
 type AssignmentRow = {
   id: string;
@@ -638,6 +643,7 @@ const toHomework = (r: HomeworkRow): Homework => ({
   assignmentId: r.assignment_id ?? undefined,
   photoRemovedAt: r.photo_removed_at ?? undefined,
   photosRemovedCount: r.photos_removed_count ?? undefined,
+  pdfRemovedAt: r.pdf_removed_at ?? undefined,
 });
 
 const toAssignment = (r: AssignmentRow): HomeworkAssignment => ({
@@ -864,6 +870,13 @@ async function deleteWithStorageFiles(what: 'course' | 'discipline', args: Recor
       error: `Some homework photos couldn't be deleted, so the ${what} wasn't deleted. Try again.`,
     },
     {
+      // ARU-192: homework PDFs, with the same message as the photos.
+      rpc: what === 'course' ? 'course_homework_pdfs' : 'discipline_homework_pdfs',
+      column: 'pdf_path',
+      bucket: 'homework-files',
+      error: `Some homework photos couldn't be deleted, so the ${what} wasn't deleted. Try again.`,
+    },
+    {
       rpc: what === 'course' ? 'course_payment_proofs' : 'discipline_payment_proofs',
       column: 'proof_path',
       bucket: 'payment-proofs',
@@ -875,8 +888,8 @@ async function deleteWithStorageFiles(what: 'course' | 'discipline', args: Recor
     const list = async () => {
       const res = await supabase.rpc(step.rpc, args);
       if (res.error?.code === NOT_FOUND) return null;
-      // Before 0047 runs there are no payment proofs.
-      if (res.error?.code === NO_FUNCTION && step.bucket === 'payment-proofs') return [];
+      // Before 0047 runs there are no payment proofs; before 0084, no homework PDFs.
+      if (res.error?.code === NO_FUNCTION && (step.bucket === 'payment-proofs' || step.bucket === 'homework-files')) return [];
       return rows<Record<string, string>>(res).map((r) => r[step.column]);
     };
     const paths = await list();
@@ -911,6 +924,60 @@ export function homeworkPhotoUploadError(error: { message: string; statusCode?: 
     ? PHOTO_TOO_LARGE
     : error.message;
 }
+/**
+ * ARU-192 AC 5: sends a homework with one PDF, all or nothing. The file goes to `<uid>/<homework id>/file.pdf` (the
+ * only name submit_homework() accepts for it), then the homework and its PDF row are saved in one transaction. A
+ * leftover of an earlier failed send of this form is removed first; a failed upload or save removes the uploaded file
+ * (best effort: the daily job sweeps what is left). Throws PDF_RULE for a file that isn't a PDF up to 25 MB.
+ */
+async function sendHomeworkPdf(studentId: string, input: NewHomework, picked: PickedFile) {
+  if (!isAllowedPdf(picked)) throw new Error(PDF_RULE);
+  const path = `${studentId}/${input.id}/file.pdf`;
+  const bucket = supabase.storage.from('homework-files');
+  const leftover = await bucket.remove([path]);
+  if (leftover.error) throw new Error(leftover.error.message);
+  const file = await fetch(picked.uri).then((r) => r.arrayBuffer());
+  // The picker may not know the size: check what was actually read.
+  if (!file.byteLength || file.byteLength > PDF_MAX_BYTES) throw new Error(PDF_RULE);
+  // Always declared as a PDF (some Android pickers give no type), so the bucket accepts it.
+  const upload = await bucket.upload(path, file, { contentType: 'application/pdf' });
+  if (upload.error) throw new Error(homeworkPdfUploadError(upload.error));
+  const res = await supabase.rpc('submit_homework', {
+    homework_id: input.id,
+    course_id: input.courseId,
+    assignment_id: input.assignmentId,
+    title: input.title.trim(),
+    description: input.description.trim(),
+    photo_paths: [],
+    pdf_path: path,
+    pdf_name: homeworkPdfName(picked.name),
+  });
+  // A duplicate is either this form's earlier attempt (saved: fine) or another homework for the assignment.
+  if (res.error?.code === '23505' && (await rowExists('homework', input.id))) return;
+  if (res.error) {
+    await bucket.remove([path]).catch(() => {});
+    if (res.error.code === '23505') throw new Error(ALREADY_SENT);
+  }
+  checkInsert(res);
+}
+
+/** ARU-192 AC 2: the "homework-files" bucket refuses a file over 25 MB or not a PDF (0084). */
+export function homeworkPdfUploadError(error: { message: string; statusCode?: string | number }) {
+  const status = String(error.statusCode ?? '');
+  return status === '413' || status === '415' || /maximum allowed size|too large|mime type|not supported/i.test(error.message)
+    ? PDF_RULE
+    : error.message;
+}
+
+/** ARU-192 edge case: a name of at most FILE_NAME_MAX characters (as Postgres counts them), keeping ".pdf". */
+export function homeworkPdfName(name: string | undefined) {
+  const chars = [...(name ?? '').trim()];
+  if (!chars.length) return 'file.pdf';
+  if (chars.length <= FILE_NAME_MAX) return chars.join('');
+  const text = chars.join('');
+  const ext = /\.pdf$/i.exec(text)?.[0] ?? '';
+  return [...text.slice(0, text.length - ext.length)].slice(0, FILE_NAME_MAX - ext.length).join('').trimEnd() + ext;
+}
 const DEADLINE_PAST = 'The deadline must be in the future.';
 
 /** Whether a row with this id exists (and is visible): tells a safe retry from a real duplicate. */
@@ -935,6 +1002,25 @@ export function withPhotoLists(items: Homework[], files: HomeworkFileRow[]): Hom
     const list = byHomework.get(h.id)?.sort((a, b) => a.position - b.position);
     const photos = list?.length ? list.map((f) => ({ path: f.path })) : h.photoPath ? [{ path: h.photoPath }] : [];
     return { ...h, photos, photoPath: photos[0]?.path };
+  });
+}
+
+type HomeworkPdfRow = { homework_id: string; path: string; name: string; size: number | string | null };
+
+/** ARU-192: each homework's PDF from homework_pdfs (a homework has at most one), with a signed link from the
+ *  "homework-files" bucket; a file that is gone gets no link (as a photo). */
+export async function withPdfs(items: Homework[], rows: HomeworkPdfRow[]): Promise<Homework[]> {
+  if (!rows.length) return items;
+  const { data } = await supabase.storage.from('homework-files').createSignedUrls(
+    rows.map((r) => r.path),
+    60 * 60,
+  );
+  const urls = new Map(data?.map((d) => [d.path, d.signedUrl]));
+  const byHomework = new Map(rows.map((r) => [r.homework_id, r]));
+  return items.map((h) => {
+    const r = byHomework.get(h.id);
+    if (!r) return h;
+    return { ...h, pdf: { path: r.path, name: r.name, size: Number(r.size) || 0, url: urls.get(r.path) ?? undefined } };
   });
 }
 
@@ -1135,7 +1221,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       // RLS returns nothing but the own profile to an account that isn't approved (ARU-43), so these all succeed
       // (empty) for it and the app shows the waiting screen.
-      const [profileRows, hw, mats, crs, members, mtgs, asgs, att, files, likes, fb, discs, listenerNotes, own, agreements, hwFiles] = await Promise.all([
+      const [profileRows, hw, mats, crs, members, mtgs, asgs, att, files, likes, fb, discs, listenerNotes, own, agreements, hwFiles, hwPdfs] = await Promise.all([
         // '*' so the app keeps working if the access_status column (0021) isn't there yet.
         supabase.from('profiles').select('*').order('full_name'),
         supabase.from('homework').select('*').order('created_at', { ascending: false }),
@@ -1168,6 +1254,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // ARU-191: every homework's photos (RLS: those of homework I can read). A failure (offline, or before 0081)
         // gives null here: each homework then shows its photo_path as one photo.
         Promise.resolve(supabase.from('homework_files').select('homework_id, path, position')).catch(() => null),
+        // ARU-192: every homework's PDF (RLS: those of homework I can read). A failure (offline, or before 0084) gives
+        // null here: no PDFs are shown.
+        Promise.resolve(supabase.from('homework_pdfs').select('homework_id, path, name, size')).catch(() => null),
       ]);
       if (!current()) return;
       // ARU-165: only an account with a username has a recovery code: ask whether it is saved, before the data is
@@ -1179,7 +1268,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         : null;
       if (!current()) return;
       const photoRows = hwFiles && !hwFiles.error ? ((hwFiles.data as HomeworkFileRow[] | null) ?? []) : [];
-      const signedHomework = await withSignedPhotoUrls(withPhotoLists(rows<HomeworkRow>(hw).map(toHomework), photoRows));
+      const pdfRows = hwPdfs && !hwPdfs.error ? ((hwPdfs.data as HomeworkPdfRow[] | null) ?? []) : [];
+      const signedHomework = await withPdfs(
+        await withSignedPhotoUrls(withPhotoLists(rows<HomeworkRow>(hw).map(toHomework), photoRows)),
+        pdfRows,
+      );
       if (!current()) return;
       const all = rows<ProfileRow>(profileRows).map(toUser);
       const me = all.find((u) => u.id === userId);
@@ -2003,6 +2096,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (sent.length > 0) throw new Error(ALREADY_SENT);
+      // ARU-192: one PDF instead of photos (the database refuses both).
+      if (input.pdf) {
+        await sendHomeworkPdf(student.id, input, input.pdf);
+        await load();
+        return;
+      }
       // ARU-191: up to 10 photos, each resized and compressed when picked (ARU-105): exactly the files the form showed.
       const uris = (input.photoUris ?? (input.photoUri ? [input.photoUri] : [])).slice(0, MAX_HOMEWORK_PHOTOS);
       // Named `<uid>/<homework id>/<n>.jpg`, the only folder submit_homework() (0081) accepts for this homework.
@@ -2056,6 +2155,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       checkInsert(res);
       await load();
+    },
+    getHomeworkPdfUrl: async (path) => {
+      const { data, error } = await supabase.storage.from('homework-files').createSignedUrl(path, 60);
+      if (error || !data?.signedUrl) throw new Error(error?.message ?? 'No file link.');
+      return data.signedUrl;
     },
     addAssignment: async (input) => {
       const owner = requireRole('teacher', 'mentor');
@@ -2198,6 +2302,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       //    nothing else has changed. Deleting a photo that is already gone is not an error (retry).
       const paths = items.map((i) => i.photo_path).filter((p): p is string => !!p);
       if (paths.length) check(await supabase.storage.from('homework').remove(paths));
+      // ARU-192 AC 10: and their homework PDFs (none before 0084 runs).
+      const pdfs = await supabase.rpc('listener_homework_pdfs', { course: courseId, member: userId });
+      if (pdfs.error?.code !== NO_FUNCTION) {
+        const pdfPaths = rows<{ pdf_path: string | null }>(pdfs)
+          .map((r) => r.pdf_path)
+          .filter((p): p is string => !!p);
+        if (pdfPaths.length) check(await supabase.storage.from('homework-files').remove(pdfPaths));
+      }
       // 3. Homework and membership in one transaction. If this fails after step 2, the listener stays with
       //    their homework minus photos, and tapping "Remove" again finishes the job.
       check(await supabase.rpc('remove_listener', { course: courseId, member: userId }));

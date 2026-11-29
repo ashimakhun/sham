@@ -40,7 +40,10 @@ export function HomeworkCard({ item, showStatus = true }: { item: Homework; show
         {showStudent ? `${getUser(item.studentId)?.name ?? t('homework.unknownStudent')} · ` : ''}
         {formatDate(item.createdAt)}
         {/* ARU-191 AC 7: how many photos (stored ones: a missing file has no link); one photo keeps "📎 photo". */}
-        {photoCount === 1
+        {/* ARU-192 AC 7: a PDF homework shows "📎 PDF" instead. */}
+        {item.pdf
+          ? ` · ${t('homework.cardPdf')}`
+          : photoCount === 1
           ? ` · ${t('homework.withPhoto')}`
           : photoCount > 1
             ? ` · ${t('homework.cardPhotoCount', { count: photoCount })}`
