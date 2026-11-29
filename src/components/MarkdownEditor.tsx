@@ -9,8 +9,8 @@ import {
   type CountBy,
   counterFrom,
   countLength,
-  cutToLimit,
   type Edit,
+  fitEdit,
   NOTES_MAX,
   type Selection,
   toggleList,
@@ -83,6 +83,9 @@ export function MarkdownEditor({
   const [forced, setForced] = useState<Selection>();
   const [error, setError] = useState<string | null>(null);
   const input = useRef<TextInputInstance>(null);
+  // ARU-213: after an edit was refused, the field may still report the cursor where the refused text left it. That
+  // one report (`stale`, soon after) is not where the cursor is: it is at `cursor`.
+  const refusedAt = useRef<{ stale: number; cursor: Selection; until: number } | undefined>(undefined);
   // Bounded, so the field never pushes Save off screen; longer text scrolls inside it (ARU-58). While the keyboard is
   // open, the field only takes the room left above it after the header, toolbar and Save, so a 4-line note
   // on an iPhone still leaves Save and some form to drag (which closes the keyboard) above the keyboard.
@@ -191,23 +194,47 @@ export function MarkdownEditor({
         maxLength={nativeMax}
         selection={forced}
         onSelectionChange={(e) => {
-          selection.current = e.nativeEvent.selection;
+          const reported = e.nativeEvent.selection;
+          const refused = refusedAt.current;
+          refusedAt.current = undefined;
+          // ARU-213: the report of the cursor behind text that was just refused. The cursor was put back, so the
+          // toolbar must not act at the reported place.
+          if (
+            refused &&
+            Date.now() < refused.until &&
+            reported.start === refused.stale &&
+            reported.end === refused.stale
+          ) {
+            selection.current = refused.cursor;
+            return;
+          }
+          selection.current = reported;
           if (forced) setForced(undefined);
         }}
         onChangeText={(text) => {
-          if (forced) setForced(undefined);
           // Typing or pasting past the limit: keep what fits and say why the rest was not added (ARU-38). The native
           // maxLength already cuts on iOS / Android; this also covers web and reaching the limit exactly.
           // ARU-209: with no native limit (visible counting) nothing is cut before this point, so reaching the limit
           // exactly refuses nothing and shows no message.
-          const tooMuch = grows(text);
+          // ARU-213: what does not fit is left out where it was typed or pasted. The text before and after that
+          // place is never cut, so adding text in the middle at the limit cannot push the end of the text out; when
+          // nothing fits, and for a text already over the limit (ARU-142), the field keeps its text.
+          // ARU-209: the kept part never ends inside an emoji, in any editor.
+          const fitted = fitEdit(value, text, maxLength, countBy, selection.current);
           const filled = countBy === 'units' && text.length === maxLength && text.length > value.length;
-          setError(tooMuch || filled ? tooLong : null);
-          // Growing past the limit keeps what fits (or, over the limit already, the text as it was); shrinking is
-          // always accepted, so a migrated over-limit note can be shortened (ARU-142).
-          // ARU-209: the cut never ends inside an emoji, in any editor.
-          if (!tooMuch) onChange(text);
-          else onChange(valueLength > maxLength ? value : cutToLimit(text, maxLength, countBy));
+          setError(fitted.refused || filled ? tooLong : null);
+          if (fitted.refused && fitted.cursor !== undefined) {
+            // The field shows the refused text until it takes this value back; put the cursor after the kept part,
+            // where the user was typing, instead of wherever the field leaves it (the end of the text on the web).
+            const cursor = { start: fitted.cursor, end: fitted.cursor };
+            selection.current = cursor;
+            refusedAt.current = { stale: fitted.attempted ?? fitted.cursor, cursor, until: Date.now() + 500 };
+            setForced(cursor);
+          } else {
+            refusedAt.current = undefined;
+            if (forced) setForced(undefined);
+          }
+          onChange(fitted.text);
         }}
         scrollEnabled
         textAlignVertical="top"

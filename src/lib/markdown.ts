@@ -109,6 +109,98 @@ export function cutToLimit(text: string, max: number, by: CountBy = 'units'): st
   return text.slice(0, kept);
 }
 
+/** What `fitEdit` made of a change to the field. */
+export type FittedEdit = {
+  /** The text the field holds after the change. */
+  text: string;
+  /** True when something the user typed or pasted was left out. */
+  refused: boolean;
+  /** When refused: where the cursor belongs, just after the part of the new text that was kept. */
+  cursor?: number;
+  /** When refused: where the field itself left the cursor, just after everything the user tried to add. */
+  attempted?: number;
+};
+
+const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;
+const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+
+/**
+ * ARU-213: a change of the field from `prev` to `next`, held to `max` characters without ever touching text the user
+ * did not edit. A change that fits, or that does not make the text longer, is taken as it is. Otherwise the change is
+ * worked out from what the two texts share at the start and at the end: everything before and after the edited place
+ * stays exactly as it was, and only as much of the new text as fits is kept there (whole visible characters, never
+ * half an emoji). When nothing fits, or the text was already over the limit, the result is `prev` itself.
+ *
+ * `selected` is the selection in `prev` just before the change, when it is known. Text pasted next to the same text
+ * ("ab" pasted before "ab…") looks the same wherever it went in; the selection says where the kept part belongs.
+ */
+export function fitEdit(
+  prev: string,
+  next: string,
+  max: number,
+  by: CountBy = 'units',
+  selected?: Selection,
+): FittedEdit {
+  const nextLength = countLength(next, by);
+  const prevLength = countLength(prev, by);
+  if (nextLength <= max || nextLength <= prevLength) return { text: next, refused: false };
+
+  // The edited place: after the shared start and before the shared end.
+  const shortest = Math.min(prev.length, next.length);
+  let start = 0;
+  while (start < shortest && prev.charCodeAt(start) === next.charCodeAt(start)) start++;
+  // Two different emoji can share their first half; the shared start never ends inside one.
+  if (start > 0 && isHighSurrogate(prev.charCodeAt(start - 1))) start--;
+  let tail = 0;
+  while (tail < shortest - start && prev.charCodeAt(prev.length - 1 - tail) === next.charCodeAt(next.length - 1 - tail))
+    tail++;
+  if (tail > 0 && isLowSurrogate(prev.charCodeAt(prev.length - tail))) tail--;
+  // Where the change was made, from the selection, when the two agree. The field may report the selection before
+  // the change (the selection was replaced) or after it (a cursor just behind what was put in).
+  if (selected) {
+    const from = Math.min(selected.start, selected.end);
+    const to = Math.max(selected.start, selected.end);
+    const grown = next.length - prev.length;
+    const replaced = from >= 0 && to <= prev.length && next.length >= from + prev.length - to;
+    if (replaced && next.startsWith(prev.slice(0, from)) && next.endsWith(prev.slice(to))) {
+      start = from;
+      tail = prev.length - to;
+    } else if (from === to && grown > 0 && from >= grown && from <= next.length) {
+      const before = from - grown;
+      if (next.slice(0, before) === prev.slice(0, before) && next.slice(from) === prev.slice(before)) {
+        start = before;
+        tail = prev.length - before;
+      }
+    }
+  }
+
+  const attempted = next.length - tail;
+  // Over the limit already (an older, longer text): it may only get shorter, so nothing is added.
+  if (prevLength > max) return { text: prev, refused: true, cursor: prev.length - tail, attempted };
+
+  const head = prev.slice(0, start);
+  const rest = prev.slice(prev.length - tail);
+  const added = next.slice(start, attempted);
+  // What is left for the new text once the untouched text is counted. Characters can join across the seams (an
+  // accent typed after its letter), which only ever makes the total smaller, so the loop below rarely runs twice.
+  let room = max - countLength(head + rest, by);
+  let kept = '';
+  while (room > 0) {
+    kept = cutToLimit(added, room, by);
+    if (kept === '' || countLength(head + kept + rest, by) <= max) break;
+    room = Math.min(room, countLength(kept, by)) - 1;
+    kept = '';
+  }
+  // Nothing of the new text fits: the field keeps its text. (`start` is a place in `prev` too.)
+  if (kept === '') return { text: prev, refused: true, cursor: prev.length - tail, attempted };
+  return {
+    text: head + kept + rest,
+    refused: true,
+    cursor: start + kept.length,
+    attempted,
+  };
+}
+
 export type Inline =
   | { type: 'text'; text: string }
   | { type: 'bold'; children: Inline[] }
