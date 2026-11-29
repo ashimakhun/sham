@@ -1000,7 +1000,7 @@
   "homework.pdfNeedsNoPhotos": "Add homework · under the disabled Attach a PDF button while photos are attached (ARU-192)",
   "homework.photosNeedNoPdf": "Add homework · under the disabled photo button while a PDF is attached (ARU-192)",
   "homework.openPdfNamed": "Homework details · the PDF row (screen readers); {name} is the file name",
-  "homework.cardPdf": "Homework cards · end of the info line when a PDF is attached (ARU-192). Russian says «PDF-файл»: a Russian text may not be Latin only (ARU-108 catalog check)",
+  "homework.cardPdf": "Homework cards · end of the info line when a PDF is attached (ARU-192)",
   "homework.fileRemoved": "Homework details · shown in place of a PDF the daily job removed (ARU-192)",
   "homework.downloadMyFiles": "Homework tab · Checked list · download button when the user has a stored PDF (ARU-192)",
   "homework.downloadFiles": "Homework tab · photo deletion warning · button when the user has a stored PDF (ARU-192)",
