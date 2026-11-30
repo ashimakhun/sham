@@ -3,6 +3,9 @@
 // no Blob followed by an arrayBuffer() copy, which held a 25 MB PDF two to three times. Only a local import, so Jest
 // can test it; homework-photos-zip/index.ts wires it to Supabase Storage.
 // ARU-216: no request is made for a path that could leave its bucket (./storage-path.ts).
+// ARU-221: a redirect is never followed. The request is made with redirect: 'manual' and any 3xx answer is an error
+// for that file, like any other answer that isn't "not found" (the ZIP is cut off): the service key goes only to the
+// address that was checked.
 import { isSafeObjectPath, refusalLine, storagePathProblem } from './storage-path.ts';
 
 export { isSafeObjectPath };
@@ -56,7 +59,8 @@ export type StorageDownloadDeps = {
   baseUrl: string;
   /** The service role key (the function reads only paths it took from the database for the link's user). */
   key: string;
-  fetch: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+  /** ARU-221: `redirect: 'manual'` must reach the real fetch, so a 3xx comes back here instead of being followed. */
+  fetch: (url: string, init: { headers: Record<string, string>; redirect: 'manual' }) => Promise<Response>;
   /** ARU-216: a refused path is logged here (bucket and reason; never the key or the path). */
   log?: (line: string) => void;
 };
@@ -87,6 +91,8 @@ export function sendsInside(url: string, origin: string, prefix: string): boolea
 /**
  * One object of a private bucket, authenticated with the service key: its bytes held once (readBody), null when it
  * isn't there (the ZIP leaves that file out), and an error for anything else (the ZIP is cut off), as before.
+ * ARU-221: a redirect (any 3xx, or an answer that says it was redirected or came from another address) is one of
+ * those errors. It is not followed, its body is not read and its location is not put in the error.
  * `size` is used only when the response has no usable content-length (a PDF's stored size).
  */
 export async function downloadObject(
@@ -120,7 +126,17 @@ export async function downloadObject(
   }
   const response = await deps.fetch(url, {
     headers: { authorization: `Bearer ${deps.key}`, apikey: deps.key },
+    redirect: 'manual',
   });
+  // ARU-221: never follow a redirect and never use what one led to. With redirect: 'manual' Deno and Node hand back
+  // the 3xx itself (a browser-style fetch hands back an 'opaqueredirect' with status 0). `redirected` and `url` are
+  // the belt for a fetch that followed one anyway: the answer must come from the address that was checked.
+  const redirect =
+    (response.status >= 300 && response.status < 400) || response.type === 'opaqueredirect' || response.redirected;
+  if (redirect || (response.url && !sendsInside(response.url, origin, prefix))) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error(redirect ? `storage ${response.status}: redirect not followed` : 'storage: answer from another address');
+  }
   if (!response.ok) {
     const text = await response.text().catch(() => '');
     // Storage answers a missing object with 404, or with 400 and a body that says not found / "statusCode":"404".
