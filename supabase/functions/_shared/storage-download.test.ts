@@ -4,7 +4,7 @@
 // ARU-212 (ARU-192 AC 9, Memory): the function holds a file's bytes once. readBody() fills one buffer of the file's
 // size as the chunks arrive; downloadObject() reads a storage object that way (content-length, or the size given),
 // answers null for a missing object and throws for any other error.
-import { downloadObject, readBody } from './storage-download';
+import { downloadObject, isSafeObjectPath, readBody } from './storage-download';
 
 const MB = 1024 * 1024;
 /** A body that arrives in chunks of `step` bytes, each its own buffer; bytes are 0, 1, 2, … mod 251. */
@@ -178,5 +178,53 @@ describe('downloadObject', () => {
       throw new Error('fetch failed');
     });
     await expect(downloadObject(d, 'homework', 'u/h/1.jpg')).rejects.toThrow('fetch failed');
+  });
+
+  // ARU-216: a path that climbs out of its folder is never asked for (the service key would go to another address).
+  it.each([
+    'u/h/../../x/1.jpg',
+    'u/h/../../../../../auth/v1/admin/users',
+    'u/h/./1.jpg',
+    'u/h/..',
+    '../x',
+    './x',
+    'u//h/1.jpg',
+    '/u/h/1.jpg',
+    'u/h/',
+    '',
+    'u/h\\..\\..\\x',
+    'u/h/1.jpg\n',
+  ])('a path with a dot, empty or backslash part (%j) makes no request and is left out', async (path) => {
+    const d = deps(() => new Response(bodyOf(10).stream, { status: 200 }));
+    expect(await downloadObject(d, 'homework', path)).toBeNull();
+    expect(calls).toEqual([]);
+  });
+
+  it('an encoded dot part is not asked for either, in any letter case', async () => {
+    const d = deps(() => new Response(bodyOf(10).stream, { status: 200 }));
+    for (const path of ['u/h/%2e%2e/x', 'u/h/%2E%2E/x', 'u/h/..%2fx', 'u/h/..%2Fx', 'u/h/..%5cx', 'u/h/..%5Cx']) {
+      expect(await downloadObject(d, 'homework', path)).toBeNull();
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it('names that only look like dots are fine', async () => {
+    const d = deps(() => new Response(bodyOf(10).stream, { status: 200 }));
+    await downloadObject(d, 'homework', 'u/h/...jpg');
+    await downloadObject(d, 'homework', 'u/h/..a/.b');
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual([
+      '/storage/v1/object/homework/u/h/...jpg',
+      '/storage/v1/object/homework/u/h/..a/.b',
+    ]);
+  });
+});
+
+describe('isSafeObjectPath', () => {
+  it('accepts ordinary paths and refuses dot, empty and backslash parts', () => {
+    expect(isSafeObjectPath('u-1/h-1/1.jpg')).toBe(true);
+    expect(isSafeObjectPath('u-1/h-1/file.pdf')).toBe(true);
+    for (const bad of ['a/../b', 'a/./b', '..', '.', 'a//b', '/a', 'a/', '', 'a\\b']) {
+      expect(isSafeObjectPath(bad)).toBe(false);
+    }
   });
 });
