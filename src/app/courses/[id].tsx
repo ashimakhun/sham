@@ -10,6 +10,7 @@ import { DeleteCourseButton } from '@/components/DeleteCourseButton';
 import { canChangeCourseDiscipline, DisciplineLabel, EditCoursePencil } from '@/components/Disciplines';
 import { FeedbackSection } from '@/components/FeedbackSection';
 import { ListenersSection } from '@/components/ListenersSection';
+import { MarkdownText } from '@/components/MarkdownText';
 import { MeetingsSection } from '@/components/MeetingsSection';
 import { Card, CompletedBadge, EmptyState, HiddenBadge, OwnerLine, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
@@ -62,7 +63,8 @@ export default function CourseDetailScreen() {
           )}
           {completedLine}
           <DisciplineLabel course={course} />
-          {course.description ? <Text style={styles.body}>{course.description}</Text> : null}
+          {/* ARU-195: formatted, as meeting notes. */}
+          {course.description ? <MarkdownText source={course.description} /> : null}
         </Card>
         {/* ARU-53: everyone who sees the course reads its feedback. */}
         <FeedbackSection course={course} />
@@ -96,7 +98,8 @@ export default function CourseDetailScreen() {
             <OwnerLine name={getUser(course.createdById)?.name ?? t('common.unknown')} date={formatDate(course.createdAt)} />
             {/* ARU-63 AC 6: only a discipline the viewer can see. */}
             <DisciplineLabel course={course} />
-            {course.description ? <Text style={styles.body}>{course.description}</Text> : null}
+            {/* ARU-195: formatted, as meeting notes. */}
+          {course.description ? <MarkdownText source={course.description} /> : null}
           </Card>
           {/* ARU-161: no Pay or "request sent" for listeners (ARU-99's listener side removed). */}
           {/* ARU-103 AC 8: the discipline and the owner are changed from Edit course (the pencil above). */}
