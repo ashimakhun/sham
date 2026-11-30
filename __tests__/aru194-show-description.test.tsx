@@ -1,7 +1,7 @@
 // ARU-194: a "Show description" button on a course card whose description is cut short at 2 lines opens the full
 // description in a pop-up. Layout events don't fire in Jest, so the tests fire them by hand: the clamped preview's
 // height against the hidden, unclamped copy's height.
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { AccessibilityInfo } from 'react-native';
 
@@ -17,6 +17,8 @@ jest.mock('@/lib/store', () => require('./helpers/mocks').store);
 
 const LONG = 'Line one of the course.\n\nSecond paragraph that goes on and on, well past two lines on any phone.';
 const longCourse: Course = { ...courseA, description: LONG };
+// ARU-195: the card preview (and its screen reader label) is the description as plain text, lines joined by spaces.
+const LONG_PLAIN = 'Line one of the course. Second paragraph that goes on and on, well past two lines on any phone.';
 const showLabel = { name: 'Show description' };
 const hidden = { includeHiddenElements: true };
 
@@ -111,8 +113,11 @@ describe('AC 2–4: the pop-up', () => {
     await fireEvent.press(screen.getByRole('button', showLabel));
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.getByRole('header', { name: 'Algebra' })).toBeTruthy();
-    expect(screen.getByTestId('course-description-full')).toHaveTextContent(LONG, { exact: true, normalizer: (t) => t });
-    expect(screen.getByTestId('course-description-full').props.numberOfLines).toBeUndefined();
+    // ARU-195 AC 6: the pop-up shows the description formatted: one paragraph per block, never clamped.
+    const full = within(screen.getByTestId('course-description-full'));
+    expect(full.getByText('Line one of the course.')).toBeTruthy();
+    expect(full.getByText('Second paragraph that goes on and on, well past two lines on any phone.')).toBeTruthy();
+    expect(full.getByText('Line one of the course.').props.numberOfLines).toBeUndefined();
   });
 
   it('closes with Close, with a tap outside and with onRequestClose (Android back, Escape on web)', async () => {
@@ -223,7 +228,12 @@ describe('AC 7: up to date', () => {
     const edited = `${LONG}\nEdited.`;
     await view.rerender(<CourseCard course={{ ...longCourse, description: edited }} />);
     await fireEvent.press(screen.getByRole('button', showLabel));
-    expect(screen.getByTestId('course-description-full')).toHaveTextContent(edited, { exact: true, normalizer: (t) => t });
+    // ARU-195 AC 6: formatted, so the second paragraph keeps its line break before "Edited.".
+    expect(
+      within(screen.getByTestId('course-description-full')).getByText(
+        'Second paragraph that goes on and on, well past two lines on any phone.\nEdited.',
+      ),
+    ).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
 
     await view.rerender(<CourseCard course={{ ...longCourse, description: 'Short.' }} />);
@@ -259,7 +269,7 @@ describe('AC 8: accessible', () => {
     ]);
     const label = stops[0].props.accessibilityLabel as string;
     expect(label).toContain('Listener');
-    expect(label).toContain(LONG);
+    expect(label).toContain(LONG_PLAIN);
     expect(label).toContain('Mentor Max');
     expect(stops[1].props.accessibilityRole).toBe('button');
   });

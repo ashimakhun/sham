@@ -260,6 +260,7 @@
   "courses.titlePlaceholder": "например, Алгебра — 7 класс",
   "courses.descriptionLabel": "Описание (необязательно)",
   "courses.descriptionPlaceholder": "О чём этот курс?",
+  "courses.descriptionTooLong": "Описание может быть не длиннее {max} символов.",
   "courses.hiddenCourse": "Скрытый курс",
   "courses.hiddenCourseHint": "Курс увидят только куратор, слушатели и преподаватель.",
   "courses.creating": "Создание…",
