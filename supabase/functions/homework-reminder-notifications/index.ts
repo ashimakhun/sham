@@ -29,6 +29,12 @@ Deno.serve((request) =>
       if (error) throw new Error(error.message);
       return (data ?? []) as HomeworkReminderRecipient[];
     },
+    // ARU-198: the reminder's assignment, so a tap opens Send homework for it (read with the service role).
+    async assignmentOf(reminderId) {
+      const { data, error } = await supabase.from('homework_reminders').select('assignment_id').eq('id', reminderId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { assignment_id?: string } | null)?.assignment_id ?? null;
+    },
     send: (messages) => sendPushMessages(supabase as unknown as PushServiceClient, fetch, messages, { accessToken }),
     log: (line) => console.log(line),
   }),

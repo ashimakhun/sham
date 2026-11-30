@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { AccessGate } from '@/components/AccessGate';
+import { NotificationTaps } from '@/components/NotificationTaps';
 import { LanguageProvider, useI18n } from '@/i18n/LanguageProvider';
 import { font, INTER_FONTS } from '@/lib/fonts';
 import { showPushesInForeground } from '@/lib/push';
@@ -41,6 +42,8 @@ function AppStack() {
   return (
     <>
       <StatusBar style="dark" />
+      {/* ARU-198: a tap on a notification opens its screen. Outside the gate, so a gated account's tap is dropped. */}
+      <NotificationTaps />
       {/* ARU-43: accounts waiting for (or declined) approval see only the waiting / declined screen. */}
       <AccessGate>
         <Stack

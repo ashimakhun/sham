@@ -5,7 +5,7 @@
 // through the ARU-48 helper, which skips an unlinked owner or one with Homework submitted off. Nothing is retried.
 // No Deno-only imports, so Jest can test it.
 
-import { localizedMessage, type SendResult, type NotificationMessage } from './notification.ts';
+import { localizedMessage, type SendResult, type NotificationMessage, withTapData } from './notification.ts';
 import { notificationText, notificationTexts } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
@@ -84,7 +84,8 @@ export async function handleHomeworkSubmittedRequest(
     return json({ error }, 500);
   }
 
-  const messages = homeworkSubmittedMessages(rows);
+  // ARU-198: a tap opens this homework's details (where it is checked).
+  const messages = withTapData(homeworkSubmittedMessages(rows), { homework_id: homeworkId });
   let result: SendResult = empty;
   if (messages.length) {
     try {

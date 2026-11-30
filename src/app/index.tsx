@@ -16,6 +16,7 @@ import type { WorkspaceChoice } from '@/lib/types';
 import { colors } from '@/lib/theme';
 import { useAction } from '@/lib/useAction';
 import { isValidUsername, USERNAME_MAX } from '@/lib/username';
+import { usePendingTap } from '@/components/NotificationTaps';
 
 type Mode = 'signIn' | 'signUp';
 /** ARU-146: nothing is chosen until the user picks one. */
@@ -37,10 +38,12 @@ export default function SignInScreen() {
   const { t, tm } = useI18n();
   // ARU-189: the language picked with the form's switch (kept on this device), or null when not touched (AC 7).
   const { picked } = useFormLanguage();
+  // ARU-198 AC 2: a notification tap opened the app: keep loading until its screen opens (never the Homework tab first).
+  const tapPending = usePendingTap();
 
-  if (currentUser) return <Redirect href="/homework" />;
+  if (currentUser && !tapPending) return <Redirect href="/homework" />;
 
-  if (!ready || (session && !dataLoaded)) {
+  if (!ready || (session && !dataLoaded) || (currentUser && tapPending)) {
     return (
       <View style={[styles.screen, { justifyContent: 'center' }]}>
         <ActivityIndicator color={colors.primary} />

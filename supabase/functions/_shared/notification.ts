@@ -22,7 +22,37 @@ export type NotificationMessage = {
   kind: NotificationKind;
   text: string;
   readonly texts?: Partial<Record<NotificationLanguage, string>>;
+  /**
+   * ARU-198: what a tap opens (the push's `data`): the kind, the ids of the screen's item and the recipient's own
+   * account id (`to`), all strings. Never a name, a title, message text or a comment (AC 11). Non-enumerable, like
+   * `texts`, so the message still reads, logs and compares as { userId, kind, text }.
+   */
+  readonly data?: TapData;
 };
+
+/** ARU-198: the data a push carries for the app to open its screen (AC 11): kind, ids and the recipient's id. */
+export type TapData = { kind: NotificationKind; to: string } & Record<string, string>;
+
+/**
+ * ARU-198: the tap target of each message: `ids` are the ids its screen needs (string values only; an empty or
+ * missing id is left out). `null` ids = the target is unknown (a lookup failed): the message goes without data, so a
+ * tap just opens the app (Edge cases). The recipients and the texts are never changed (AC 12).
+ */
+export function withTapData(
+  messages: NotificationMessage[],
+  ids: Record<string, string | null | undefined> | null,
+): NotificationMessage[] {
+  if (!ids) return messages;
+  const clean: Record<string, string> = {};
+  for (const [key, value] of Object.entries(ids)) {
+    if (typeof value === 'string' && value) clean[key] = value;
+  }
+  for (const m of messages) {
+    const data: TapData = { ...clean, kind: m.kind, to: m.userId };
+    Object.defineProperty(m, 'data', { value: data, enumerable: false, configurable: true });
+  }
+  return messages;
+}
 
 /**
  * ARU-110: a message in every language. `texts` is attached as a non-enumerable property, so the message still reads,
