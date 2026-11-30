@@ -25,6 +25,8 @@ An educational mobile app where teachers, mentors and students work together:
 - **Hidden courses** are seen only by their owner, their listeners and the teacher.
 - **Disciplines** (ARU-63): the teacher groups courses into disciplines; the Courses tab shows **Courses** (your courses,
   then those with no discipline) and **Disciplines** (each with the rating and reviews of its courses).
+  A discipline can have a **description** (ARU-196), formatted like a course description: the teacher writes it on New
+  discipline and changes it on the discipline page; its card shows 2 plain lines and, when cut short, **Show description**.
 - **Accountants** (ARU-65): the teacher turns Accountant on for mentors; accountants pick the paid courses and give
   each a monthly payment period (Profile tab).
 - **Payments** (ARU-66): accountants and the teacher open a paid course from the Accountant section and mark each
@@ -409,7 +411,10 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    `set_notification()`, the service-role-only table `daily_homework_reminders` (the last local day each account was
    sent), `claim_daily_homework_reminders()` and the pg_cron job `daily-homework-reminders` (every 15 minutes).
    Changes no existing row, policy or read rule. Then deploy the new `daily-homework-reminder-notifications` Edge
-   Function, see [Daily homework reminder](#daily-homework-reminder-aru-199)).
+   Function, see [Daily homework reminder](#daily-homework-reminder-aru-199)),
+   `0087_discipline_description.sql` (ARU-196: `disciplines.description text not null default ''`, stored trimmed by a
+   trigger, no length check; adds `description` to the insert and update column grants; no policy or data changes,
+   existing disciplines get `''`).
    Each migration has its own number; `npm run test:db` fails if two files share one.
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
@@ -1232,6 +1237,8 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | Courses list (Courses tab, ARU-63) | courses they're in + courses with no discipline | own and attended courses + courses with no discipline | own courses + courses with no discipline (hidden ones too); every course through a discipline card |
 | See disciplines, their rating and reviews | visible ones | visible ones | ✓ (hidden ones too) |
 | Create a discipline, hide / unhide it |   |                    | ✓       |
+| Read a discipline's description (ARU-196) | visible ones | visible ones | ✓ (hidden ones too) |
+| Write / change a discipline's description (ARU-196) | |          | ✓       |
 | Delete a discipline and every course in it (ARU-83) | |         | ✓ (visible and hidden disciplines) |
 | Open Edit course (pencil on course details, ARU-103) | | ✓ (any course) | ✓ |
 | Set / change / clear a course's discipline (ARU-70) | | own courses   | any course |

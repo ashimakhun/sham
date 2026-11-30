@@ -4,7 +4,9 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { Text } from '@/components/AppText';
 
 import { CourseCard } from '@/components/CourseCard';
+import { CourseDescriptionText } from '@/components/CourseDescription';
 import { DeleteDisciplineButton } from '@/components/DeleteDisciplineButton';
+import { EditDisciplineDescriptionSection } from '@/components/EditDisciplineDescription';
 import { RatingSummary } from '@/components/RatingSummary';
 import { Card, EmptyState, ErrorText, HiddenBadge, styles, ThemedSwitch } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
@@ -47,6 +49,8 @@ export default function DisciplineScreen() {
           {discipline.hidden ? <HiddenBadge /> : null}
         </View>
         <RatingSummary items={reviews} style={styles.title} />
+        {/* ARU-196 AC 3: the description, formatted as a course description, for everyone who sees the discipline. */}
+        {discipline.description ? <CourseDescriptionText text={discipline.description} /> : null}
         {teacher && (
           <View style={[styles.row, { alignItems: 'flex-start', paddingTop: 4 }]}>
             <View style={{ flex: 1, gap: 4 }}>
@@ -63,6 +67,8 @@ export default function DisciplineScreen() {
         )}
         <ErrorText error={error} />
       </Card>
+      {/* ARU-196 AC 2: the teacher's editor, its own card with its own busy state and error. */}
+      <EditDisciplineDescriptionSection discipline={discipline} />
 
       <Card style={{ gap: 8 }}>
         <Text style={styles.label}>{t('disciplines.reviews')}</Text>
