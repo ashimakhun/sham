@@ -401,6 +401,120 @@ describe('ARU-214: Bold and Italic write marks that draw as meant, and a second 
     expect(undone / presses).toBeLessThan(0.01);
   });
 
+  // ARU-219 (added with the fix; the tests above are unchanged): the same random texts, with the cursor and the
+  // selection edges put inside marks. Oracle: `parseInline` only.
+  it('ARU-219: 8,000 texts that hold marks, the cursor inside a mark: no character is lost, text keeps its formats, the next letter has the format switched, and a second press takes it back', () => {
+    const r = random(219);
+    const strip = (t: string) => t.replace(/[*_]/g, '');
+    const ink = (cells: Cell[]) => cells.filter((x) => !/[*_\s]/.test(x.c)).map((x) => `${x.c}${x.f || ''}${x.url ? `<${x.url}>` : ''}`).join('·');
+    /** The line with "Ω" typed at `at`: the letter's cell and the rest of the text. No word above holds "Ω". */
+    const typedAt = (t: string, at: number) => {
+      const cells = drawn(t.slice(0, at) + 'Ω' + t.slice(at));
+      const letter = cells.find((x) => x.c === 'Ω');
+      return { letter, rest: ink(cells.filter((x) => x !== letter)) };
+    };
+    let pressed = 0;
+    let applied = 0;
+    let known = 0;
+    let notBack = 0;
+    for (let i = 0; i < 8000; i++) {
+      let text = plain(r, false);
+      for (let step = 0; step < 3; step++) {
+        const a = pick(r, edges(text));
+        const b = pick(r, edges(text));
+        if (a !== b) text = toggleWrap(text, { start: Math.min(a, b), end: Math.max(a, b) }, r() < 0.5 ? '**' : '_').text;
+      }
+      const inside = edges(text).filter((p) => /[*_]/.test(text[p - 1] ?? '') || /[*_]/.test(text[p] ?? ''));
+      if (inside.length === 0) continue;
+      const at = pick(r, inside);
+      const marker = r() < 0.5 ? '**' : '_';
+      const format = marker === '**' ? 1 : 2;
+      pressed++;
+      const before = ink(drawn(text));
+      const first = toggleWrap(text, { start: at, end: at }, marker);
+      const context = JSON.stringify({ text, at, marker, first });
+      expect(first.selection.start).toBe(first.selection.end);
+      // Nothing but marks is ever added or taken out.
+      expect(`${strip(first.text)}|${context}`).toBe(`${strip(text)}|${context}`);
+      if (first.text === text && first.selection.start === at) continue;
+      applied++;
+      // As saved right now (nothing typed): no text has a format it did not have before the press.
+      const was = drawn(text).filter((x) => !/[*_\s]/.test(x.c));
+      const now = drawn(first.text).filter((x) => !/[*_\s]/.test(x.c));
+      expect(`${now.map((x) => x.c).join('')}|${context}`).toBe(`${was.map((x) => x.c).join('')}|${context}`);
+      expect(`${now.every((x, k) => (x.f & ~was[k].f) === 0)}|${context}`).toBe(`true|${context}`);
+      // With the next letter typed: all other text is drawn exactly as before the press.
+      const typed = typedAt(first.text, first.selection.start);
+      expect(`${typed.rest}|${context}`).toBe(`${before}|${context}`);
+      // Where a letter typed at the old cursor leaves the text as it is, the press switched that letter's format.
+      const plainLetter = typedAt(text, at);
+      const here = plainLetter.rest === before && plainLetter.letter ? plainLetter.letter.f : null;
+      if (here !== null) {
+        known++;
+        expect(`${((typed.letter?.f ?? 0) & format) !== 0}|${context}`).toBe(`${(here & format) === 0}|${context}`);
+      }
+      // The second press does something, loses nothing, and gives the text back or draws it as it was.
+      const second = toggleWrap(first.text, first.selection, marker);
+      const both = JSON.stringify({ text, at, marker, first, second });
+      expect(`${second.text !== first.text || second.selection.start !== first.selection.start}|${both}`).toBe(`true|${both}`);
+      expect(`${strip(second.text)}|${both}`).toBe(`${strip(text)}|${both}`);
+      if (second.text === text) continue;
+      const again = typedAt(second.text, second.selection.start);
+      if (again.rest !== before || (here !== null && ((again.letter?.f ?? 0) & format) !== (here & format))) notBack++;
+    }
+    expect(pressed).toBeGreaterThan(6000);
+    expect(applied).toBeGreaterThan(2000);
+    expect(known).toBeGreaterThan(1000);
+    expect(notBack / applied).toBeLessThan(0.001);
+  });
+
+  it('ARU-219: 6,000 texts that hold marks, a selection edge inside a mark: the press draws right or changes nothing, never adds or drops a character, and a second press draws the line as it was', () => {
+    const r = random(2190);
+    let pressed = 0;
+    let changedCount = 0;
+    for (let i = 0; i < 6000; i++) {
+      let text = plain(r, false);
+      for (let step = 0; step < 2; step++) {
+        const a = pick(r, edges(text));
+        const b = pick(r, edges(text));
+        if (a !== b) text = toggleWrap(text, { start: Math.min(a, b), end: Math.max(a, b) }, r() < 0.5 ? '**' : '_').text;
+      }
+      const inside = edges(text).filter((p) => /[*_]/.test(text[p - 1] ?? '') || /[*_]/.test(text[p] ?? ''));
+      if (inside.length === 0) continue;
+      const a = pick(r, inside);
+      const b = r() < 0.5 ? pick(r, inside) : pick(r, edges(text));
+      if (a === b) continue;
+      const [s, e] = [Math.min(a, b), Math.max(a, b)];
+      const marker = r() < 0.5 ? '**' : '_';
+      const format = marker === '**' ? 1 : 2;
+      pressed++;
+      const cells = drawn(text);
+      const next = toggleWrap(text, { start: s, end: e }, marker);
+      const context = JSON.stringify({ text, s, e, marker, next });
+      expect(`${next.text.replace(/[*_]/g, '')}|${context}`).toBe(`${text.replace(/[*_]/g, '')}|${context}`);
+      if (next.text === text) continue;
+      changedCount++;
+      const after = drawn(next.text);
+      // The same characters in the same order: no mark became visible and none of the text went missing.
+      expect(`${after.map((x) => x.c).join('')}|${context}`).toBe(`${cells.map((x) => x.c).join('')}|${context}`);
+      // Only the pressed format changed, and only one way: all on, or all off.
+      const changed = cells.map((x, k) => (x.f !== after[k].f ? k : -1)).filter((k) => k >= 0);
+      expect(`${changed.length > 0}|${context}`).toBe(`true|${context}`);
+      expect(`${changed.every((k) => (cells[k].f ^ after[k].f) === format)}|${context}`).toBe(`true|${context}`);
+      const gained = changed.every((k) => (after[k].f & format) !== 0);
+      const lost = changed.every((k) => (after[k].f & format) === 0);
+      expect(`${gained || lost}|${context}`).toBe(`true|${context}`);
+      // A second press on the selection it left: what the first press changed is drawn as it was before.
+      const back = toggleWrap(next.text, next.selection, marker);
+      if (back.text === next.text) continue;
+      const again = drawn(back.text);
+      expect(`${again.map((x) => x.c).join('')}|${context}`).toBe(`${cells.map((x) => x.c).join('')}|${context}`);
+      expect(`${changed.every((k) => again[k].f === cells[k].f)}|${context}|${back.text}`).toBe(`true|${context}|${back.text}`);
+    }
+    expect(pressed).toBeGreaterThan(4000);
+    expect(changedCount).toBeGreaterThan(3000);
+  });
+
   it.each([
     // [text, selection, button presses, what shows after each press]
     ['reworked', [2, 6], '_ ** _ **', ['r·e·w2·o2·r2·k2·e·d', 'r·e·w3·o3·r3·k3·e·d', 'r·e·w1·o1·r1·k1·e·d', 'r·e·w·o·r·k·e·d']],

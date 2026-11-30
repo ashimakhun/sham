@@ -456,13 +456,66 @@ const blankOrEnd = (c: string | undefined) => c === undefined || /\s/.test(c);
 const ADDRESS = /:\/\/|www\.|[\p{L}\p{N}][\p{L}\p{N}_.+-]*@[\p{L}\p{N}]/iu;
 let lastRun: { text: string; start: number; end: number; address: boolean } | undefined;
 
-/** Is the character at `i` inside a web or e-mail address typed as text? No underscore in one is a mark. */
+// ARU-218 (AC 7g): a real link, `[text](http/https address)`, is read first and is one unit. No underscore inside it
+// is a mark, and its address is not "an address typed as text": the run of 7c stops at a real link as at a space.
+const NO_LINKS: number[] = [];
+const LINKS_KEPT = 32;
+const linksOf = new Map<string, number[]>();
+
+/**
+ * Where the real links of a text are: start, end, start, end, … in order. They are found as the parser finds them,
+ * from the left, each "[" tried once. The last few texts are remembered: a line is asked about once per underscore.
+ */
+function realLinks(text: string) {
+  let found = linksOf.get(text);
+  if (found) return found;
+  found = NO_LINKS;
+  const lastMiddle = text.lastIndexOf('](');
+  if (lastMiddle > 0) {
+    found = [];
+    let i = text.indexOf('[');
+    while (i >= 0 && i < lastMiddle) {
+      const link = linkAt(text, i, lastMiddle);
+      if (link) found.push(i, i + link[0].length);
+      i = text.indexOf('[', link ? i + link[0].length : i + 1);
+    }
+  }
+  if (linksOf.size >= LINKS_KEPT) linksOf.delete(linksOf.keys().next().value as string);
+  linksOf.set(text, found);
+  return found;
+}
+
+/** How many of the links start at or before `i` (so the last of them may hold `i`). */
+function linksUpTo(links: number[], i: number) {
+  let lo = 0;
+  let hi = links.length / 2;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (links[2 * mid] <= i) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Is the character at `i` inside a web or e-mail address typed as text, or inside a real link? No underscore in
+ * either is a mark. The run of characters around `i` ends at a space and at a real link (ARU-218).
+ */
 function inAddress(text: string, i: number) {
   if (!lastRun || lastRun.text !== text || i < lastRun.start || i >= lastRun.end) {
+    const links = realLinks(text);
+    const n = links.length ? linksUpTo(links, i) : 0;
+    const floor = n > 0 ? links[2 * n - 1] : 0;
+    if (floor > i) {
+      // Inside a real link: the whole link is one unit.
+      lastRun = { text, start: links[2 * n - 2], end: floor, address: true };
+      return true;
+    }
+    const ceiling = 2 * n < links.length ? links[2 * n] : text.length;
     let start = i;
-    while (start > 0 && !/\s/.test(text[start - 1])) start--;
+    while (start > floor && !/\s/.test(text[start - 1])) start--;
     let end = i;
-    while (end < text.length && !/\s/.test(text[end])) end++;
+    while (end < ceiling && !/\s/.test(text[end])) end++;
     lastRun = {
       text,
       start,
@@ -475,7 +528,8 @@ function inAddress(text: string, i: number) {
 
 /**
  * Can the "_" at `i` start italic? Only at the start of the line (or of a bold or italic run), after a space, after
- * an opening bracket or quote, or after an asterisk. Never next to another "_", before a space, or in an address.
+ * an opening bracket or quote, or after an asterisk. Never next to another "_", before a space, in an address
+ * typed as text, or inside a real link. Right before the "[" of a real link it can (ARU-218).
  */
 export function underscoreOpens(text: string, i: number) {
   if (text[i - 1] === '_' || text[i + 1] === '_' || blankOrEnd(text[i + 1])) return false;
@@ -486,7 +540,8 @@ export function underscoreOpens(text: string, i: number) {
 /**
  * Can the "_" at `i` end italic? Only before the end of the line (or run) or a space, with nothing between but
  * closing punctuation: `_italic_.` and `(_italic_),` end italic, `_init_.py` does not. Never next to another "_",
- * after a space, or in an address.
+ * after a space, in an address typed as text, or inside a real link. Right after the ")" of a real link it can
+ * (ARU-218).
  */
 export function underscoreCloses(text: string, i: number) {
   if (i === 0 || text[i - 1] === '_' || text[i + 1] === '_' || blankOrEnd(text[i - 1])) return false;
@@ -497,7 +552,17 @@ export function underscoreCloses(text: string, i: number) {
 
 /** Next underscore at or after `from` that can close italic, or -1. `_snake_case_ here` is one italic run. */
 function findSingle(text: string, from: number) {
-  for (let j = from; j < text.length; j++) if (text[j] === '_' && underscoreCloses(text, j)) return j;
+  // ARU-218: real links are stepped over, as starPairs() does: an underscore inside one never ends italic.
+  const links = realLinks(text);
+  let next = links.length ? Math.max(0, 2 * linksUpTo(links, from) - 2) : 0;
+  for (let j = from; j < text.length; j++) {
+    while (next < links.length && links[next + 1] <= j) next += 2;
+    if (next < links.length && links[next] <= j) {
+      j = links[next + 1] - 1;
+      continue;
+    }
+    if (text[j] === '_' && underscoreCloses(text, j)) return j;
+  }
   return -1;
 }
 
@@ -636,6 +701,103 @@ function showsSame(a: Shown, chars: string[], formats: number[], links: (string 
     if (a.formats[k] !== formats[k] && !isBlank(chars[k])) return false;
   }
   return true;
+}
+
+/** The line that holds the place `at`: where it starts and ends, its text after any list marker, and `at` in that. */
+function lineAround(text: string, at: number) {
+  const lineStart = text.lastIndexOf('\n', at - 1) + 1;
+  let lineEnd = text.indexOf('\n', at);
+  if (lineEnd === -1) lineEnd = text.length;
+  const from = contentStart(text.slice(lineStart, lineEnd));
+  return { lineStart, lineEnd, from, content: text.slice(lineStart + from, lineEnd), c: at - lineStart - from };
+}
+
+/** The characters of a line that are text for sure (no space, "*" or "_"), each with its formats and its link. */
+function inkOf(shown: Shown, skip = -1) {
+  const ink: { c: string; f: number; link: string | undefined }[] = [];
+  for (let k = 0; k < shown.chars.length; k++) {
+    const c = shown.chars[k];
+    if (k !== skip && c !== '*' && c !== '_' && !isBlank(c)) ink.push({ c, f: shown.formats[k], link: shown.links[k] });
+  }
+  return ink;
+}
+
+/**
+ * ARU-219: how the text of line `a` differs from the text of line `b` in what it shows. 'other': not the same
+ * characters or links. 'more': some text has a format in `a` that it lacks in `b`. Else 'same' or 'less'.
+ */
+function inkAgainst(a: ReturnType<typeof inkOf>, b: ReturnType<typeof inkOf>) {
+  if (a.length !== b.length) return 'other';
+  let answer: 'same' | 'less' | 'more' = 'same';
+  for (let k = 0; k < a.length; k++) {
+    if (a[k].c !== b[k].c || a[k].link !== b[k].link) return 'other';
+    if (a[k].f & ~b[k].f) answer = 'more';
+    else if (a[k].f !== b[k].f && answer === 'same') answer = 'less';
+  }
+  return answer;
+}
+
+/**
+ * ARU-219: are the marks around the cursor an empty pair, which a press may take out? Not when they give text its
+ * format today: in `*|*one** two` the two asterisks are the bold mark of "one", and without them "one" is not bold.
+ */
+function pairIsEmpty(text: string, at: number, emptied: string, emptiedAt: number) {
+  const withPair = inkOf(showLine(lineAround(text, at).content));
+  const against = inkAgainst(withPair, inkOf(showLine(lineAround(emptied, emptiedAt).content)));
+  return against === 'same' || against === 'less';
+}
+
+/**
+ * ARU-219: a press at the cursor never damages the marks that are there. It may move the cursor, write marks again so
+ * that the line shows just what it showed, or put marks at the cursor for the next typed letter. It is made only if:
+ * no character of the text is added or lost, and no "*" or "_" that shows as typed is taken out; with a letter typed at the new cursor, that letter has the format
+ * switched and all other text shows as it does now; and, with nothing typed, no text gets a format it lacks now (the
+ * new marks are not read as the marks of text next to them). Otherwise nothing changes.
+ */
+function leavesLineAsShown(text: string, at: number, edit: Edit, format: number) {
+  const cursor = edit.selection.start;
+  if (edit.text === text && cursor === at) return true;
+  const strip = (t: string) => t.replace(/[*_]/g, '');
+  if (strip(edit.text) !== strip(text)) return false;
+  const before = lineAround(text, at);
+  const after = lineAround(edit.text, cursor);
+  if (before.lineStart !== after.lineStart || before.from !== after.from || after.c < 0 || before.c < 0) return false;
+  if (text.slice(before.lineEnd) !== edit.text.slice(after.lineEnd)) return false;
+  const was = showLine(before.content);
+  // Asterisks and underscores that show as typed ("2 ** 3") are text: where the line was changed, none is taken out.
+  let same = 0;
+  const shortest = Math.min(before.content.length, after.content.length);
+  while (same < shortest && before.content[same] === after.content[same]) same++;
+  let tail = 0;
+  while (
+    tail < shortest - same &&
+    before.content[before.content.length - 1 - tail] === after.content[after.content.length - 1 - tail]
+  )
+    tail++;
+  const written = after.content.slice(same, after.content.length - tail);
+  for (const mark of ['*', '_']) {
+    let typed = 0;
+    for (let k = 0; k < was.chars.length; k++)
+      if (was.chars[k] === mark && was.at[k] >= same && was.at[k] < before.content.length - tail) typed++;
+    if (typed > written.split(mark).length - 1) return false;
+  }
+  const ink = inkOf(was);
+  const against = inkAgainst(inkOf(showLine(after.content)), ink);
+  if (against === 'more' || against === 'other') return false;
+  // With the next letter typed.
+  // What a letter typed at the old cursor shows today, when typing it there leaves the other text as it is (between
+  // the two asterisks of a mark it does not). Else: the formats of the runs the cursor is inside.
+  let here = 0;
+  const plain = showLine(before.content.slice(0, before.c) + 'x' + before.content.slice(before.c));
+  const plainLetter = plain.at.indexOf(before.c);
+  if (plainLetter >= 0 && plain.links[plainLetter] === undefined && inkAgainst(inkOf(plain, plainLetter), ink) === 'same')
+    here = plain.formats[plainLetter];
+  else for (const sp of was.spans) if (sp.open + sp.len <= before.c && before.c <= sp.close) here |= sp.format;
+  const typed = showLine(after.content.slice(0, after.c) + 'x' + after.content.slice(after.c));
+  const letter = typed.at.indexOf(after.c);
+  if (letter < 0 || typed.links[letter] !== undefined) return false;
+  if (((typed.formats[letter] & format) !== 0) === ((here & format) !== 0)) return false;
+  return inkAgainst(inkOf(typed, letter), ink) === 'same';
 }
 
 /** The first and last shown character inside [start, end), or null when no character with ink is in there. */
@@ -948,6 +1110,29 @@ function pressFormat(text: string, selection: Selection, marker: '**' | '_', nes
   const format = marker === '**' ? BOLD : ITALIC;
 
   if (sel.start === sel.end) {
+    // ARU-219: with the cursor inside a mark (between the two asterisks of "**", or between a mark and its text) the
+    // press is made only if it leaves every existing mark doing what it does. Else nothing changes.
+    const unchanged = { text, selection: sel };
+    const clean = (from: string, at: number, to: Edit & { emptied?: boolean }) =>
+      to.emptied || leavesLineAsShown(from, at, to, format);
+    const edit = pressAtCursor(text, sel, marker, nested);
+    if (!clean(text, sel.start, edit)) return unchanged;
+    const made = { text: edit.text, selection: edit.selection };
+    if (nested > 0 || (made.text === text && made.selection.start === sel.start)) return made;
+    // And a second press must be able to take the first one back: if it could do nothing, the first is not made.
+    const back = pressAtCursor(made.text, made.selection, marker, 1);
+    const undone =
+      clean(made.text, made.selection.start, back) &&
+      (back.text !== made.text || back.selection.start !== made.selection.start);
+    return undone ? made : unchanged;
+  }
+  return pressOnSelection(text, sel, format);
+}
+
+/** A press with only a cursor. `emptied`: the press took out the empty pair that the press before it wrote. */
+function pressAtCursor(text: string, sel: Selection, marker: '**' | '_', nested: number): Edit & { emptied?: boolean } {
+  const format = marker === '**' ? BOLD : ITALIC;
+  {
     // Work on a stand-in for the next typed letter, then take it out again: the cursor is left where it was.
     const at = wholeCharacters(text, sel.start, sel.start).end;
     const probe = text.slice(0, at) + 'x' + text.slice(at);
@@ -968,9 +1153,11 @@ function pressFormat(text: string, selection: Selection, marker: '**' | '_', nes
       const m = mark.length;
       if (nested >= 3 || at < m || text.slice(at - m, at) !== mark || text.slice(at, at + m) !== mark) continue;
       const emptied = text.slice(0, at - m) + text.slice(at + m);
+      // ARU-219: not when the "pair" is the mark of text next to it.
+      if (!pairIsEmpty(text, at, emptied, at - m)) continue;
       const first = pressFormat(emptied, { start: at - m, end: at - m }, marker, nested + 1);
       if (first.text === text && first.selection.start === at)
-        return { text: emptied, selection: { start: at - m, end: at - m } };
+        return { text: emptied, selection: { start: at - m, end: at - m }, emptied: true };
     }
     const c = inLine - from;
     const before = content.slice(0, c) + content.slice(c + 1);
@@ -1034,7 +1221,10 @@ function pressFormat(text: string, selection: Selection, marker: '**' | '_', nes
     // Last, the letter as it would show when typed here, with the format switched.
     return (usual ? null : direct()) ?? { text, selection: sel };
   }
+}
 
+/** A press with text selected. Every edit is one that `formatPart` read back with the parser. */
+function pressOnSelection(text: string, sel: Selection, format: number): Edit {
   // The selected part of each touched line, trimmed of spaces and of a list marker.
   const parts = touchedLines(text, sel)
     .map((line) => {
