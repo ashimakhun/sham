@@ -178,7 +178,14 @@ export function NotificationTaps() {
       if (target.resetsToTab) {
         // Row 12 (AC 3): switch to the tab and close the screens above it. A screen with unsaved text shows its own
         // "discard changes?" first; keeping editing cancels this, and the tap is dropped.
-        if (pathname !== target.tab) router.navigate(target.tab as never);
+        // ARU-222: from a screen above the tabs `navigate` pushes a second copy of the tabs. From the start screen
+        // (closed app) the tabs replace it; above the tabs `dismissTo` goes back to them, which is what asks the
+        // unsaved-text prompt; on another tab there is nothing to close and `navigate` switches the tab.
+        if (pathname === '/') router.replace(target.tab as never);
+        else if (pathname !== target.tab) {
+          if (router.canDismiss()) router.dismissTo(target.tab as never);
+          else router.navigate(target.tab as never);
+        }
       } else if (!isSameScreen(target.href, pathname, params)) {
         // AC 4: nothing opens when I'm already on that exact screen.
         if (pathname === '/') {

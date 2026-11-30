@@ -16,12 +16,14 @@ type Store = ReturnType<typeof useStore>;
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
 const mockRoute: { pathname: string; params: Record<string, string> } = { pathname: '/', params: {} };
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn(), canDismiss: jest.fn(() => true) },
   usePathname: () => mockRoute.pathname,
   useGlobalSearchParams: () => mockRoute.params,
 }));
 
-const { router } = require('expo-router') as { router: { push: jest.Mock; replace: jest.Mock; navigate: jest.Mock } };
+const { router } = require('expo-router') as {
+  router: { push: jest.Mock; replace: jest.Mock; navigate: jest.Mock; dismissTo: jest.Mock; canDismiss: jest.Mock };
+};
 const N = require('expo-notifications') as {
   __setLastResponse: (r: unknown) => void;
   __tap: (r: unknown) => void;
@@ -165,14 +167,20 @@ describe('open or in the background', () => {
     expect(router.push.mock.calls).toEqual([[`/courses/${COURSE}/chat`], [`/homework/${HOMEWORK}`]]);
   });
 
-  it('row 12 switches to the Homework tab (closing the screens above); nothing is pushed', async () => {
+  // ARU-222: back to the tabs with dismissTo (navigate would push a second copy of them). ARU-199's daily reminder
+  // is handled the same way.
+  it.each([
+    ['row 12', { sham: 'reminder', kind: 'photo_deletion', to: 'S1' }],
+    ['the daily homework reminder', { kind: 'daily_homework', to: 'S1' }],
+  ])('%s switches to the Homework tab (closing the screens above); nothing is pushed', async (_name, data) => {
     mockRoute.pathname = `/courses/${COURSE}/meetings/m/notes`;
     setStore(signedIn());
     await mount();
     await flush();
-    await act(async () => N.__tap(response({ sham: 'reminder', kind: 'photo_deletion', to: 'S1' })));
+    await act(async () => N.__tap(response(data)));
     await flush();
-    expect(router.navigate).toHaveBeenCalledWith('/homework');
+    expect(router.dismissTo).toHaveBeenCalledWith('/homework');
+    expect(router.navigate).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
 
