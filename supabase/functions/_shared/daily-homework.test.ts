@@ -344,11 +344,11 @@ describe('end to end through the push sender', () => {
       ],
     );
     expect(report.sent).toBe(2);
-    expect(report.failed).toEqual([{ userId: 'gone', error: 'DeviceNotRegistered: not registered' }]);
+    expect(report.failed).toEqual([{ userId: 'gone', error: 'DeviceNotRegistered' }]);
     expect(report.removed).toBe(1);
     expect(deleted).toEqual(['ExponentPushToken[2]']);
     expect(push.mock).toHaveBeenCalledTimes(1);
-    expect(logs[0]).toContain('failed 1 (gone: DeviceNotRegistered: not registered)');
+    expect(logs[0]).toContain('failed 1 (gone: DeviceNotRegistered)');
   });
 
   it('AC 10: the push service is down: every message fails within this run, and the run still answers', async () => {

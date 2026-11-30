@@ -55,6 +55,27 @@ type Ticket = { status?: string; message?: string; details?: { error?: string } 
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+// ARU-217: nothing the push service writes as free text, and no push token, may reach a log line or a function's JSON
+// answer (Expo's DeviceNotRegistered message quotes the token). An error is the service's error code and the HTTP
+// status only; every error that leaves this file also goes through redactPushTokens().
+const ERROR_CODE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const EXPO_TOKEN = /Expo(?:nent)?PushToken\[[^\]\s]*\]?/g;
+/** A raw device token: APNs (64 or more hex characters) or FCM (one long run of URL-safe characters). */
+const RAW_TOKEN = /[A-Za-z0-9_:-]{64,}/g;
+export const REDACTED = '[push token removed]';
+
+/** The service's error code if it looks like one (`DeviceNotRegistered`, `PUSH_TOO_MANY_NOTIFICATIONS`), else nothing. */
+function errorCode(value: unknown) {
+  return typeof value === 'string' && ERROR_CODE.test(value) ? value : undefined;
+}
+
+/** Takes out anything shaped like a push token, and every token in `known`, whatever its shape. */
+export function redactPushTokens(text: string, known: Iterable<string> = []) {
+  let out = text;
+  for (const token of known) if (token) out = out.split(token).join(REDACTED);
+  return out.replace(EXPO_TOKEN, REDACTED).replace(RAW_TOKEN, REDACTED);
+}
+
 /** Is this kind on for a user? No settings row, or a column the row doesn't have yet, means on (AC 8). */
 export function kindIsOn(row: SettingsRow | undefined, kind: NotificationKind) {
   return row?.[SWITCH_COLUMN[kind]] !== false;
@@ -109,15 +130,16 @@ async function sendBatch(
     let waitMs = 500 * attempt;
     try {
       const res = await fetchFn(EXPO_PUSH_URL, { method: 'POST', headers, body: payload });
-      let json: { data?: unknown; errors?: { message?: string }[] } | null = null;
+      let json: { data?: unknown; errors?: { code?: unknown }[] } | null = null;
       try {
         json = await res.json();
       } catch {
         json = null;
       }
       if (res.ok && Array.isArray(json?.data)) return { ok: true, tickets: json.data as Ticket[] };
-      const detail = json?.errors?.map((e) => e.message).filter(Boolean).join('; ');
-      lastError = `${res.status} ${detail || res.statusText || ''}`.trim();
+      // ARU-217: the status and the service's error codes, never its message or status text.
+      const codes = Array.isArray(json?.errors) ? json.errors.map((e) => errorCode(e?.code)).filter(Boolean) : [];
+      lastError = [res.status, ...new Set(codes)].join(' ');
       if (res.status === 429 || res.status >= 500) {
         retry = true;
         const after = Number(res.headers?.get?.('retry-after'));
@@ -150,7 +172,7 @@ export async function sendPushMessages(
   if (!messages.length) return result;
   const deadline = now() + budgetMs;
   const failAll = (error: string) => {
-    for (const m of messages) result.failed.push({ userId: m.userId, error });
+    for (const m of messages) result.failed.push({ userId: m.userId, error: redactPushTokens(error) });
     return result;
   };
 
@@ -196,9 +218,10 @@ export async function sendPushMessages(
         delivered.add(o.message);
         return;
       }
-      const code = ticket?.details?.error;
+      const code = errorCode(ticket?.details?.error);
       if (code === 'DeviceNotRegistered') gone.add(o.token);
-      lastError.set(o.message, [code, ticket?.message].filter(Boolean).join(': ') || 'no ticket');
+      // ARU-217: the code only. ticket.message quotes the push token.
+      lastError.set(o.message, code ?? (ticket ? 'push error' : 'no ticket'));
     });
   }
 
@@ -214,5 +237,8 @@ export async function sendPushMessages(
     if (delivered.has(i)) result.sent++;
     else result.failed.push({ userId: messages[i].userId, error: lastError.get(i) ?? 'not sent' });
   }
+  // ARU-217: a last check, also for network error texts: no token of this call, in any shape, leaves in an error.
+  const tokens = outgoing.map((o) => o.token);
+  for (const f of result.failed) f.error = redactPushTokens(f.error, tokens);
   return result;
 }
