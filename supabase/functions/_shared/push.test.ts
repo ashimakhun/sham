@@ -145,7 +145,7 @@ describe('AC 13: tickets, retries, batches', () => {
     expect(deleted).toEqual([['old', 'gone']]);
     expect(result.sent).toBe(1);
     expect(result.removed).toBe(2);
-    expect(result.failed).toEqual([{ userId: 'B', error: 'DeviceNotRegistered: not registered' }]);
+    expect(result.failed).toEqual([{ userId: 'B', error: 'DeviceNotRegistered' }]);
   });
 
   it('another ticket error fails the message and deletes nothing', async () => {
@@ -154,7 +154,7 @@ describe('AC 13: tickets, retries, batches', () => {
       () => ({ status: 200, body: { data: [{ status: 'error', message: 'too big', details: { error: 'MessageTooBig' } }] } }),
     ]);
     const result = await sendPushMessages(client, fetch, [msg('A')], noWait);
-    expect(result).toEqual({ sent: 0, skipped: 0, failed: [{ userId: 'A', error: 'MessageTooBig: too big' }], removed: 0 });
+    expect(result).toEqual({ sent: 0, skipped: 0, failed: [{ userId: 'A', error: 'MessageTooBig' }], removed: 0 });
     expect(deleted).toEqual([]);
   });
 
@@ -176,7 +176,7 @@ describe('AC 13: tickets, retries, batches', () => {
     const { fetch, calls } = fakeFetch([down, down, down, down]);
     const result = await sendPushMessages(client, fetch, [msg('A')], noWait);
     expect(calls).toHaveLength(3);
-    expect(result.failed).toEqual([{ userId: 'A', error: '502 bad gateway' }]);
+    expect(result.failed).toEqual([{ userId: 'A', error: '502' }]);
   });
 
   it('a 400 is not retried', async () => {
