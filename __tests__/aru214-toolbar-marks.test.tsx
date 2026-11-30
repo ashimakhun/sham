@@ -169,7 +169,8 @@ describe('Italic and Bold at every place', () => {
     ['italic over text that holds an italic word', 'a _b_ c', 0, 7, '_', '_a b c_', [['a b c', 'i']]],
     ['bold from inside italic to outside it', '_ab_ cd', 2, 6, '**', '_a**b**_ **c**d', [['a', 'i'], ['b ', 'bi'], ['c', 'b'], ['d', '']]],
     ['italic from inside bold to outside it', '**ab** cd', 3, 8, '_', '**a*b*** *c*d', [['a', 'b'], ['b ', 'bi'], ['c', 'i'], ['d', '']]],
-    ['italic on a link with its text', 'see [docs](https://e.com/a_b) now', 4, 29, '_', 'see *[docs](https://e.com/a_b)* now', [['see ', ''], ['docs ', 'i'], ['now', '']]],
+    // ARU-218 (AC 7g): an underscore that touches a real link is a mark again, so underscores are written here.
+    ['italic on a link with its text', 'see [docs](https://e.com/a_b) now', 4, 29, '_', 'see _[docs](https://e.com/a_b)_ now', [['see ', ''], ['docs ', 'i'], ['now', '']]],
     ['bold on Russian and Kazakh text', 'курс қазақша', 5, 12, '**', 'курс **қазақша**', [['курс ', ''], ['қазақша', 'b']]],
     ['italic on an emoji inside a word', 'a👨‍👩‍👧b', 1, 9, '_', 'a*👨‍👩‍👧*b', [['a', ''], ['👨‍👩‍👧', 'i'], ['b', '']]],
     ['italic in a list item', '- one two', 2, 5, '_', '- _one_ two', [['one ', 'i'], ['two', '']]],
@@ -455,6 +456,194 @@ describe('random texts and selections', () => {
   }, 60_000);
 });
 
+// ---------------------------------------------------------------------------------------------------------------
+// ARU-219: a press with the cursor, or an edge of the selection, inside a mark (between the two asterisks of "**", or
+// between a mark and its text) never damages the marks that are there. It applies cleanly or it changes nothing, and
+// a second press takes the first one back.
+describe('ARU-219: the cursor or a selection edge inside a mark', () => {
+  const strip = (t: string) => t.replace(/[*_]/g, '');
+  /** The text of a line for sure (no space, "*" or "_"), each character with its formats and link. */
+  const ink = (chars: { c: string; f: number; l?: string }[]) => picture(chars.filter((x) => !/[*_\s]/.test(x.c)));
+  /** What a line shows with "Ω" typed at `at`: the letter's formats, and the rest of the text. */
+  const withLetter = (t: string, at: number) => {
+    const chars = shownChars(t.slice(0, at) + 'Ω' + t.slice(at));
+    const letter = chars.find((x) => x.at === at && x.c === 'Ω' && !x.l);
+    return { letter, rest: ink(chars.filter((x) => x !== letter)) };
+  };
+  /**
+   * The format a letter typed at `at` has today: what it shows when typing it leaves the other text as it is (between
+   * the two asterisks of a mark it does not), else the formats of the runs the cursor is inside.
+   */
+  const formatAt = (t: string, at: number) => {
+    const typed = withLetter(t, at);
+    if (typed.letter && typed.rest === ink(shownChars(t))) return typed.letter.f;
+    let here = 0;
+    for (const sp of showLine(t).spans) if (sp.open + sp.len <= at && at <= sp.close) here |= sp.format;
+    return here;
+  };
+
+  it('the reproduction from the bug: Italic with the cursor inside a bold mark deletes nothing', () => {
+    for (const [text, at] of [['**one** two', 1], ['2 ** 3', 3]] as const) {
+      const edit = toggleWrap(text, { start: at, end: at }, '_');
+      expect(edit.text.replace(/[*_]/g, '')).toBe(text.replace(/[*_]/g, ''));
+      expect(edit.text).toContain('**');
+    }
+  });
+
+  it('Italic between the two asterisks of a bold mark: the next letter is italic, the bold text stays bold, and a second press undoes it', () => {
+    for (const source of ['**one** two', '**one** _two_ **three**']) {
+      const on = italic(source, 1, 1);
+      expect(on).toEqual({ text: `**${source}`, selection: { start: 1, end: 1 } });
+      const typed = `*x*${source}`;
+      expect(runs(typed).slice(0, 2)).toEqual([['x', 'i'], ['one ', 'b']]);
+      expect(runs(typed).slice(1)).toEqual(runs(source));
+      expect(again(on, '_').text).toBe(source);
+    }
+    // What the press used to write: "one** two" (no bold), and with three runs the bold moved to the wrong words.
+    expect(italic('**one** two', 1, 1).text).not.toBe('one** two');
+  });
+
+  it('asterisks that are not an empty pair of this button are left alone', () => {
+    // "2 ** 3": the Italic button writes "__" here, so "**" was typed by hand.
+    expect(italic('2 ** 3', 3, 3)).toEqual({ text: '2 ** 3', selection: { start: 3, end: 3 } });
+    expect(italic('2  3', 2, 2).text).toBe('2 __ 3');
+    expect(italic('2 __ 3', 3, 3).text).toBe('2  3');
+    // An empty pair that would be read as the bold mark of the word after it is not written.
+    expect(italic('one** two', 0, 0)).toEqual({ text: 'one** two', selection: { start: 0, end: 0 } });
+    expect(runs('one** two')).toEqual([['one** two', '']]);
+    // Nor one that would pair with an asterisk typed later in the line.
+    expect(italic('one two*', 0, 0).text).toBe('one two*');
+  });
+
+  it('every place in "**one** _two_ **three**", Bold and Italic: nothing is lost, text keeps its formats, a second press undoes', () => {
+    const source = '**one** _two_ **three**';
+    for (const marker of ['**', '_'] as const) {
+      const format = marker === '**' ? SHOWN_BOLD : SHOWN_ITALIC;
+      for (let at = 0; at <= source.length; at++) {
+        const on = toggleWrap(source, { start: at, end: at }, marker);
+        const where = JSON.stringify([at, marker, on]);
+        expect([strip(on.text), where]).toEqual([strip(source), where]);
+        if (on.text === source && on.selection.start === at) continue;
+        const typed = withLetter(on.text, on.selection.start);
+        expect([typed.rest, where]).toEqual([ink(shownChars(source)), where]);
+        expect([Boolean(typed.letter && typed.letter.f & format), where]).toEqual([!(formatAt(source, at) & format), where]);
+        const off = toggleWrap(on.text, on.selection, marker);
+        expect([off.text !== on.text || off.selection.start !== on.selection.start, where]).toEqual([true, where]);
+        expect([ink(shownChars(off.text)), where]).toEqual([ink(shownChars(source)), where]);
+      }
+    }
+  });
+
+  const WORDS = ['re', 'work', 'ed', 'курс', 'қазақ', '2026', 'a', 'b', 'é', '😀', 'one', 'two'];
+  const BETWEEN = [' ', ' ', ' ', '.', ',', '(', ')', '/', '-', ''];
+  /** Plain text with one to three presses on random selections: text with marks as the buttons write them. */
+  function marked(random: () => number) {
+    const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)];
+    let t = '';
+    const n = 1 + Math.floor(random() * 5);
+    for (let k = 0; k < n; k++) t += pick(WORDS) + pick(BETWEEN);
+    if (markerLength(t)) t = `x${t}`;
+    const presses = 1 + Math.floor(random() * 3);
+    for (let k = 0; k < presses; k++) {
+      const a = Math.floor(random() * (t.length + 1));
+      const b = Math.floor(random() * (t.length + 1));
+      if (a !== b) t = toggleWrap(t, { start: Math.min(a, b), end: Math.max(a, b) }, random() < 0.5 ? '**' : '_').text;
+    }
+    return t;
+  }
+  const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  /** The places between visible characters: a selection never ends inside an emoji. */
+  const cuts = (t: string) => [0, ...[...segmenter.segment(t)].map((g) => g.index + g.segment.length)];
+  /** The places inside a mark or next to one: between two mark characters, or between a mark and the text. */
+  const insideMarks = (t: string) =>
+    Array.from({ length: t.length + 1 }, (_, p) => p).filter((p) => /[*_]/.test(t[p - 1] ?? '') || /[*_]/.test(t[p] ?? ''));
+
+  it('the cursor inside a mark, pressed twice (12,000 cases): the press applies cleanly or changes nothing, and the second press undoes it', () => {
+    const random = seeded(219);
+    let cases = 0;
+    let applied = 0;
+    let notUndone = 0;
+    for (let n = 0; n < 12_000; n++) {
+      const t = marked(random);
+      const places = insideMarks(t);
+      if (places.length === 0) continue;
+      const at = places[Math.floor(random() * places.length)];
+      const marker = random() < 0.5 ? '**' : '_';
+      const format = marker === '**' ? SHOWN_BOLD : SHOWN_ITALIC;
+      cases++;
+      const on = toggleWrap(t, { start: at, end: at }, marker);
+      const where = JSON.stringify([t, at, marker, on]);
+      // No character of the text is ever added or lost.
+      expect([strip(on.text), where]).toEqual([strip(t), where]);
+      if (on.text === t && on.selection.start === at) continue;
+      applied++;
+      const before = ink(shownChars(t));
+      // With nothing typed, no text has a format it did not have: the new marks are not read as marks of other text.
+      const now = shownChars(on.text).filter((x) => !/[*_\s]/.test(x.c));
+      const was = shownChars(t).filter((x) => !/[*_\s]/.test(x.c));
+      expect([now.every((x, k) => !(x.f & ~was[k].f)), where]).toEqual([true, where]);
+      // With a letter typed: it has the format switched, and all other text shows exactly as before the press.
+      const typed = withLetter(on.text, on.selection.start);
+      const here = formatAt(t, at);
+      expect([typed.rest, where]).toEqual([before, where]);
+      expect([Boolean(typed.letter && typed.letter.f & format), where]).toEqual([!(here & format), where]);
+      // The second press does something, loses nothing, and takes the first one back: the text as it was, or the
+      // same text shown the same way with the next letter as it was before.
+      const off = toggleWrap(on.text, on.selection, marker);
+      const back = JSON.stringify([t, at, marker, on, off]);
+      expect([off.text !== on.text || off.selection.start !== on.selection.start, back]).toEqual([true, back]);
+      expect([strip(off.text), back]).toEqual([strip(t), back]);
+      if (off.text === t) continue;
+      const again = withLetter(off.text, off.selection.start);
+      if (again.rest !== before || !again.letter || Boolean(again.letter.f & format) !== Boolean(here & format)) notUndone++;
+    }
+    expect(cases).toBeGreaterThan(9_000);
+    expect(applied).toBeGreaterThan(3_000);
+    // Marks packed so tight that the second press leaves the next letter with the format: one case in thousands.
+    expect(notUndone / applied).toBeLessThan(0.001);
+  }, 120_000);
+
+  it('a selection edge inside a mark, pressed twice (8,000 cases): the selection gets the format and nothing else changes, or nothing changes', () => {
+    const random = seeded(2190);
+    let cases = 0;
+    let changedCases = 0;
+    for (let n = 0; n < 8_000; n++) {
+      const t = marked(random);
+      const places = insideMarks(t);
+      if (places.length === 0) continue;
+      const a = places[Math.floor(random() * places.length)];
+      const whole = cuts(t);
+      const b = random() < 0.5 ? places[Math.floor(random() * places.length)] : whole[Math.floor(random() * whole.length)];
+      if (a === b) continue;
+      const sel = { start: Math.min(a, b), end: Math.max(a, b) };
+      const marker = random() < 0.5 ? '**' : '_';
+      const format = marker === '**' ? SHOWN_BOLD : SHOWN_ITALIC;
+      cases++;
+      const before = shownChars(t);
+      const want = afterPress(before, sel.start, sel.end, format);
+      const on = toggleWrap(t, sel, marker);
+      const where = JSON.stringify([t, sel, marker, on]);
+      expect([strip(on.text), where]).toEqual([strip(t), where]);
+      if (on.text === t) {
+        expect([on.selection, where]).toEqual([sel, where]);
+        continue;
+      }
+      changedCases++;
+      // Exactly the selected text has the format (or lost it); every other character and format is as before.
+      expect([picture(shownChars(on.text)), where]).toEqual([picture(want ?? before), where]);
+      // A second press on a selection that was all with or all without the format shows the line as it was.
+      const selected = before.filter((x) => x.at >= sel.start && x.at < sel.end && !/\s/.test(x.c));
+      if (!selected.every((x) => x.f & format) && selected.some((x) => x.f & format)) continue;
+      const off = toggleWrap(on.text, on.selection, marker);
+      const back = JSON.stringify([t, sel, marker, on, off]);
+      expect([strip(off.text), back]).toEqual([strip(t), back]);
+      expect([picture(shownChars(off.text)), back]).toEqual([picture(before), back]);
+    }
+    expect(cases).toBeGreaterThan(6_000);
+    expect(changedCases).toBeGreaterThan(4_000);
+  }, 120_000);
+});
+
 describe('with the real toolbar', () => {
   function Editor({ start }: { start: string }) {
     const [value, setValue] = useState(start);
@@ -468,6 +657,21 @@ describe('with the real toolbar', () => {
   const field = () => screen.getByTestId('editor');
   const select = (start: number, end: number) => fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start, end } } });
   const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+
+  it('ARU-219: Italic with the cursor between the two asterisks of a bold mark keeps the bold text; pressed again, the text is as it was', async () => {
+    await render(<Editor start="**one** _two_ **three**" />);
+    await select(1, 1);
+    await press('Italic');
+    expect(field().props.value).toBe('****one** _two_ **three**');
+    expect(field().props.selection).toEqual({ start: 1, end: 1 });
+    await fireEvent.changeText(field(), '*x***one** _two_ **three**');
+    expect(screen.getByTestId('markdown')).toHaveTextContent('xone two three', { exact: true });
+    expect(runs('*x***one** _two_ **three**')).toEqual([['x', 'i'], ['one ', 'b'], ['two ', 'i'], ['three', 'b']]);
+    await fireEvent.changeText(field(), '****one** _two_ **three**');
+    await select(1, 1);
+    await press('Italic');
+    expect(field().props.value).toBe('**one** _two_ **three**');
+  });
 
   it('Italic then Bold on part of a word shows bold italic and no asterisk; each button takes its own format off', async () => {
     await render(<Editor start="reworked" />);
