@@ -9,6 +9,8 @@
 //   (at most 3 tries in all) and never by a later call. Any other error fails that request's notifications.
 // * Only push tickets are read: a ticket with DeviceNotRegistered deletes that registration (counted in `removed`).
 //   Receipts are never fetched (ARU-166 Out of scope).
+// * ARU-198: a message with a tap target (NotificationMessage.data) sends it as the push's `data`: the kind, ids and the
+//   recipient's own account id, nothing else. The app opens that screen on a tap (src/lib/notificationTap.ts).
 // * EXPO_ACCESS_TOKEN is optional: sent as a bearer token when set (only needed if push security is on in Expo).
 //
 // No Deno-only imports: the service-role client and fetch are passed in, so Jest can test it.
@@ -95,7 +97,7 @@ async function languagesOf(client: PushServiceClient, messages: PushMessage[]) {
   return languages;
 }
 
-type Outgoing = { message: number; userId: string; token: string; body: string };
+type Outgoing = { message: number; userId: string; token: string; body: string; data?: Record<string, string> };
 type BatchOutcome = { ok: true; tickets: Ticket[] } | { ok: false; error: string };
 
 /** One request with up to 100 notifications, retried within this call on network errors, 429 and 5xx. */
@@ -118,6 +120,8 @@ async function sendBatch(
       sound: 'default',
       priority: 'high',
       channelId: ANDROID_CHANNEL_ID,
+      // ARU-198: only when the message has a tap target (kind, ids, recipient id; AC 11). The title stays "Sham".
+      ...(o.data ? { data: o.data } : {}),
     })),
   );
   let lastError = 'not sent';
@@ -195,7 +199,7 @@ export async function sendPushMessages(
     }
     const body = m.texts?.[languages.get(m.userId) ?? 'en'] || m.text;
     pending.add(i);
-    for (const token of tokens) outgoing.push({ message: i, userId: m.userId, token, body });
+    for (const token of tokens) outgoing.push({ message: i, userId: m.userId, token, body, data: m.data });
   });
 
   const delivered = new Set<number>();

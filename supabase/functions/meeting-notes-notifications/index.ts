@@ -28,6 +28,16 @@ Deno.serve((request) =>
       if (error) throw new Error(error.message);
       return (data ?? []) as MeetingNotesRecipient[];
     },
+    // ARU-198: the note's course and meeting, so a tap opens that meeting's Notes (read with the service role).
+    async noteTarget(id) {
+      const { data, error } = await supabase
+        .from('meeting_listener_notes')
+        .select('course_id, meeting_id')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { course_id: string; meeting_id: string } | null) ?? null;
+    },
     send: (messages) => sendPushMessages(supabase as unknown as PushServiceClient, fetch, messages, { accessToken }),
     log: (line) => console.log(line),
   }),

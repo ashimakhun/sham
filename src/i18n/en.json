@@ -228,6 +228,7 @@
   "disciplines.notAllowedHint": "Only the teacher can create disciplines.",
   "disciplines.nameLabel": "Name",
   "disciplines.namePlaceholder": "e.g. Mathematics",
+  "disciplines.descriptionPlaceholder": "What is this discipline about?",
   "disciplines.hiddenHint": "Only the teacher will see this discipline.",
   "disciplines.creating": "Creating…",
   "disciplines.create": "Create discipline",

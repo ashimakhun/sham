@@ -3,7 +3,7 @@
 // new_homework_recipients() for the course's current Approved listeners and sends each one
 // "New homework assigned to you in <course title>" through the ARU-48 helper. No Deno-only imports, so Jest can test it.
 
-import { localizedMessage, type SendResult, type NotificationMessage } from './notification.ts';
+import { localizedMessage, type SendResult, type NotificationMessage, withTapData } from './notification.ts';
 import { notificationText, notificationTexts } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
@@ -69,7 +69,8 @@ export async function handleNewHomeworkRequest(
     return json({ error }, 500);
   }
 
-  const messages = newHomeworkMessages(recipients);
+  // ARU-198: a tap opens Send homework for this assignment (or my homework's details if I already sent it).
+  const messages = withTapData(newHomeworkMessages(recipients), { assignment_id: assignmentId });
   const result: SendResult = messages.length
     ? await deps.send(messages)
     : { sent: 0, skipped: 0, failed: [], removed: 0 };

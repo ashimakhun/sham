@@ -5,7 +5,7 @@
 // helper, which skips an unlinked teacher or one with New accounts off. Nothing is retried by a later call.
 // No Deno-only imports, so Jest can test it.
 
-import { localizedMessage, type SendResult, type NotificationMessage } from './notification.ts';
+import { localizedMessage, type SendResult, type NotificationMessage, withTapData } from './notification.ts';
 import { notificationText, notificationTexts } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
@@ -68,7 +68,8 @@ export async function handleNewAccountRequest(request: Request, secret: string, 
     return json({ error }, 500);
   }
 
-  const messages = newAccountMessages(rows);
+  // ARU-198: a tap opens Manage roles. The new account's id is not put in the data.
+  const messages = withTapData(newAccountMessages(rows), {});
   let result: SendResult = empty;
   if (messages.length) {
     try {

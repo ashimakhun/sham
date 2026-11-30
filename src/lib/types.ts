@@ -195,6 +195,8 @@ export type Discipline = {
   id: string;
   name: string;
   hidden: boolean;
+  /** ARU-196: the notes Markdown subset, written by the teacher; '' or undefined (before 0087 runs) is "none". */
+  description?: string;
   /** Null when the creator deleted their account (ARU-75). */
   createdById: string | null;
   createdAt: string;

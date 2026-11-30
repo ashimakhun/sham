@@ -2,6 +2,8 @@
 // 30- and 7-day warnings are local reminders on the sender's phone now; this function sends nothing.
 // Called once a day by the pg_cron job from migration 0053 (through pg_net, with the secret in x-cron-secret). The logic is in ../_shared/photo-deletion.ts (tested with Jest); this
 // file only wires it to Supabase and Storage. ARU-192: also homework PDFs (bucket homework-files, migration 0084).
+// ARU-220: remove() sends the names in the request body (the address holds only the fixed bucket), so every listed
+// name is removed and there is no path check here.
 //
 // Secrets (Supabase dashboard → Edge Functions → Secrets, or `npx supabase secrets set ...`):
 //   PHOTO_DELETION_SECRET  a random string; the same value goes into Vault as 'photo_deletion_secret'

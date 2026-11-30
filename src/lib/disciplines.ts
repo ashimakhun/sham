@@ -22,3 +22,7 @@ export function disciplineFeedback(disciplineId: string, courses: Course[], feed
 export function canManageDisciplines(user: User | null | undefined) {
   return user?.role === 'teacher';
 }
+
+/** ARU-196 AC 6: a discipline description is at most this many visible characters, as a course description
+ *  (`visibleLength`); checked in the app only. */
+export const DISCIPLINE_DESCRIPTION_MAX = 10_000;

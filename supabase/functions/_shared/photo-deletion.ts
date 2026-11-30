@@ -6,9 +6,17 @@
 // ARU-170: the 30-day and 7-day warnings are no longer sent from here: the app schedules them on the sender's phone as
 // local reminders. The job records no photo_deletion_warnings rows and its response has no warning counts.
 // ARU-192: steps 2 and 3 also run for homework PDFs (the homework-files bucket), when `pdfs` is given.
+// ARU-220: every listed name is handed to Storage, whatever it looks like: remove() sends the names in the request
+// body, so a name can't change the address of the request, and there is no path check here. How the two lists (oldest
+// first, at most `max`) make progress:
+//   - a removed leftover is gone from storage.objects, and a removed due file is marked, so neither is listed again;
+//   - when a call fails, its names are tried again one at a time (up to MAX_SINGLE_RETRIES per list), so one name
+//     Storage can't remove holds up only itself, not the other 99 of its call;
+//   - names that still failed stay listed, oldest first. When the list came back full, it is asked for again that
+//     many names longer (up to MAX_LIST_PASSES times) and only the names not tried yet are handled, so names that
+//     can't be removed never use up the slots of the ones that can.
 // No Deno-only imports: Supabase and Storage are passed in, so Jest can test it.
 
-import { safeObjectPaths } from './storage-path.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
 export type DuePhoto = { homework_id: string; photo_path: string };
@@ -44,6 +52,10 @@ export const MAX_PHOTOS_PER_RUN = 1000;
 export const MAX_LEFTOVERS_PER_RUN = 1000;
 /** Paths per Storage remove call. */
 export const REMOVE_CHUNK = 100;
+/** ARU-220: after a failed call, how many names of one list are tried again one at a time in a run. */
+export const MAX_SINGLE_RETRIES = 200;
+/** ARU-220: how many times one list is asked for in a run (each time longer by the names that could not be removed). */
+export const MAX_LIST_PASSES = 5;
 
 /** What a run returns (and logs), so it can be checked from net._http_response (analysis note 4). */
 export type PhotoDeletionReport = {
@@ -122,51 +134,110 @@ export async function handlePhotoDeletionRequest(
 
 type SweepDeps = Pick<PhotoDeletionDeps, 'leftovers' | 'due' | 'remove' | 'markRemoved'>;
 
+/**
+ * ARU-220: removes every listed file (see the header for how the list makes progress). `removed` gets the items whose
+ * file is gone, `failed` the ones Storage could not remove (once each: a name is never tried in two passes).
+ */
+async function removeListed<T>(o: {
+  list: (max: number) => Promise<T[]>;
+  max: number;
+  pathOf: (item: T) => string;
+  remove: (paths: string[]) => Promise<void>;
+  removed: (items: T[]) => Promise<void> | void;
+  failed: (items: T[], error: unknown) => void;
+}): Promise<void> {
+  const tried = new Set<string>();
+  let singles = MAX_SINGLE_RETRIES;
+  let stuck = 0;
+  for (let pass = 0; pass < MAX_LIST_PASSES; pass++) {
+    const asked = o.max + stuck;
+    const listed = await o.list(asked);
+    const fresh = listed.filter((item) => !tried.has(o.pathOf(item)));
+    let stuckNow = 0;
+    for (const part of chunks(fresh, REMOVE_CHUNK)) {
+      for (const item of part) tried.add(o.pathOf(item));
+      try {
+        await o.remove(part.map(o.pathOf));
+      } catch (e) {
+        if (part.length === 1 || singles < part.length) {
+          stuckNow += part.length;
+          o.failed(part, e);
+          continue;
+        }
+        // One at a time: the names Storage does remove are not held up by the one it doesn't.
+        singles -= part.length;
+        const gone: T[] = [];
+        const kept: T[] = [];
+        let last: unknown = e;
+        for (const item of part) {
+          try {
+            await o.remove([o.pathOf(item)]);
+            gone.push(item);
+          } catch (e2) {
+            kept.push(item);
+            last = e2;
+          }
+        }
+        if (kept.length) {
+          stuckNow += kept.length;
+          o.failed(kept, last);
+        }
+        if (gone.length) await o.removed(gone);
+        continue;
+      }
+      await o.removed(part);
+    }
+    stuck += stuckNow;
+    // Nothing failed, or the list held everything there is: done. Otherwise ask past the names that are stuck.
+    if (!stuckNow || listed.length < asked) break;
+  }
+}
+
 /** One kind of file: leftovers on every run (AC 7), then the due files, never on the first run (AC 1-3). File first;
  *  a failed call keeps the paths for the next run. A failure in one step is logged and the next step still runs. */
 async function sweep(deps: SweepDeps, firstRun: boolean, what: 'photo' | 'pdf', log: (line: string) => void) {
   const out = { deleted: 0, failed: 0, leftovers_deleted: 0, leftovers_failed: 0 };
   const prefix = what === 'pdf' ? 'pdf ' : '';
-  const bucket = what === 'pdf' ? 'homework-files' : 'homework';
   try {
-    // ARU-216: a name that isn't safe to hand to Storage (./storage-path.ts) is skipped, logged and counted as failed.
-    const listed = safeObjectPaths(await deps.leftovers(MAX_LEFTOVERS_PER_RUN), (p) => p, bucket, log);
-    out.leftovers_failed += listed.refused.length;
-    for (const part of chunks(listed.safe, REMOVE_CHUNK)) {
-      try {
-        await deps.remove(part);
+    await removeListed<string>({
+      list: deps.leftovers,
+      max: MAX_LEFTOVERS_PER_RUN,
+      pathOf: (p) => p,
+      remove: deps.remove,
+      removed: (part) => {
         out.leftovers_deleted += part.length;
-      } catch (e) {
+      },
+      failed: (part, e) => {
         out.leftovers_failed += part.length;
         log(`${prefix}leftover delete failed for ${part.length} file(s): ${message(e)}`);
-      }
-    }
+      },
+    });
   } catch (e) {
     log(`${prefix}leftover list failed: ${message(e)}`);
   }
 
   if (!firstRun) {
     try {
-      // ARU-216: the same for a due file: not removed, not marked removed, counted as failed.
-      const listed = safeObjectPaths(await deps.due(MAX_PHOTOS_PER_RUN), (p) => p.photo_path, bucket, log);
-      out.failed += listed.refused.length;
-      for (const part of chunks(listed.safe, REMOVE_CHUNK)) {
-        try {
-          await deps.remove(part.map((p) => p.photo_path));
-        } catch (e) {
+      await removeListed<DuePhoto>({
+        list: deps.due,
+        max: MAX_PHOTOS_PER_RUN,
+        pathOf: (p) => p.photo_path,
+        remove: deps.remove,
+        removed: async (part) => {
+          try {
+            out.deleted += await deps.markRemoved(part);
+          } catch (e) {
+            // The files are gone but the rows still point at them: next run lists them again, and deleting a missing
+            // file succeeds, so they are marked then (AC 3).
+            out.failed += part.length;
+            log(`marking ${part.length} ${what}(s) removed failed: ${message(e)}`);
+          }
+        },
+        failed: (part, e) => {
           out.failed += part.length;
           log(`${what} delete failed for ${part.length} ${what}(s): ${message(e)}`);
-          continue;
-        }
-        try {
-          out.deleted += await deps.markRemoved(part);
-        } catch (e) {
-          // The files are gone but the rows still point at them: next run lists them again, and deleting a missing
-          // file succeeds, so they are marked then (AC 3).
-          out.failed += part.length;
-          log(`marking ${part.length} ${what}(s) removed failed: ${message(e)}`);
-        }
-      }
+        },
+      });
     } catch (e) {
       log(`${prefix}due list failed: ${message(e)}`);
     }

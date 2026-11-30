@@ -19,12 +19,15 @@ export function DescriptionEditor({
   editable = true,
   testID,
   maxLength = COURSE_DESCRIPTION_MAX,
+  placeholder,
 }: {
   value: string;
   onChange: (text: string) => void;
   editable?: boolean;
   testID?: string;
   maxLength?: number;
+  /** ARU-196: the discipline forms pass their own; the default is the course one. */
+  placeholder?: string;
 }) {
   const { t, formatNumber } = useI18n();
   const label = t('courses.descriptionLabel');
@@ -34,7 +37,7 @@ export function DescriptionEditor({
       <MarkdownEditor
         value={value}
         onChange={onChange}
-        placeholder={t('courses.descriptionPlaceholder')}
+        placeholder={placeholder ?? t('courses.descriptionPlaceholder')}
         accessibilityLabel={label}
         maxLength={maxLength}
         countBy="visible"

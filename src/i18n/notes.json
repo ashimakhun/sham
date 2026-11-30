@@ -228,6 +228,7 @@
   "disciplines.notAllowedHint": "New discipline · shown to anyone but the teacher: hint",
   "disciplines.nameLabel": "New discipline · name field label",
   "disciplines.namePlaceholder": "New discipline · name field placeholder",
+  "disciplines.descriptionPlaceholder": "New discipline and the discipline page (teacher) · description field placeholder",
   "disciplines.hiddenHint": "New discipline, discipline details · explanation under the Hidden discipline switch",
   "disciplines.creating": "New discipline · create button while creating",
   "disciplines.create": "New discipline · create button",

@@ -288,14 +288,14 @@ describe('end to end through the push sender', () => {
     ]);
   });
 
-  it('AC 4: the title is "Sham" and the push carries no data (tapping it only opens the app)', async () => {
+  it('AC 4: the title is "Sham"; ARU-198: the data is only the kind and the recipient\'s id (a tap opens the Homework tab)', async () => {
     const { push } = await run([row('a', 1, 1)], [{ user_id: 'a', chat_id: 1 }]);
     const [payload] = push.requests[0].batch;
     expect(payload.title).toBe(PUSH_TITLE);
     expect(PUSH_TITLE).toBe('Sham');
     expect(payload.body).toBe('You have 1 homework to send.\n1 homework is waiting for checking.');
-    expect(payload).not.toHaveProperty('data');
-    expect(Object.keys(payload).sort()).toEqual(['body', 'channelId', 'priority', 'sound', 'title', 'to']);
+    expect(payload.data).toEqual({ kind: 'daily_homework', to: 'a' });
+    expect(Object.keys(payload).sort()).toEqual(['body', 'channelId', 'data', 'priority', 'sound', 'title', 'to']);
   });
 
   it('a listener who is also a mentor gets ONE push with both lines, not two pushes', async () => {
