@@ -1,7 +1,11 @@
 // ARU-212 (ARU-192 AC 9, Memory): a storage object read so that its bytes are held once. The response body is read
 // chunk by chunk straight into one buffer of the file's size (content-length, or the size the caller knows). There is
-// no Blob followed by an arrayBuffer() copy, which held a 25 MB PDF two to three times. No imports, so Jest can test
-// it; homework-photos-zip/index.ts wires it to Supabase Storage.
+// no Blob followed by an arrayBuffer() copy, which held a 25 MB PDF two to three times. Only a local import, so Jest
+// can test it; homework-photos-zip/index.ts wires it to Supabase Storage.
+// ARU-216: no request is made for a path that could leave its bucket (./storage-path.ts).
+import { isSafeObjectPath, refusalLine, storagePathProblem } from './storage-path.ts';
+
+export { isSafeObjectPath };
 
 type Body = ReadableStream<Uint8Array> | null | undefined;
 
@@ -53,6 +57,8 @@ export type StorageDownloadDeps = {
   /** The service role key (the function reads only paths it took from the database for the link's user). */
   key: string;
   fetch: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+  /** ARU-216: a refused path is logged here (bucket and reason; never the key or the path). */
+  log?: (line: string) => void;
 };
 
 /** content-length as a number, or null when it is missing or the body is encoded (then it isn't the file's size). */
@@ -64,23 +70,15 @@ function lengthOf(response: Response): number | null {
 }
 
 /**
- * ARU-216: true when every part of the path is a real name: no empty part (so no leading, trailing or double slash),
- * no '.' or '..', no backslash and no control character.
+ * ARU-216, second guard: the address exactly as fetch will send it (new URL resolves dot parts, backslashes and
+ * dropped characters the same way) is on the project's own origin and its path starts with exactly `prefix`
+ * ('/storage/v1/object/<bucket>/'), with something after it.
  */
-export function isSafeObjectPath(path: string): boolean {
-  if (typeof path !== 'string' || !path) return false;
-  // eslint-disable-next-line no-control-regex
-  if (/[\\\u0000-\u001f\u007f]/.test(path)) return false;
-  return path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
-}
-
-/** The address, after URL parsing resolves it, is on the project's origin and under the bucket's prefix. */
-function sendsInside(url: string, baseUrl: string, prefix: string): boolean {
+export function sendsInside(url: string, origin: string, prefix: string): boolean {
   try {
     const sent = new URL(url);
-    const base = new URL(baseUrl);
-    const basePath = base.pathname.replace(/\/+$/, '');
-    return sent.origin === base.origin && sent.pathname.startsWith(`${basePath}${prefix}`);
+    if (sent.origin !== origin || sent.username || sent.password) return false;
+    return sent.pathname.startsWith(prefix) && sent.pathname.length > prefix.length;
   } catch {
     return false;
   }
@@ -97,14 +95,29 @@ export async function downloadObject(
   path: string,
   size?: number | null,
 ): Promise<Uint8Array | null> {
-  // ARU-216: a path that could leave the object (a '.' or '..' part, an empty part, a backslash) is never asked for;
-  // the ZIP leaves that file out. fetch would resolve the dots and send the service key to another address.
-  if (!isSafeObjectPath(path)) return null;
+  // ARU-216: a path that could leave the object (storage-path.ts: a '.' or '..' part, an empty part, a leading slash,
+  // a backslash, a control character, an encoded dot or slash) is never asked for; the ZIP leaves that file out.
+  // fetch would resolve the dots and send the service key to another address.
+  const problem = storagePathProblem(path) ?? (storagePathProblem(bucket) || bucket.includes('/') ? 'bucket' : null);
+  if (problem) {
+    deps.log?.(refusalLine(bucket, problem));
+    return null;
+  }
+  let origin: string;
+  try {
+    origin = new URL(deps.baseUrl).origin;
+  } catch {
+    deps.log?.(refusalLine(bucket, 'project address'));
+    return null;
+  }
   const object = path.split('/').map(encodeURIComponent).join('/');
   const prefix = `/storage/v1/object/${encodeURIComponent(bucket)}/`;
-  const url = `${deps.baseUrl}${prefix}${object}`;
-  // Second guard: the address as fetch will send it must still be inside the bucket.
-  if (!sendsInside(url, deps.baseUrl, prefix)) return null;
+  const url = `${origin}${prefix}${object}`;
+  // Second guard: the address as fetch will send it must still be inside the bucket, on the project's origin.
+  if (!sendsInside(url, origin, prefix)) {
+    deps.log?.(refusalLine(bucket, 'address outside the bucket'));
+    return null;
+  }
   const response = await deps.fetch(url, {
     headers: { authorization: `Bearer ${deps.key}`, apikey: deps.key },
   });

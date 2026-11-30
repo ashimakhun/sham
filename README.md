@@ -389,9 +389,14 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    `0085_homework_path_no_dots.sql` (ARU-216: a homework file path may not climb out of its folder. Adds
    `homework_path_is_clean(path)` and triggers on `homework.photo_path`, `homework_files.path` and
    `homework_pdfs.path` that refuse an empty, `.` or `..` part, a backslash or a control character
-   (`sham:homework_photo_not_yours` / `sham:homework_pdf_not_yours`). Existing rows are unchanged; check first that
-   `select count(*) from homework_photo_paths where not homework_path_is_clean(path)` is 0. Redeploy
-   `homework-photos-zip` too: it now leaves such a file out of the ZIP instead of fetching it).
+   (`sham:homework_photo_not_yours` / `sham:homework_pdf_not_yours`), so `submit_homework()`, an older build and a
+   direct row are all covered. Existing rows are unchanged; check first that
+   `select count(*) from homework_photo_paths where not homework_path_is_clean(path)` is 0. **Redeploy
+   `homework-photos-zip` (`--no-verify-jwt`), `photo-deletion` (`--no-verify-jwt`) and `delete-account` (JWT
+   verification on)** too, in any order with the migration: they share `_shared/storage-path.ts`, which refuses a
+   stored path with a `.` / `..` or empty part, a leading slash, a backslash, a control character or `%2e` / `%2f` /
+   `%5c`. The ZIP leaves such a file out instead of fetching it; the deletion job and account deletion skip it, log
+   `storage path refused (<bucket>): <reason>` and leave the object in Storage for an admin to remove).
    Each migration has its own number; `npm run test:db` fails if two files share one.
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,

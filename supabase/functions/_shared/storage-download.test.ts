@@ -200,11 +200,12 @@ describe('downloadObject', () => {
     expect(calls).toEqual([]);
   });
 
-  it('an encoded dot part stays inside the folder (the % is encoded again)', async () => {
+  it('an encoded dot part is not asked for either, in any letter case', async () => {
     const d = deps(() => new Response(bodyOf(10).stream, { status: 200 }));
-    await downloadObject(d, 'homework', 'u/h/%2e%2e/x');
-    expect(calls).toHaveLength(1);
-    expect(new URL(calls[0].url).pathname).toBe('/storage/v1/object/homework/u/h/%252e%252e/x');
+    for (const path of ['u/h/%2e%2e/x', 'u/h/%2E%2E/x', 'u/h/..%2fx', 'u/h/..%2Fx', 'u/h/..%5cx', 'u/h/..%5Cx']) {
+      expect(await downloadObject(d, 'homework', path)).toBeNull();
+    }
+    expect(calls).toEqual([]);
   });
 
   it('names that only look like dots are fine', async () => {
