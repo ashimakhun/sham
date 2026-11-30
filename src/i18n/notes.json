@@ -260,6 +260,7 @@
   "courses.titlePlaceholder": "New course · title field placeholder",
   "courses.descriptionLabel": "New course · field label",
   "courses.descriptionPlaceholder": "New course · description field placeholder",
+  "courses.descriptionTooLong": "New course and Edit course · error under the description field when an edit would go past the limit; {max} the limit (10,000)",
   "courses.hiddenCourse": "New course · switch label (also its screen-reader label)",
   "courses.hiddenCourseHint": "New course · text under the Hidden course switch (also its screen-reader hint)",
   "courses.creating": "New course · button while the course is being created",
