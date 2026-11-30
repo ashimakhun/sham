@@ -9,6 +9,8 @@
 // ARU-192: the ZIP is streamed by ../_shared/zip-stream.ts (no fflate any more); the next file is downloaded only
 // after the previous one was handed to the response. ARU-212: a file's bytes are held once: the storage response is
 // read straight into one buffer of the file's size (../_shared/storage-download.ts), not into a Blob and then a copy.
+// ARU-216: a stored path that could leave its bucket ('..' parts and the like, ../_shared/storage-path.ts) is never
+// requested: that file is left out of the ZIP and the refusal is logged. Redeploy for it (0085 is the database half).
 //
 // Deploy without JWT verification, because the GET link is opened without an auth header. The POST checks the user's
 // token itself, and the GET accepts only a valid one-time token:
@@ -65,7 +67,7 @@ Deno.serve((request) =>
     // ARU-212: one buffer per file (content-length, or the PDF's stored size); a missing file is null, as before.
     download: (path, kind, size) =>
       downloadObject(
-        { baseUrl: url, key: serviceKey, fetch: (input, init) => fetch(input, init) },
+        { baseUrl: url, key: serviceKey, fetch: (input, init) => fetch(input, init), log: (line) => console.log(line) },
         kind === 'pdf' ? 'homework-files' : 'homework',
         path,
         size,

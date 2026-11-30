@@ -90,11 +90,15 @@ select t.eq(pg_temp.err(t.send(t.h('s2a'), t.id('A'), t.assignment(t.id('A'), 1)
 select t.eq(pg_temp.err(t.send(t.h('s2a'), t.id('A'), t.assignment(t.id('A'), 1),
   array[t.p(t.id('S2'), t.h('s2a'), 1), t.id('S1') || '/a1.jpg'])),
   '42501|sham:homework_photo_not_yours', 'AC11 S2 can''t hide S1''s photo at position 2');
--- b) a path that only starts with S2's folder but walks out of it is not S1's object name, and S2's folder check is
---    on the literal name: S1's file stays unreadable.
-select t.lives(t.send(t.h('s2b'), t.id('A'), t.assignment(t.id('A'), 1),
-  array[t.p(t.id('S2'), t.h('s2b'), 1), t.id('S2') || '/' || t.h('s2b') || '/../../' || t.id('S1') || '/a1.jpg']),
-  'setup: a "../" path inside S2''s own folder is just a name');
+-- b) ARU-216 (AC 13, a criterion change): a path that starts with S2's folder but walks out of it is refused. Before
+--    ARU-216 this step expected the send to succeed ("a "../" path inside S2's own folder is just a name"); that was
+--    the hole ARU-216 closes. Homework s2b, which steps e) and the notification count below need, is now sent with
+--    one plain photo. S1's file stays unreadable.
+select t.eq(pg_temp.err(t.send(t.h('s2b'), t.id('A'), t.assignment(t.id('A'), 1),
+  array[t.p(t.id('S2'), t.h('s2b'), 1), t.id('S2') || '/' || t.h('s2b') || '/../../' || t.id('S1') || '/a1.jpg'])),
+  '42501|sham:homework_photo_not_yours', 'AC13 a "../" path inside S2''s own folder is refused');
+select t.lives(t.send(t.h('s2b'), t.id('A'), t.assignment(t.id('A'), 1), array[t.p(t.id('S2'), t.h('s2b'), 1)]),
+  'setup: S2 sends s2b with one plain photo');
 select t.eq(pg_temp.files(array[t.id('S1') || '/a1.jpg', t.p(t.id('S1'), t.h('s1'), 1)]), 0::bigint,
   'AC11 S2 still reads none of S1''s files');
 -- c) an older build's photo_path pointing at S1's new-style photo.

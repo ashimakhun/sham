@@ -8,6 +8,7 @@ import { ACCOUNT_DELETED, DELETE_FAILED, DELETE_OFFLINE, WORKSPACE_DELETE_FAILED
 import { FEEDBACK_MAX } from './feedback';
 import { FILE_NAME_MAX, fileFieldsError, isAllowedPdf, PDF_MAX_BYTES, PDF_RULE } from './files';
 import { dbErrorMessage, type Language, phoneLanguage, translate } from '@/i18n';
+import { phoneTimeZone } from './timeZone';
 
 import { PHOTO_TOO_LARGE } from './compressPhoto';
 import { MAX_HOMEWORK_PHOTOS } from './photo';
@@ -415,6 +416,8 @@ type ProfileRow = {
   language?: string | null;
   /** ARU-110: the phone language the app last saved (0052); absent before that migration runs. */
   device_language?: string | null;
+  /** ARU-199: the phone's time zone the app last saved (0086); absent before that migration runs. */
+  time_zone?: string | null;
 };
 type BillingRow = { course_id: string; start_day: number; end_day: number; selected_by: string | null; selected_at: string };
 type PaymentRow = { course_id: string; user_id: string; month: string; marked_by: string | null; marked_at: string };
@@ -565,6 +568,8 @@ const NOTIFICATION_KINDS: NotificationKind[] = [
   'new_homework',
   // ARU-170 (0072): Homework due soon, a local reminder only.
   'homework_due',
+  // ARU-199 (0086): the daily homework reminder, a push from the server.
+  'daily_homework',
   'homework_reviewed',
   'photo_deletion',
   'homework_submitted',
@@ -1113,6 +1118,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const verifiedFor = useRef<string | null>(null);
   // ARU-110: the user whose phone language was last checked (once per sign-in).
   const deviceLanguageFor = useRef<string | null>(null);
+  // ARU-199: the last "<user>:<time zone>" this app run tried to save, so a refused or failed save isn't repeated on
+  // every reload.
+  const timeZoneTried = useRef<string | null>(null);
   // ARU-180 AC 10: whether the signed-in account was last seen as the teacher. A teacher is only ever deleted with the
   // workspace, so a deleted teacher's other device says "Your account and workspace were deleted".
   const lastSeenTeacher = useRef(false);
@@ -1296,6 +1304,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const phone = phoneLanguage();
         if ('device_language' in myRow && myRow.language == null && myRow.device_language !== phone) {
           Promise.resolve(supabase.from('profiles').update({ device_language: phone }).eq('id', userId)).catch(() => {});
+        }
+      }
+      // ARU-199 AC 7: on every load, save the phone's (or browser's) time zone when it differs from the saved one, so
+      // the daily homework reminder comes at the local 18:00, also after travelling. Whatever the language choice.
+      // Only once 0086 has added the column; nothing is saved when the phone gives no zone; never blocks or shows an
+      // error (a name the server refuses is tried once per app run).
+      if (myRow && 'time_zone' in myRow) {
+        const zone = phoneTimeZone();
+        const attempt = `${userId}:${zone}`;
+        if (zone && myRow.time_zone !== zone && timeZoneTried.current !== attempt) {
+          timeZoneTried.current = attempt;
+          Promise.resolve(supabase.from('profiles').update({ time_zone: zone }).eq('id', userId)).catch(() => {});
         }
       }
       // ARU-75 AC 9: once per sign-in (app start), and whenever the own profile is missing (the account may have been
