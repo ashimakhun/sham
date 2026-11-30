@@ -50,13 +50,15 @@ describe('AC 1 / AC 3: every row opens its screen, with its tab underneath', () 
     ['10 meeting started', { kind: 'meeting_started', course_id: COURSE, meeting_id: MEETING }, `/courses/${COURSE}`, '/courses'],
     ['11 new account', { kind: 'new_account' }, '/roles', '/profile'],
     ['12 photos', { kind: 'photo_deletion' }, '/homework', '/homework'],
+    ['ARU-199 daily reminder', { kind: 'daily_homework' }, '/homework', '/homework'],
   ])('row %s', (_row, data, href, tab) => {
     expect(target(data)).toMatchObject({ href, tab });
   });
 
-  it('row 12 alone switches to the tab and closes the screens above (nothing to go back to)', () => {
+  it('only row 12 and ARU-199\'s daily reminder switch to the tab and close the screens above (nothing to go back to)', () => {
     expect(target({ kind: 'photo_deletion' })?.resetsToTab).toBe(true);
-    for (const kind of Object.keys(TAP_TARGETS).filter((k) => k !== 'photo_deletion')) {
+    expect(target({ kind: 'daily_homework' })?.resetsToTab).toBe(true);
+    for (const kind of Object.keys(TAP_TARGETS).filter((k) => k !== 'photo_deletion' && k !== 'daily_homework')) {
       expect(TAP_TARGETS[kind].resetsToTab).toBeFalsy();
     }
   });

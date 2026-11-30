@@ -108,6 +108,8 @@ export const TAP_TARGETS: Record<string, TargetRow> = {
   new_account: { tab: '/profile', href: () => '/roles', loaded: () => false },
   // Row 12: the Homework tab (the warning and Download my photos).
   photo_deletion: { tab: '/homework', resetsToTab: true, href: () => '/homework', loaded: always },
+  // ARU-199's daily homework reminder push (AC 14): the Homework tab, handled as row 12.
+  daily_homework: { tab: '/homework', resetsToTab: true, href: () => '/homework', loaded: always },
 };
 
 /** A tap read from a notification's data. */

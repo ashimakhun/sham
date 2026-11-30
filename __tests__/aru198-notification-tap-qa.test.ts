@@ -66,7 +66,7 @@ describe('untrusted data', () => {
     ['an array', [{ kind: 'general_chat', to: ME }]],
     ['a number', 7],
     ['no kind', { to: ME, url: '/roles' }],
-    ['an unknown kind', { kind: 'daily_homework', to: ME }],
+    ['an unknown kind', { kind: 'weekly_digest', to: ME }],
     ['a kind that is an Object member', { kind: 'constructor', to: ME }],
     ['a kind that is an Object member (2)', { kind: '__proto__', to: ME }],
     ['a kind that is an Object member (3)', { kind: 'toString', to: ME }],
@@ -111,7 +111,10 @@ describe('untrusted data', () => {
     // Every router call takes the table's target.
     const calls = handler.match(/router\.\w+\([^)]*\)/g) ?? [];
     expect(calls.length).toBeGreaterThan(0);
-    for (const call of calls) expect(call).toMatch(/^router\.(navigate|replace|push)\(target\.(tab|href) as never\)$/);
+    // ARU-222: dismissTo (back to the tabs) also takes the table's target; canDismiss() takes nothing.
+    for (const call of calls) {
+      expect(call).toMatch(/^router\.(navigate|replace|push|dismissTo)\(target\.(tab|href) as never\)$|^router\.canDismiss\(\)$/);
+    }
     for (const file of [handler, fs.readFileSync('src/lib/notificationTap.ts', 'utf8')]) {
       expect(file).not.toMatch(/Linking|openURL|WebBrowser|data\.url|\.url\b|ids\.(path|screen|href)/);
     }
