@@ -1,6 +1,6 @@
 // ARU-194: the course card's 2-line description preview, its "Show description" button and the pop-up with the full
-// description. The pop-up's text is drawn only by CourseDescriptionText, so ARU-195 (formatted descriptions) changes
-// that one component.
+// description. ARU-195: the card preview is the description as plain text (no formatting marks), and the pop-up shows
+// it formatted, drawn only by CourseDescriptionText.
 import { type Ref, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -17,6 +17,7 @@ import {
 
 import { Text } from '@/components/AppText';
 
+import { MarkdownText } from '@/components/MarkdownText';
 import { styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { font } from '@/lib/fonts';
@@ -124,12 +125,15 @@ export function ShowDescriptionButton({
   );
 }
 
-/** The full description as plain text with its line breaks (ARU-194). ARU-195 switches this to formatted text. */
+/**
+ * The full description, formatted as on course details (ARU-195 AC 6): bold, italic, lists and tappable web links.
+ * Not selectable any more: on native a selectable Text takes the long press and links must stay tappable (links win).
+ */
 export function CourseDescriptionText({ text }: { text: string }) {
   return (
-    <Text testID="course-description-full" style={styles.body} selectable>
-      {text}
-    </Text>
+    <View testID="course-description-full">
+      <MarkdownText source={text} />
+    </View>
   );
 }
 

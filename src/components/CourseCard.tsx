@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, View, type ViewInstance } from 'react-native';
 
 import { Text } from '@/components/AppText';
@@ -17,6 +17,7 @@ import { Card, CompletedBadge, HiddenBadge, OwnerLine, UnreadBadge, styles } fro
 import { useI18n } from '@/i18n/context';
 import { isCourseCompleted } from '@/lib/courseCompletion';
 import { feedbackFor, ratingSummaryLabel } from '@/lib/feedback';
+import { markdownToPlainText } from '@/lib/markdown';
 import { inCourseChat, seesOnlyCourseSummary } from '@/lib/roles';
 import { useStore } from '@/lib/store';
 import { colors, formatDate } from '@/lib/theme';
@@ -49,7 +50,10 @@ export function CourseCard({ course, tag, onOpen }: Props) {
   const lastTap = useRef(0);
   // ARU-194: whether the description is cut short at 2 lines (measured on the real layout), and its pop-up.
   const [cutShort, setCutShort] = useState(false);
-  const showMore = cutShort && !!course.description;
+  // ARU-195 AC 4: the card shows the description as plain text, without formatting marks; a description of only marks
+  // gives an empty preview, so no preview and no button. The truncation check measures this plain text (AC 5).
+  const preview = useMemo(() => markdownToPlainText(course.description ?? ''), [course.description]);
+  const showMore = cutShort && !!preview;
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const showButton = useRef<ViewInstance>(null);
   const closeDescription = () => {
@@ -94,7 +98,7 @@ export function CourseCard({ course, tag, onOpen }: Props) {
       )}
       {/* ARU-63 AC 6: only a discipline the viewer can see. */}
       <DisciplineLabel course={course} />
-      {course.description ? <DescriptionPreview text={course.description} onTruncatedChange={setCutShort} /> : null}
+      {preview ? <DescriptionPreview text={preview} onTruncatedChange={setCutShort} /> : null}
     </>
   );
   // Bottom of the card: owner line and rating.
@@ -149,7 +153,7 @@ export function CourseCard({ course, tag, onOpen }: Props) {
       course.hidden ? t('common.hidden') : undefined,
       completed ? t('courses.completedBadge') : undefined,
       discipline ? t('disciplines.a11yLabel', { name: discipline.name }) : undefined,
-      course.description,
+      preview,
       summaryOnly ? undefined : `${t('courses.ownerPrefix')} ${ownerName} · ${formatDate(course.createdAt)}`,
       ratingSummaryLabel(feedback, lang),
     ]
