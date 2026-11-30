@@ -3,6 +3,7 @@
  */
 // ARU-217: a push token, and any free text the push service writes, never reaches a log line or a function's JSON
 // answer. Expo's DeviceNotRegistered ticket quotes the dead token in its message; the sender keeps the error code only.
+import { handleDailyHomeworkRequest } from './daily-homework';
 import { handleHomeworkReminderRequest } from './homework-reminder';
 import { handleMeetingNotesRequest } from './meeting-notes';
 import { REDACTED, redactPushTokens, sendPushMessages } from './push';
@@ -196,6 +197,29 @@ describe('ARU-217: neither the function log nor its JSON answer holds the token'
       send: (m) => sendPushMessages(db.client, push.fetch, m, noWait),
       log: (line) => logs.push(line),
     } as unknown as Parameters<typeof handleHomeworkReminderRequest>[2]);
+    const answer = await res.text();
+    expect(res.status).toBe(200);
+    expect(JSON.parse(answer)).toMatchObject({ sent: 1, removed: 1, failed: [{ userId: 'GONE', error: 'DeviceNotRegistered' }] });
+    expect(logs.join('\n')).toContain('GONE: DeviceNotRegistered');
+    expectClean(answer);
+    expectClean(logs.join('\n'));
+    expect(db.deleted).toEqual([TOKEN]);
+  });
+
+  it('daily-homework-reminder-notifications (called by cron every 15 minutes)', async () => {
+    const { db, push, logs } = setup();
+    const res = await handleDailyHomeworkRequest(
+      new Request('https://x.test/fn', { method: 'POST', headers: { 'x-cron-secret': SECRET } }),
+      SECRET,
+      {
+        claim: async () => [
+          { user_id: 'GONE', to_send: 1, to_check: 0 },
+          { user_id: 'OK', to_send: 0, to_check: 2 },
+        ],
+        send: (m) => sendPushMessages(db.client, push.fetch, m, noWait),
+        log: (line) => logs.push(line),
+      },
+    );
     const answer = await res.text();
     expect(res.status).toBe(200);
     expect(JSON.parse(answer)).toMatchObject({ sent: 1, removed: 1, failed: [{ userId: 'GONE', error: 'DeviceNotRegistered' }] });

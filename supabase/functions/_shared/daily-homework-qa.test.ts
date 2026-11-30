@@ -133,7 +133,7 @@ describe('a run through the real push sender', () => {
     expect(report.recipients).toBe(250);
     expect(report.sent).toBe(150);
     expect(report.failed).toHaveLength(100);
-    expect(report.failed[0]).toEqual({ userId: 'u100', error: '400 bad request' });
+    expect(report.failed[0]).toEqual({ userId: 'u100', error: '400' });
     expect(report.failed[99].userId).toBe('u199');
     // The 400 is not retried (4 requests would mean a retry), and nothing is sent again for the failed accounts.
     expect(push.mock).toHaveBeenCalledTimes(3);
