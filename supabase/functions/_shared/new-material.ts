@@ -5,7 +5,7 @@
 // name>: <post title>" or "New file in the knowledge base from <author name>: <file name>" through the ARU-48 helper
 // in one call, with kind new_material. Nothing is retried. No Deno-only imports, so Jest can test it.
 
-import { localizedMessage, type SendResult, type NotificationMessage } from './notification.ts';
+import { localizedMessage, type SendResult, type NotificationMessage, withTapData } from './notification.ts';
 import { notificationText, notificationTexts } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
@@ -84,7 +84,8 @@ export async function handleNewMaterialRequest(
     return json({ error }, 500);
   }
 
-  const messages = newMaterialMessages(type, rows);
+  // ARU-198: a tap opens the Blog post (material_id) or the Knowledge base file's page (file_id).
+  const messages = withTapData(newMaterialMessages(type, rows), type === 'blog' ? { material_id: id } : { file_id: id });
   let result: SendResult = empty;
   if (messages.length) {
     try {

@@ -4,11 +4,12 @@
 // them as sent for their local day in that same call, so a second or overlapping run gets nobody twice. Each gets one
 // push: "You have n homework to send." and / or "n homework are waiting for checking.", in their language.
 // The Daily homework reminder switch and "no phone registered" are checked by the database when it chooses, and again
-// by the push sender (kind daily_homework → notify_daily_homework). The title stays "Sham" and there is no data
-// payload (push.ts is unchanged). Nothing is retried: a failed send is logged (ids only) and dropped.
+// by the push sender (kind daily_homework → notify_daily_homework). The title stays "Sham". ARU-198: the push carries
+// only its kind and the recipient's id, so a tap opens the Homework tab (its row in src/lib/notificationTap.ts).
+// Nothing is retried: a failed send is logged (ids only) and dropped.
 // No Deno-only imports, so Jest can test it.
 
-import { localizedMessage, type NotificationMessage, type SendResult } from './notification.ts';
+import { localizedMessage, type NotificationMessage, type SendResult, withTapData } from './notification.ts';
 import { type NotificationLanguage, notificationText } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
@@ -98,7 +99,7 @@ export async function handleDailyHomeworkRequest(
     return json({ error }, 500);
   }
 
-  const messages = dailyHomeworkMessages(rows);
+  const messages = withTapData(dailyHomeworkMessages(rows), {});
   let result: SendResult = { sent: 0, skipped: 0, failed: [], removed: 0 };
   if (messages.length) {
     try {

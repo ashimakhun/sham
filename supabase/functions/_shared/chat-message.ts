@@ -8,7 +8,7 @@
 //     chat switch).
 // The push sender skips people who have that switch off or no phone. No Deno-only imports, so Jest can test it.
 
-import { localizedMessage, type SendResult, type NotificationMessage } from './notification.ts';
+import { localizedMessage, type SendResult, type NotificationMessage, withTapData } from './notification.ts';
 import { notificationText, notificationTexts } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
@@ -23,6 +23,11 @@ export type ChatMessageDeps = {
   recipients: (messageId: string) => Promise<ChatMessageRecipients | null>;
   /** Calls general_message_recipients(message) with the service role (ARU-87). Throws on a database error. */
   generalRecipients?: (messageId: string) => Promise<GeneralMessageRecipients | null>;
+  /**
+   * ARU-198: the course of a course chat message (service role), for the tap to open that course's chat. Null when
+   * unknown; a failure is logged and the push goes without a tap target (it just opens the app).
+   */
+  courseOf?: (messageId: string) => Promise<string | null>;
   /** sendPushMessages() (push.ts, ARU-166) with the service-role client and fetch. */
   send: (messages: NotificationMessage[]) => Promise<SendResult>;
   log?: (line: string) => void;
@@ -54,6 +59,18 @@ export function generalMessageMessages(found: GeneralMessageRecipients | null): 
   if (!found) return [];
   const texts = notificationTexts('generalChat');
   return (found.recipient_ids ?? []).map((userId) => localizedMessage(userId, 'general_chat', texts));
+}
+
+/** ARU-198: { course_id } for the tap, or null (unknown course, or the lookup failed: logged, never thrown). */
+async function tapCourse(messageId: string, deps: ChatMessageDeps): Promise<Record<string, string> | null> {
+  if (!deps.courseOf) return null;
+  try {
+    const courseId = await deps.courseOf(messageId);
+    return courseId ? { course_id: courseId } : null;
+  } catch (e) {
+    deps.log?.(`chat-message: course of ${messageId} failed: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -100,6 +117,7 @@ export async function handleChatMessageRequest(
   }
 
   const messages = chatMessageMessages(found);
+  if (messages.length) withTapData(messages, await tapCourse(messageId, deps));
   const result: SendResult = messages.length
     ? await deps.send(messages)
     : { sent: 0, skipped: 0, failed: [], removed: 0 };
@@ -128,7 +146,8 @@ async function handleGeneral(messageId: unknown, deps: ChatMessageDeps): Promise
     return json({ error }, 500);
   }
 
-  const messages = generalMessageMessages(found);
+  // ARU-198: General chat needs no id: the kind and the recipient's id are enough.
+  const messages = withTapData(generalMessageMessages(found), {});
   const result: SendResult = messages.length
     ? await deps.send(messages)
     : { sent: 0, skipped: 0, failed: [], removed: 0 };

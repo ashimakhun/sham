@@ -3,9 +3,10 @@
 // Asks homework_reminder_recipients() for the listeners who still haven't sent the homework (Approved accounts) and
 // sends each one "Homework reminder: send «<homework>» for <course>." in their language through the push sender.
 // The Homework due soon switch and "no phone registered" are the sender's job (kind homework_reminder → notify_homework_due).
-// The title stays "Sham" and there is no data payload (push.ts is unchanged). No Deno-only imports, so Jest can test it.
+// The title stays "Sham". ARU-198: the push carries the assignment id (and the kind and recipient id) so a tap opens
+// Send homework for it, or my homework's details (AC 14: its row in src/lib/notificationTap.ts). No Deno-only imports, so Jest can test it.
 
-import { localizedMessage, type NotificationMessage, type SendResult } from './notification.ts';
+import { localizedMessage, type NotificationMessage, type SendResult, withTapData } from './notification.ts';
 import { notificationTexts } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
@@ -15,6 +16,11 @@ export type HomeworkReminderRecipient = { user_id: string; assignment_title: str
 export type HomeworkReminderDeps = {
   /** Calls homework_reminder_recipients(reminder) with the service role. Throws on a database error. */
   recipients: (reminderId: string) => Promise<HomeworkReminderRecipient[]>;
+  /**
+   * ARU-198: the reminder's assignment (service role), for the tap. Null when unknown; a failure is logged and the
+   * push goes without a tap target (it just opens the app).
+   */
+  assignmentOf?: (reminderId: string) => Promise<string | null>;
   /** sendPushMessages() (push.ts, ARU-166) with the service-role client and fetch. */
   send: (messages: NotificationMessage[]) => Promise<SendResult>;
   log?: (line: string) => void;
@@ -73,6 +79,14 @@ export async function handleHomeworkReminderRequest(
   }
 
   const messages = homeworkReminderMessages(recipients);
+  if (messages.length && deps.assignmentOf) {
+    try {
+      const assignmentId = await deps.assignmentOf(reminderId);
+      if (assignmentId) withTapData(messages, { assignment_id: assignmentId });
+    } catch (e) {
+      deps.log?.(`homework-reminder: ${reminderId}: tap target lookup failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   const result: SendResult = messages.length
     ? await deps.send(messages)
     : { sent: 0, skipped: 0, failed: [], removed: 0 };

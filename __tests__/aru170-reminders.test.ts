@@ -74,7 +74,13 @@ describe('AC 5-6: meeting started', () => {
   it('a listener gets one reminder at the start time of a Scheduled future meeting, with today\'s text', () => {
     const list = remindersFor(input({ meetings: [meeting('m1', 'A', at(2 * H))] }));
     expect(list).toEqual([
-      { id: 'sham-reminder:meeting:m1', fireAt: NOW.getTime() + 2 * H, body: 'Algebra meeting has started' },
+      {
+        id: 'sham-reminder:meeting:m1',
+        fireAt: NOW.getTime() + 2 * H,
+        body: 'Algebra meeting has started',
+        // ARU-198: the tap target (ids and the account's id only).
+        data: { kind: 'meeting_started', to: 'S', course_id: 'A', meeting_id: 'm1' },
+      },
     ]);
   });
 
@@ -139,6 +145,7 @@ describe('AC 7-8: homework due soon', () => {
         id: 'sham-reminder:due:a1',
         fireAt: NOW.getTime() + 6 * H,
         body: 'Homework in Algebra is due in 24 hours: Fractions',
+        data: { kind: 'homework_due', to: 'S', assignment_id: 'a1' },
       },
     ]);
     expect(DUE_SOON_MS).toBe(24 * H);
@@ -201,11 +208,13 @@ describe('AC 10-11: photo deletion', () => {
         id: 'sham-reminder:photos:2027-03-21',
         fireAt: new Date(2027, 2, 21, 9, 0, 0).getTime(),
         body: '1 homework photo will be deleted on 20 Apr 2027. Open Sham → Homework to download them.',
+        data: { kind: 'photo_deletion', to: 'S' },
       },
       {
         id: 'sham-reminder:photos:2027-04-13',
         fireAt: new Date(2027, 3, 13, 9, 0, 0).getTime(),
         body: '1 homework photo will be deleted on 20 Apr 2027. Open Sham → Homework to download them.',
+        data: { kind: 'photo_deletion', to: 'S' },
       },
     ]);
   });

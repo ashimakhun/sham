@@ -70,7 +70,8 @@ export function syncReminders(state: ReminderState): Promise<void> {
         if (startedIn !== generation) return;
         await Notifications.scheduleNotificationAsync({
           identifier: r.id,
-          content: { title: 'Sham', body: r.body, data: { sham: 'reminder' }, sound: 'default' },
+          // ARU-198: the tap target (kind, ids, the account's id) next to data.sham = 'reminder', which isOwn() reads.
+          content: { title: 'Sham', body: r.body, data: { ...r.data, sham: 'reminder' }, sound: 'default' },
           trigger: { type: SchedulableTriggerInputTypes.DATE, date: new Date(r.fireAt), channelId: ANDROID_CHANNEL_ID },
         });
       }

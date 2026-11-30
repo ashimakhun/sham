@@ -171,7 +171,13 @@ it('AC 1 / AC 5: after the first load the listener\'s meeting reminder is schedu
   expect(reminders()).toEqual([
     {
       identifier: 'sham-reminder:meeting:m1',
-      content: { title: 'Sham', body: 'Algebra meeting has started', data: { sham: 'reminder' }, sound: 'default' },
+      content: {
+        title: 'Sham',
+        body: 'Algebra meeting has started',
+        // ARU-198: the tap target next to data.sham.
+        data: { sham: 'reminder', kind: 'meeting_started', to: expect.any(String), course_id: expect.any(String), meeting_id: 'm1' },
+        sound: 'default',
+      },
       trigger: { type: 'date', date: expect.any(Date), channelId: 'default' },
     },
   ]);

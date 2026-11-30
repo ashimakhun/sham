@@ -108,6 +108,28 @@ jest.mock('expo-notifications', () => {
     cancelScheduledNotificationAsync: jest.fn(async (identifier) => {
       state.scheduled = state.scheduled.filter((r) => r.identifier !== identifier);
     }),
+    // ARU-198: taps. __setLastResponse(response) is the tap that started the app; __tap(response) is a tap while Sham
+    // runs (open or in the background): it calls every response listener.
+    DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+    getLastNotificationResponse: jest.fn(() => state.lastResponse ?? null),
+    clearLastNotificationResponse: jest.fn(() => {
+      state.lastResponse = null;
+    }),
+    addNotificationResponseReceivedListener: jest.fn((listener) => {
+      state.responseListeners = [...(state.responseListeners ?? []), listener];
+      return {
+        remove: () => {
+          state.responseListeners = (state.responseListeners ?? []).filter((l) => l !== listener);
+        },
+      };
+    }),
+    __setLastResponse: (response) => {
+      state.lastResponse = response;
+    },
+    __tap: (response) => {
+      state.lastResponse = response;
+      for (const l of state.responseListeners ?? []) l(response);
+    },
     __scheduled: () => state.scheduled,
     __addScheduled: (request) => {
       state.scheduled.push(request);
@@ -122,6 +144,7 @@ jest.mock('expo-notifications', () => {
       state.permission = { status: 'undetermined', granted: false, canAskAgain: true };
       state.answer = null;
       state.scheduled = [];
+      state.lastResponse = null;
     },
   };
 });

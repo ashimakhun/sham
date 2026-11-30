@@ -137,6 +137,8 @@ export type Store = {
   /** True once data has been fetched (successfully or not) for the signed-in user. */
   dataLoaded: boolean;
   refresh: () => Promise<void>;
+  /** ARU-198 AC 9: reloads the data once without the spinner, or waits for the load already running. Never throws. */
+  reloadOnce: () => Promise<void>;
   getUser: (id: string | undefined) => User | undefined;
   getCourse: (id: string | undefined) => Course | undefined;
   /** ARU-168: the signed-in account's own username (usernames row), null for an older account without one, undefined
@@ -1222,7 +1224,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // awaits, so it is safe to call from an effect. ARU-157: after every await, an answer is dropped if a newer load
   // has started or the user signed out (or changed) meanwhile, so an older reload can't overwrite a newer one and a
   // reload finishing after sign-out can't bring the previous user's data back.
-  const load = useCallback(async () => {
+  const loadData = useCallback(async () => {
     if (!userId) return;
     const request = ++loadRequest.current;
     const current = () => request === loadRequest.current && authUser.current === userId;
@@ -1445,6 +1447,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (current()) setLoadedFor(userId);
     }
   }, [userId, loadUnread, loadGeneralUnread, verifyUser, fetchReports]);
+
+  // ARU-198 AC 9: the newest load() still running, so a notification tap waits for it (e.g. the one that starts when
+  // Sham comes back from the background, ARU-156) instead of starting a second one.
+  const loadInFlight = useRef<Promise<void> | null>(null);
+  const load = useCallback(() => {
+    const running = loadData();
+    loadInFlight.current = running;
+    const done = () => {
+      if (loadInFlight.current === running) loadInFlight.current = null;
+    };
+    running.then(done, done);
+    return running;
+  }, [loadData]);
+  /** ARU-198 AC 9: waits for the load already running, or starts one; no spinner. Never throws. */
+  const reloadOnce = useCallback(() => (loadInFlight.current ?? load()).catch(() => {}), [load]);
 
   /** User-triggered reload (pull to refresh, retry) with a spinner. */
   const refresh = useCallback(async () => {
@@ -1808,6 +1825,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     loading,
     dataLoaded: !!userId && loadedFor === userId,
     refresh,
+    reloadOnce,
     getUser,
     getCourse,
     myUsername,

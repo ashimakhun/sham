@@ -64,6 +64,7 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     loading: false,
     dataLoaded: true,
     refresh: jest.fn(async () => {}),
+    reloadOnce: jest.fn(async () => {}),
     getUser: (id) => all.find((u) => u.id === id),
     getCourse: (id) => courses.find((c) => c.id === id),
     myUsername: undefined,
