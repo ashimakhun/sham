@@ -385,7 +385,25 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    covers the `homework` bucket gets a `homework-files` twin: storage policies, hidden-course and workspace rules,
    listener / course / discipline / account / workspace clean-up, the daily job and the ZIP. **Apply it together with
    redeploying `homework-photos-zip` and `photo-deletion`**: `homework_photos_for_zip()` changes its return type, so a
-   ZIP request between the two steps fails).
+   ZIP request between the two steps fails),
+   `0085_homework_path_no_dots.sql` (ARU-216: a homework file path may not climb out of its folder. Adds
+   `homework_path_is_clean(path)` and triggers on `homework.photo_path`, `homework_files.path` and
+   `homework_pdfs.path` that refuse an empty, `.` or `..` part, a backslash or a control character
+   (`sham:homework_photo_not_yours` / `sham:homework_pdf_not_yours`), so `submit_homework()`, an older build and a
+   direct row are all covered. Existing rows are unchanged; check first that
+   `select count(*) from homework_photo_paths where not homework_path_is_clean(path)` is 0. **Redeploy
+   `homework-photos-zip` (`--no-verify-jwt`), `photo-deletion` (`--no-verify-jwt`) and `delete-account` (JWT
+   verification on)** too, in any order with the migration: they share `_shared/storage-path.ts`, which refuses a
+   stored path with a `.` / `..` or empty part, a leading slash, a backslash, a control character or `%2e` / `%2f` /
+   `%5c`. The ZIP leaves such a file out instead of fetching it; the deletion job and account deletion skip it, log
+   `storage path refused (<bucket>): <reason>` and leave the object in Storage for an admin to remove),
+   `0086_daily_homework_reminder.sql` (ARU-199: one push a day at 18:00 the user's own time with the homework they
+   still have to send and the homework waiting for them to check. Adds `profiles.time_zone` (saved by the app; an
+   unknown name is refused), the `notify_daily_homework` switch (on for everyone) with `daily_homework` in
+   `set_notification()`, the service-role-only table `daily_homework_reminders` (the last local day each account was
+   sent), `claim_daily_homework_reminders()` and the pg_cron job `daily-homework-reminders` (every 15 minutes).
+   Changes no existing row, policy or read rule. Then deploy the new `daily-homework-reminder-notifications` Edge
+   Function, see [Daily homework reminder](#daily-homework-reminder-aru-199)).
    Each migration has its own number; `npm run test:db` fails if two files share one.
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
@@ -882,6 +900,46 @@ dropped, never retried. No cron job.
 6. Check: send a reminder, then `select status_code, content from net._http_response order by created desc limit 5;`
    shows `200` with `{"recipients":…,"sent":…}`. A `401` means the two secrets differ.
 
+#### Daily homework reminder (ARU-199)
+
+Once a day, at 18:00 in the user's own time zone, an Approved account with a phone registered gets one push, if it
+left **Daily homework reminder** on (every role sees this switch) and has something to report: "You have 3 homework to
+send." (students and mentors: assignments of the courses they listen to that they haven't sent, overdue ones included)
+and / or "5 homework are waiting for checking." (mentors and the teacher: the same homework as their **To check**
+tab), in their language. Counts only: no titles, no names. With nothing to send and nothing to check there is no push.
+The app saves the phone's (or browser's) time zone on the account each time it loads (`profiles.time_zone`); until
+it is known, or if the stored name isn't one the server knows, 18:00 **Asia/Almaty** is used. No IP address or
+location is read or stored.
+
+The pg_cron job `daily-homework-reminders` runs every 15 minutes and queues one `pg_net` POST with the secret in
+`x-cron-secret` to the Edge Function `daily-homework-reminder-notifications`. The function calls
+`claim_daily_homework_reminders()` (service role only), which picks the accounts whose local time is 18:00–18:14,
+counts their homework at that moment and records them in `daily_homework_reminders` in the same statement, so nobody
+gets two on one local day even if the job runs twice or two runs overlap. A failed send is dropped, never retried; a
+missed run means no reminder that day for that quarter hour's accounts.
+
+1. Dashboard → **Database → Extensions**: make sure **pg_cron** and **pg_net** are on.
+2. Run `supabase/migrations/0086_daily_homework_reminder.sql`. Until step 5 the job queues nothing.
+3. Make a random secret (`openssl rand -hex 24`) and set it as the function's secret:
+   ```bash
+   npx supabase secrets set DAILY_REMINDER_SECRET=<secret>
+   ```
+4. Deploy the function (the cron job sends the secret, not a Supabase JWT):
+   ```bash
+   npx supabase functions deploy daily-homework-reminder-notifications --no-verify-jwt
+   ```
+5. Store the URL and the same secret in Vault (SQL Editor). Until both exist nothing is queued and nobody is recorded:
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/daily-homework-reminder-notifications', 'daily_reminder_url');
+   select vault.create_secret('<secret>', 'daily_reminder_secret');
+   ```
+6. Check: after the next quarter hour, `select status_code, content from net._http_response order by created desc limit 5;`
+   shows `200` with `{"recipients":…,"sent":…}` (`"recipients":0` outside anybody's 18:00). A `401` means the two
+   secrets differ. `select * from cron.job where jobname = 'daily-homework-reminders';` shows the schedule
+   `*/15 * * * *`.
+
+To change a Vault value later: `select vault.update_secret((select id from vault.secrets where name = 'daily_reminder_secret'), '<new>');`.
+
 ### Delete account (ARU-75)
 
 The Delete account screen calls the Edge Function `delete-account` with the user's access token and password. It
@@ -1239,6 +1297,7 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | Get "New homework to check" (ARU-89; **Homework submitted** on) | never | courses they own | courses they own |
 | Get "New blog post" / "New file in the knowledge base" (ARU-102; **New materials** on) | items they can see, not their own | items they can see, not their own | items they can see, not their own |
 | Get "New notes on a … meeting" (ARU-151; **Meeting notes** on) | courses they're in, not their own notes | courses they own or are in, not their own notes | all courses, not their own notes |
+| Get the daily homework reminder at 18:00 their time (ARU-199; **Daily homework reminder** on; only with something to report) | homework still to send | homework still to send + homework waiting to be checked (as their To check tab) | homework waiting to be checked (all courses) |
 | Turn Accountant on / off for a mentor (ARU-65) | |         | ✓       |
 | Select / unselect paid courses |         | accountants (any course they can see) |  |
 | See paid courses, change their payment period | | accountants (all they can see) | ✓ (all) |

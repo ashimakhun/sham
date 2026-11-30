@@ -9,7 +9,9 @@ export type NotificationKind = 'meeting_started' | 'chat_message' | 'homework_re
   | 'photo_deletion'
   | 'meeting_notes'
   // ARU-193: a manual homework reminder; it follows the Homework due soon switch (no switch of its own).
-  | 'homework_reminder';
+  | 'homework_reminder'
+  // ARU-199: the daily 18:00 homework reminder (its own switch, Daily homework reminder).
+  | 'daily_homework';
 
 import type { NotificationLanguage } from './notification-texts.ts';
 
@@ -62,4 +64,5 @@ export const SWITCH_COLUMN: Record<NotificationKind, string> = {
   photo_deletion: 'notify_photo_deletion',
   meeting_notes: 'notify_meeting_notes',
   homework_reminder: 'notify_homework_due',
+  daily_homework: 'notify_daily_homework',
 };

@@ -207,13 +207,14 @@ async function renderPage(store = fakeStore('S1')) {
 
 describe('Notifications page', () => {
   it.each([
-    ['T', ['Homework submitted', 'Chat messages', 'General chat', 'New materials', 'Meeting notes', 'New accounts']],
+    // ARU-199 AC 6: Daily homework reminder first for the teacher, right after Homework due soon for the others.
+    ['T', ['Daily homework reminder', 'Homework submitted', 'Chat messages', 'General chat', 'New materials', 'Meeting notes', 'New accounts']],
     [
       'M',
       // ARU-170 AC 9: Homework due soon right after New homework.
-      ['Meeting started', 'New homework', 'Homework due soon', 'Homework reviewed', 'Photo deletion', 'Homework submitted', 'Chat messages', 'General chat', 'New materials', 'Meeting notes'],
+      ['Meeting started', 'New homework', 'Homework due soon', 'Daily homework reminder', 'Homework reviewed', 'Photo deletion', 'Homework submitted', 'Chat messages', 'General chat', 'New materials', 'Meeting notes'],
     ],
-    ['S1', ['Meeting started', 'New homework', 'Homework due soon', 'Homework reviewed', 'Photo deletion', 'Chat messages', 'General chat', 'New materials', 'Meeting notes']],
+    ['S1', ['Meeting started', 'New homework', 'Homework due soon', 'Daily homework reminder', 'Homework reviewed', 'Photo deletion', 'Chat messages', 'General chat', 'New materials', 'Meeting notes']],
   ] as const)('AC 7: %s sees today\'s switches, in today\'s order', async (who, expected) => {
     await renderPage(fakeStore(who));
     expect(labels()).toEqual(expected);
@@ -274,8 +275,8 @@ describe('Notifications page', () => {
     expect(store.syncPushDevice).not.toHaveBeenCalled();
     const json = JSON.stringify(view.toJSON());
     expect(json.indexOf('Notifications work in the installed Sham app.')).toBeLessThan(json.indexOf('Meeting started'));
-    // ARU-170 AC 9: 8 + Homework due soon.
-    expect(labels()).toHaveLength(9);
+    // ARU-170 AC 9: 8 + Homework due soon; ARU-199 AC 6: + Daily homework reminder.
+    expect(labels()).toHaveLength(10);
   });
 
   it('AC 1: with the prompt never answered (e.g. dismissed), turning a switch on asks', async () => {

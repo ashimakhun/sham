@@ -8,6 +8,7 @@
 // ARU-192: steps 2 and 3 also run for homework PDFs (the homework-files bucket), when `pdfs` is given.
 // No Deno-only imports: Supabase and Storage are passed in, so Jest can test it.
 
+import { safeObjectPaths } from './storage-path.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
 export type DuePhoto = { homework_id: string; photo_path: string };
@@ -126,9 +127,12 @@ type SweepDeps = Pick<PhotoDeletionDeps, 'leftovers' | 'due' | 'remove' | 'markR
 async function sweep(deps: SweepDeps, firstRun: boolean, what: 'photo' | 'pdf', log: (line: string) => void) {
   const out = { deleted: 0, failed: 0, leftovers_deleted: 0, leftovers_failed: 0 };
   const prefix = what === 'pdf' ? 'pdf ' : '';
+  const bucket = what === 'pdf' ? 'homework-files' : 'homework';
   try {
-    const leftovers = await deps.leftovers(MAX_LEFTOVERS_PER_RUN);
-    for (const part of chunks(leftovers, REMOVE_CHUNK)) {
+    // ARU-216: a name that isn't safe to hand to Storage (./storage-path.ts) is skipped, logged and counted as failed.
+    const listed = safeObjectPaths(await deps.leftovers(MAX_LEFTOVERS_PER_RUN), (p) => p, bucket, log);
+    out.leftovers_failed += listed.refused.length;
+    for (const part of chunks(listed.safe, REMOVE_CHUNK)) {
       try {
         await deps.remove(part);
         out.leftovers_deleted += part.length;
@@ -143,8 +147,10 @@ async function sweep(deps: SweepDeps, firstRun: boolean, what: 'photo' | 'pdf', 
 
   if (!firstRun) {
     try {
-      const due = await deps.due(MAX_PHOTOS_PER_RUN);
-      for (const part of chunks(due, REMOVE_CHUNK)) {
+      // ARU-216: the same for a due file: not removed, not marked removed, counted as failed.
+      const listed = safeObjectPaths(await deps.due(MAX_PHOTOS_PER_RUN), (p) => p.photo_path, bucket, log);
+      out.failed += listed.refused.length;
+      for (const part of chunks(listed.safe, REMOVE_CHUNK)) {
         try {
           await deps.remove(part.map((p) => p.photo_path));
         } catch (e) {
