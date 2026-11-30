@@ -393,10 +393,16 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    direct row are all covered. Existing rows are unchanged; check first that
    `select count(*) from homework_photo_paths where not homework_path_is_clean(path)` is 0. **Redeploy
    `homework-photos-zip` (`--no-verify-jwt`), `photo-deletion` (`--no-verify-jwt`) and `delete-account` (JWT
-   verification on)** too, in any order with the migration: they share `_shared/storage-path.ts`, which refuses a
-   stored path with a `.` / `..` or empty part, a leading slash, a backslash, a control character or `%2e` / `%2f` /
-   `%5c`. The ZIP leaves such a file out instead of fetching it; the deletion job and account deletion skip it, log
-   `storage path refused (<bucket>): <reason>` and leave the object in Storage for an admin to remove),
+   verification on)** too, in any order with the migration. `homework-photos-zip` builds a Storage address from a
+   stored path, so it uses `_shared/storage-path.ts`, which refuses a path with a `.` / `..` or empty part, a leading
+   slash, a backslash, a control character or `%2e` / `%2f` / `%5c`: the ZIP leaves such a file out instead of
+   fetching it and logs `storage path refused (<bucket>): <reason>`. ARU-221: it also never follows a redirect from
+   Storage; a 3xx answer cuts the ZIP off like any other Storage error. ARU-220: the deletion job and account /
+   workspace deletion do **not** use that check. They remove files with `storage.remove()`, which sends the names in
+   the request body, so they remove every listed file whatever its name. Account deletion answers "deleted" only
+   after every listed file was removed; a file that can't be removed stops it with the "files" error and the account
+   is kept. In the daily job a failed call is tried again one name at a time, and when names that can't be removed
+   fill the list (oldest 1000 first) the job asks for a longer list, so the other files are still removed),
    `0086_daily_homework_reminder.sql` (ARU-199: one push a day at 18:00 the user's own time with the homework they
    still have to send and the homework waiting for them to check. Adds `profiles.time_zone` (saved by the app; an
    unknown name is refused), the `notify_daily_homework` switch (on for everyone) with `daily_homework` in
