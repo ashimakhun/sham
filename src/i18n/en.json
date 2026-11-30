@@ -260,6 +260,7 @@
   "courses.titlePlaceholder": "e.g. Algebra — Grade 7",
   "courses.descriptionLabel": "Description (optional)",
   "courses.descriptionPlaceholder": "What is this course about?",
+  "courses.descriptionTooLong": "Description can be at most {max} characters.",
   "courses.hiddenCourse": "Hidden course",
   "courses.hiddenCourseHint": "Only the owner, listeners and the teacher will see this course.",
   "courses.creating": "Creating…",

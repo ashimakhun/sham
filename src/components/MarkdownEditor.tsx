@@ -5,7 +5,17 @@ import { Text, TextInput } from '@/components/AppText';
 
 import { ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
-import { type Edit, NOTES_MAX, notesCounter, type Selection, toggleList, toggleWrap } from '@/lib/markdown';
+import {
+  type CountBy,
+  counterFrom,
+  countLength,
+  type Edit,
+  fitEdit,
+  NOTES_MAX,
+  type Selection,
+  toggleList,
+  toggleWrap,
+} from '@/lib/markdown';
 import { colors } from '@/lib/theme';
 import { useKeyboardHeight } from '@/lib/useKeyboardHeight';
 import { font } from '@/lib/fonts';
@@ -15,10 +25,18 @@ type Props = {
   onChange: (text: string) => void;
   placeholder?: string;
   maxLength?: number;
+  /**
+   * ARU-209: how `maxLength` is counted. 'units' (the default; notes and Share material) counts like `text.length`,
+   * so an emoji is 2 or more. 'visible' (course descriptions) counts what the user sees: an emoji is 1.
+   */
+  countBy?: CountBy;
   /** What the screen reader calls the text field (ARU-38: "Content" on Share material). */
   accessibilityLabel?: string;
   /** Shown when an edit would go past `maxLength`; defaults to the meeting-notes wording. */
   limitMessage?: string;
+  /** ARU-195: false while a save runs; disables the field and every toolbar button. */
+  editable?: boolean;
+  testID?: string;
 };
 
 // ARU-109: `label` is a catalog ID, translated when rendered.
@@ -52,8 +70,11 @@ export function MarkdownEditor({
   onChange,
   placeholder,
   maxLength = NOTES_MAX,
+  countBy = 'units',
   accessibilityLabel,
   limitMessage,
+  editable = true,
+  testID,
 }: Props) {
   const { t, formatNumber } = useI18n();
   const tooLong = limitMessage ?? t('notes.tooLong', { max: formatNumber(maxLength) });
@@ -62,6 +83,9 @@ export function MarkdownEditor({
   const [forced, setForced] = useState<Selection>();
   const [error, setError] = useState<string | null>(null);
   const input = useRef<TextInputInstance>(null);
+  // ARU-213: after an edit was refused, the field may still report the cursor where the refused text left it. That
+  // one report (`stale`, soon after) is not where the cursor is: it is at `cursor`.
+  const refusedAt = useRef<{ stale: number; cursor: Selection; until: number } | undefined>(undefined);
   // Bounded, so the field never pushes Save off screen; longer text scrolls inside it (ARU-58). While the keyboard is
   // open, the field only takes the room left above it after the header, toolbar and Save, so a 4-line note
   // on an iPhone still leaves Save and some form to drag (which closes the keyboard) above the keyboard.
@@ -76,8 +100,15 @@ export function MarkdownEditor({
 
   // ARU-142: an over-limit value may shrink but never grow, and the native field must not cut it (Android cuts a
   // prefilled value to maxLength).
-  const nativeMax = Math.max(maxLength, value.length);
-  const grows = (text: string) => text.length > maxLength && text.length > value.length;
+  // ARU-209: the native limit counts UTF-16 units. When this editor counts visible characters it would refuse an
+  // emoji early and without a message, so there is no native limit then: onChangeText below keeps what fits.
+  const nativeMax = countBy === 'visible' ? undefined : Math.max(maxLength, value.length);
+  const length = (text: string) => countLength(text, countBy);
+  const valueLength = length(value);
+  const grows = (text: string) => {
+    const n = length(text);
+    return n > maxLength && n > valueLength;
+  };
 
   function apply(edit: Edit) {
     if (grows(edit.text)) {
@@ -92,13 +123,15 @@ export function MarkdownEditor({
   }
 
   function onTool(tool: Tool) {
+    if (!editable) return;
     const sel = selection.current;
     if (tool === 'bold') apply(toggleWrap(value, sel, '**'));
     else if (tool === 'italic') apply(toggleWrap(value, sel, '_'));
     else apply(toggleList(value, sel, tool));
   }
 
-  const counter = notesCounter(value.length);
+  // ARU-195: the counter follows this editor's own limit (notes and Share material keep 9,000 / 10,000).
+  const counter = valueLength >= counterFrom(maxLength);
 
   return (
     <View style={{ gap: 8 }}>
@@ -111,8 +144,11 @@ export function MarkdownEditor({
             key={tool.key}
             accessibilityRole="button"
             accessibilityLabel={t(tool.label)}
+            accessibilityState={{ disabled: !editable }}
+            disabled={!editable}
             onPress={() => onTool(tool.key)}
             style={({ pressed }) => ({
+              opacity: editable ? 1 : 0.5,
               minWidth: 44,
               height: 44,
               paddingHorizontal: 10,
@@ -148,6 +184,8 @@ export function MarkdownEditor({
 
       <TextInput
         ref={input}
+        testID={testID}
+        editable={editable}
         accessibilityLabel={accessibilityLabel ?? t('notes.title')}
         multiline
         value={value}
@@ -156,19 +194,47 @@ export function MarkdownEditor({
         maxLength={nativeMax}
         selection={forced}
         onSelectionChange={(e) => {
-          selection.current = e.nativeEvent.selection;
+          const reported = e.nativeEvent.selection;
+          const refused = refusedAt.current;
+          refusedAt.current = undefined;
+          // ARU-213: the report of the cursor behind text that was just refused. The cursor was put back, so the
+          // toolbar must not act at the reported place.
+          if (
+            refused &&
+            Date.now() < refused.until &&
+            reported.start === refused.stale &&
+            reported.end === refused.stale
+          ) {
+            selection.current = refused.cursor;
+            return;
+          }
+          selection.current = reported;
           if (forced) setForced(undefined);
         }}
         onChangeText={(text) => {
-          if (forced) setForced(undefined);
           // Typing or pasting past the limit: keep what fits and say why the rest was not added (ARU-38). The native
           // maxLength already cuts on iOS / Android; this also covers web and reaching the limit exactly.
-          const hitLimit = grows(text) || (text.length === maxLength && text.length > value.length);
-          setError(hitLimit ? tooLong : null);
-          // Growing past the limit keeps what fits (or, over the limit already, the text as it was); shrinking is
-          // always accepted, so a migrated over-limit note can be shortened (ARU-142).
-          if (!grows(text)) onChange(text);
-          else onChange(value.length > maxLength ? value : text.slice(0, maxLength));
+          // ARU-209: with no native limit (visible counting) nothing is cut before this point, so reaching the limit
+          // exactly refuses nothing and shows no message.
+          // ARU-213: what does not fit is left out where it was typed or pasted. The text before and after that
+          // place is never cut, so adding text in the middle at the limit cannot push the end of the text out; when
+          // nothing fits, and for a text already over the limit (ARU-142), the field keeps its text.
+          // ARU-209: the kept part never ends inside an emoji, in any editor.
+          const fitted = fitEdit(value, text, maxLength, countBy, selection.current);
+          const filled = countBy === 'units' && text.length === maxLength && text.length > value.length;
+          setError(fitted.refused || filled ? tooLong : null);
+          if (fitted.refused && fitted.cursor !== undefined) {
+            // The field shows the refused text until it takes this value back; put the cursor after the kept part,
+            // where the user was typing, instead of wherever the field leaves it (the end of the text on the web).
+            const cursor = { start: fitted.cursor, end: fitted.cursor };
+            selection.current = cursor;
+            refusedAt.current = { stale: fitted.attempted ?? fitted.cursor, cursor, until: Date.now() + 500 };
+            setForced(cursor);
+          } else {
+            refusedAt.current = undefined;
+            if (forced) setForced(undefined);
+          }
+          onChange(fitted.text);
         }}
         scrollEnabled
         textAlignVertical="top"
@@ -176,13 +242,13 @@ export function MarkdownEditor({
       />
       {counter && (
         <Text
-          accessibilityLabel={t('notes.counterLabel', { n: value.length, max: maxLength })}
+          accessibilityLabel={t('notes.counterLabel', { n: valueLength, max: maxLength })}
           style={[
             styles.muted,
-            { textAlign: 'right', color: value.length >= maxLength ? colors.danger : colors.muted },
+            { textAlign: 'right', color: valueLength >= maxLength ? colors.danger : colors.muted },
           ]}>
-          {/* ARU-109: notesCounter's "9,500 / 10,000" with the numbers in the app language ("9 500 / 10 000"). */}
-          {`${formatNumber(value.length)} / ${formatNumber(NOTES_MAX)}`}
+          {/* ARU-109: the counter's "9,500 / 10,000" with the numbers in the app language ("9 500 / 10 000"). */}
+          {`${formatNumber(valueLength)} / ${formatNumber(maxLength)}`}
         </Text>
       )}
       <ErrorText error={error} />

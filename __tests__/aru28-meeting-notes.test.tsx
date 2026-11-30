@@ -85,7 +85,10 @@ describe('markdown helpers', () => {
     expect(on.text).toBe('hello **world**');
     expect(toggleWrap(on.text, on.selection, '**').text).toBe('hello world');
     expect(toggleWrap('hello **world**', { start: 6, end: 15 }, '**').text).toBe('hello world');
-    expect(toggleWrap('hi', { start: 2, end: 2 }, '_')).toEqual({ text: 'hi__', selection: { start: 3, end: 3 } });
+    // ARU-208: an underscore right after a letter is no longer a mark, so at the end of a word the empty italic pair
+    // is written with asterisks ("hi*x*" shows italic; "hi_x_" would show its underscores). After a space it stays "_".
+    expect(toggleWrap('hi', { start: 2, end: 2 }, '_')).toEqual({ text: 'hi**', selection: { start: 3, end: 3 } });
+    expect(toggleWrap('hi ', { start: 3, end: 3 }, '_')).toEqual({ text: 'hi __', selection: { start: 4, end: 4 } });
     // Several lines: each line wrapped separately, outside the list prefix.
     expect(toggleWrap('a\n- b', { start: 0, end: 5 }, '**').text).toBe('**a**\n- **b**');
   });
