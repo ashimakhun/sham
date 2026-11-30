@@ -371,4 +371,6 @@ export type NotificationKind =
   | 'photo_deletion'
   | 'meeting_notes'
   // ARU-170: Homework due soon, a reminder the phone schedules itself (no push counterpart).
-  | 'homework_due';
+  | 'homework_due'
+  // ARU-199: the daily 18:00 push with the homework still to send and waiting to be checked.
+  | 'daily_homework';
