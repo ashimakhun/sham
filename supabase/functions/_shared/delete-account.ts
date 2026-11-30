@@ -23,6 +23,8 @@
 // No Deno-only imports, so Jest can test it.
 
 /** The messages the app shows as they are (AC 3, 6, 12). */
+import { refusalLine, storagePathProblem } from './storage-path.ts';
+
 export const WRONG_PASSWORD = 'Password is incorrect';
 export const DELETE_FAILED = "Your account couldn't be deleted. Please try again.";
 export const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a minute and try again.';
@@ -85,6 +87,21 @@ const json = (body: DeleteAccountResult | { error: string }, status: number) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...CORS_HEADERS } });
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * ARU-216: only objects whose name is safe to hand to Storage (./storage-path.ts) are removed through the API. One
+ * with a '..' part or the like is skipped and the refusal logged (bucket and reason); the deletion goes on, and that
+ * object stays in Storage for an admin to remove (the README has the query that lists such names).
+ */
+function safeObjects(objects: StorageObject[], log?: (line: string) => void): StorageObject[] {
+  const safe: StorageObject[] = [];
+  for (const o of objects) {
+    const problem = storagePathProblem(o.name);
+    if (problem === null) safe.push(o);
+    else log?.(`delete-account: ${refusalLine(o.bucket_id, problem)}`);
+  }
+  return safe;
+}
 
 /** Groups objects by bucket, in batches the Storage API accepts. */
 export function removalBatches(objects: StorageObject[], size = REMOVE_BATCH): { bucket: string; names: string[] }[] {
@@ -164,7 +181,7 @@ export async function handleDeleteAccountRequest(request: Request, deps: DeleteA
   // b. Files.
   let files = 0;
   try {
-    const objects = await deps.storageObjects(user.id);
+    const objects = safeObjects(await deps.storageObjects(user.id), deps.log);
     for (const batch of removalBatches(objects)) {
       await deps.removeObjects(batch.bucket, batch.names);
       files += batch.names.length;
@@ -225,7 +242,7 @@ async function deleteWorkspaceSteps(
   // b. Files of everyone in the workspace.
   let files = 0;
   try {
-    const objects = await workspaceStorageObjects(target.workspaceId);
+    const objects = safeObjects(await workspaceStorageObjects(target.workspaceId), deps.log);
     for (const batch of removalBatches(objects)) {
       await deps.removeObjects(batch.bucket, batch.names);
       files += batch.names.length;
