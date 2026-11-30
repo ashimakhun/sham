@@ -11,6 +11,8 @@
 // read straight into one buffer of the file's size (../_shared/storage-download.ts), not into a Blob and then a copy.
 // ARU-216: a stored path that could leave its bucket ('..' parts and the like, ../_shared/storage-path.ts) is never
 // requested: that file is left out of the ZIP and the refusal is logged. Redeploy for it (0085 is the database half).
+// ARU-221: the download never follows a redirect (fetch gets redirect: 'manual' from downloadObject(); a 3xx answer
+// cuts the ZIP off like any other Storage error), so the service key goes only to the address that was checked.
 //
 // Deploy without JWT verification, because the GET link is opened without an auth header. The POST checks the user's
 // token itself, and the GET accepts only a valid one-time token:

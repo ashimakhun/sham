@@ -1,7 +1,10 @@
-// ARU-216: the one check for a Storage object path that came from the database (or anywhere else), used before ANY
-// Storage request that is made with the service key: the ZIP download (storage-download.ts), the daily deletion job
-// (photo-deletion.ts) and account / workspace deletion (delete-account.ts). A path that could make the request go
-// somewhere else is refused: the caller skips that file and logs the refusal (the reason only, never a key).
+// ARU-216: the one check for a Storage object path that came from the database (or anywhere else), used before a
+// Storage request whose ADDRESS is built from that path with the service key: the ZIP download (storage-download.ts).
+// A path that could make the request go somewhere else is refused: the caller leaves that file out and logs the
+// refusal (the reason only, never a key or the path).
+// ARU-220: the check is NOT used before storage.remove() (photo-deletion.ts, delete-account.ts). remove() sends the
+// names in the request body ({"prefixes": [...]} to /storage/v1/object/<bucket>), so a name can't change the address,
+// and skipping a name there left the file in Storage. Those two remove every listed name.
 // No imports, so Jest can test it.
 
 export type StoragePathProblem =
@@ -38,30 +41,6 @@ export function storagePathProblem(path: unknown): StoragePathProblem | null {
 
 export function isSafeObjectPath(path: unknown): path is string {
   return storagePathProblem(path) === null;
-}
-
-/**
- * Splits paths into the safe ones and the refused ones, and logs one line per refused path: the bucket and the
- * reason. The path itself is not logged (it is someone's text and may hold line breaks).
- */
-export function safeObjectPaths<T>(
-  items: T[],
-  pathOf: (item: T) => unknown,
-  bucket: string,
-  log?: (line: string) => void,
-): { safe: T[]; refused: T[] } {
-  const safe: T[] = [];
-  const refused: T[] = [];
-  for (const item of items) {
-    const problem = storagePathProblem(pathOf(item));
-    if (problem === null) {
-      safe.push(item);
-    } else {
-      refused.push(item);
-      log?.(refusalLine(bucket, problem));
-    }
-  }
-  return { safe, refused };
 }
 
 export function refusalLine(bucket: string, problem: string): string {
