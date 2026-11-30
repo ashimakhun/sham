@@ -235,12 +235,16 @@ function Bubble({
       accessibilityActions={hasActions ? actions.map((a) => ({ name: a.key, label: a.label })) : undefined}
       onAccessibilityAction={(e) => actions.find((a) => a.key === e.nativeEvent.actionName)?.onPress()}
       style={[chatStyles.bubble, mine ? chatStyles.mine : chatStyles.theirs]}>
-      <View style={chatStyles.meta}>
-        <Text style={[styles.label, { flexShrink: 1 }]} numberOfLines={1}>
+      {/* One line, never wrapped: on iOS a wrapped second line (TEACHER + OWNER) got no height of its own and was
+          drawn over the message text. A long name is cut short instead; the badges always show whole. */}
+      <View testID={`chat-message-meta-${message.id}`} style={chatStyles.meta}>
+        <Text style={[styles.label, chatStyles.author]} numberOfLines={1}>
           {personName(message.authorId, author, unknownAuthor)}
         </Text>
-        {author && <RoleBadge role={author.role} />}
-        {badges}
+        <View style={chatStyles.badges}>
+          {author && <RoleBadge role={author.role} />}
+          {badges}
+        </View>
       </View>
       <Text style={styles.body}>{message.body}</Text>
       <Text style={styles.muted}>{formatDateTime(message.createdAt)}</Text>
@@ -277,5 +281,7 @@ const chatStyles = StyleSheet.create({
   },
   mine: { alignSelf: 'flex-end', backgroundColor: colors.primarySoft },
   theirs: { alignSelf: 'flex-start', backgroundColor: colors.card },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'nowrap' },
+  author: { flexShrink: 1, minWidth: 0 },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
 });
