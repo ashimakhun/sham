@@ -228,6 +228,7 @@
   "disciplines.notAllowedHint": "Создавать дисциплины может только преподаватель.",
   "disciplines.nameLabel": "Название",
   "disciplines.namePlaceholder": "например, Математика",
+  "disciplines.descriptionPlaceholder": "О чём эта дисциплина?",
   "disciplines.hiddenHint": "Эту дисциплину увидит только преподаватель.",
   "disciplines.creating": "Создание…",
   "disciplines.create": "Создать дисциплину",

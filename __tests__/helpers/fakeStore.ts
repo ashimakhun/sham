@@ -117,6 +117,7 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     getDiscipline: (id) => (id ? disciplines.find((d) => d.id === id) : undefined),
     addDiscipline: jest.fn(async () => {}),
     setDisciplineHidden: jest.fn(async () => {}),
+    setDisciplineDescription: jest.fn(async () => {}),
     setCourseDiscipline: jest.fn(async () => {}),
     setCourseDescription: jest.fn(async () => {}),
     completeCourse: jest.fn(async () => {}),

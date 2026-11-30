@@ -119,7 +119,10 @@ export type Store = {
   /** A discipline the user can see, or undefined (unknown, or hidden from them). */
   getDiscipline: (id: string | undefined) => Discipline | undefined;
   /** Teacher only (ARU-63). The name is trimmed; a name that already exists (any case) is refused. */
-  addDiscipline: (input: { id: string; name: string; hidden: boolean }) => Promise<void>;
+  addDiscipline: (input: { id: string; name: string; hidden: boolean; description?: string }) => Promise<void>;
+  /** Teacher only (ARU-196): changes a discipline's description (saved trimmed; '' clears it). Offline:
+   *  NETWORK_ERROR, nothing changes. */
+  setDisciplineDescription: (id: string, description: string) => Promise<void>;
   /** Teacher only (ARU-63): hide or unhide a discipline. */
   setDisciplineHidden: (id: string, hidden: boolean) => Promise<void>;
   /** The course's current owner (ARU-63): set, change or clear (null) its discipline. */
@@ -468,7 +471,15 @@ type CourseRow = {
   completed_at?: string | null;
   completed_by?: string | null;
 };
-type DisciplineRow = { id: string; name: string; hidden: boolean; created_by: string | null; created_at: string };
+type DisciplineRow = {
+  id: string;
+  name: string;
+  hidden: boolean;
+  /** ARU-196: missing before 0087 runs. */
+  description?: string | null;
+  created_by: string | null;
+  created_at: string;
+};
 type CourseMemberRow = { course_id: string; user_id: string; added_by: string | null; added_at: string };
 type MeetingRow = {
   id: string;
@@ -674,6 +685,7 @@ const toDiscipline = (r: DisciplineRow): Discipline => ({
   id: r.id,
   name: r.name,
   hidden: !!r.hidden,
+  description: r.description ?? '',
   createdById: r.created_by,
   createdAt: r.created_at,
 });
@@ -2226,17 +2238,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       );
       await load();
     },
-    addDiscipline: async ({ id, name, hidden }) => {
+    addDiscipline: async ({ id, name, hidden, description }) => {
       requireRole('teacher');
       const trimmed = name.trim();
       if (!trimmed) throw new Error('Enter a name for the discipline.');
       if (trimmed.length > DISCIPLINE_NAME_MAX) {
         throw new Error(`A discipline name can be at most ${DISCIPLINE_NAME_MAX} characters.`);
       }
-      const res = await supabase.from('disciplines').insert({ id, name: trimmed, hidden });
+      // ARU-196: the description is sent only when there is one, so creating without it works before 0087 runs.
+      const text = (description ?? '').trim();
+      const res = await Promise.resolve(
+        supabase.from('disciplines').insert({ id, name: trimmed, hidden, ...(text ? { description: text } : {}) }),
+      ).catch(() => null);
+      if (!res) throw new Error(NETWORK_ERROR);
       // The unique name index answers both "already exists" and a retry of a create that went through (AC 1).
       if (res.error?.code === '23505') throw new Error(DUPLICATE_DISCIPLINE);
+      // ARU-196 AC 9: no answer from the server (offline) is a fetch error without a code.
+      if (res.error && !res.error.hint && !res.error.code) throw new Error(NETWORK_ERROR);
       check(res);
+      await load();
+    },
+    setDisciplineDescription: async (id, description) => {
+      requireRole('teacher');
+      // A plain update, as setDisciplineHidden: 0087's column grant and 0031's teacher-only policy decide.
+      const res = await Promise.resolve(
+        supabase.from('disciplines').update({ description: description.trim() }).eq('id', id).select('id'),
+      ).catch(() => null);
+      if (!res) throw new Error(NETWORK_ERROR);
+      if (res.error) {
+        if (!res.error.hint && !res.error.code) throw new Error(NETWORK_ERROR);
+        throw new Error(dbErrorMessage(res.error));
+      }
+      if (!res.data?.length) throw new Error('Discipline not found.');
       await load();
     },
     setDisciplineHidden: async (id, hidden) => {

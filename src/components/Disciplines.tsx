@@ -1,14 +1,22 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Pressable, View, type ViewInstance } from 'react-native';
 
 import { Text } from '@/components/AppText';
 
+import {
+  CourseDescriptionDialog,
+  DescriptionPreview,
+  ShowDescriptionButton,
+  focusAfterClose,
+} from '@/components/CourseDescription';
 import { RatingSummary } from '@/components/RatingSummary';
 import { Card, ErrorText, HiddenBadge, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { disciplineFeedback } from '@/lib/disciplines';
+import { ratingSummaryLabel } from '@/lib/feedback';
+import { markdownToPlainText } from '@/lib/markdown';
 import { useStore } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import type { Course, Discipline, User } from '@/lib/types';
@@ -198,11 +206,26 @@ export function EditCourseDisciplineSection({ course }: { course: Course }) {
 /** A second tap within this window is ignored, so a quick double tap opens only one screen. */
 const TAP_GUARD_MS = 800;
 
-/** ARU-63 AC 9: a discipline in the Disciplines view: its name, Hidden badge (teacher) and rating summary. */
+/**
+ * ARU-63 AC 9: a discipline in the Disciplines view: its name, Hidden badge (teacher) and rating summary.
+ * ARU-196 AC 4 / AC 4a: under the name, the description as plain text cut at 2 lines; when it is cut short, the
+ * "Show description" button and the pop-up of the course card (ARU-194), with the same card structure.
+ */
 export function DisciplineCard({ discipline, onOpen }: { discipline: Discipline; onOpen?: () => void }) {
   const { courses, courseFeedback } = useStore();
+  const { t, lang } = useI18n();
   const feedback = disciplineFeedback(discipline.id, courses, courseFeedback);
   const lastTap = useRef(0);
+  // No marks; a description of only marks gives an empty preview, so no preview and no button.
+  const preview = useMemo(() => markdownToPlainText(discipline.description ?? ''), [discipline.description]);
+  const [cutShort, setCutShort] = useState(false);
+  const showMore = cutShort && !!preview;
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const showButton = useRef<ViewInstance>(null);
+  const closeDescription = () => {
+    setDescriptionOpen(false);
+    focusAfterClose(showButton);
+  };
   const open = () => {
     const now = Date.now();
     if (now - lastTap.current < TAP_GUARD_MS) return;
@@ -210,15 +233,74 @@ export function DisciplineCard({ discipline, onOpen }: { discipline: Discipline;
     onOpen?.();
     router.push({ pathname: '/disciplines/[id]', params: { id: discipline.id } });
   };
-  return (
-    <Card onPress={open}>
+  const top = (
+    <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={[styles.title, { flexShrink: 1 }]} numberOfLines={2}>
           {discipline.name}
         </Text>
         {discipline.hidden ? <HiddenBadge /> : null}
       </View>
-      <RatingSummary items={feedback} style={styles.muted} />
-    </Card>
+      {preview ? <DescriptionPreview text={preview} onTruncatedChange={setCutShort} /> : null}
+    </>
+  );
+  const rating = <RatingSummary items={feedback} style={styles.muted} />;
+
+  // The description fits (or there is none): one grouped card with the button role (ARU-205), as before.
+  if (!showMore) {
+    return (
+      <Card onPress={open}>
+        {top}
+        {rating}
+      </Card>
+    );
+  }
+
+  // As the course card's showMore branch (ARU-194): the card opts out of grouping, so it has no role and is no Tab
+  // stop (ARU-204, ARU-205); the top is the open button, and its label reads the whole card; Show description sits
+  // outside every open Pressable, so its tap opens only the pop-up; the rating still opens the discipline by touch
+  // but is no screen reader or keyboard stop (ARU-201).
+  const label = [
+    discipline.name,
+    discipline.hidden ? t('common.hidden') : undefined,
+    preview,
+    ratingSummaryLabel(feedback, lang),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return (
+    <>
+      <Card onPress={open} accessible={false}>
+        <Pressable
+          testID="discipline-card-open"
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={open}
+          style={{ gap: 8 }}>
+          {top}
+        </Pressable>
+        <ShowDescriptionButton ref={showButton} onPress={() => setDescriptionOpen(true)} />
+        {feedback.length > 0 ? (
+          <Pressable
+            onPress={open}
+            accessible={false}
+            focusable={false}
+            tabIndex={-1}
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+            aria-hidden
+            style={{ gap: 8 }}>
+            {rating}
+          </Pressable>
+        ) : null}
+      </Card>
+      {/* Outside the card, so no touch inside the pop-up can reach the card's onPress. */}
+      <CourseDescriptionDialog
+        visible={descriptionOpen}
+        title={discipline.name}
+        description={discipline.description ?? ''}
+        onClose={closeDescription}
+      />
+    </>
   );
 }
