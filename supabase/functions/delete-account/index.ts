@@ -6,6 +6,8 @@
 // Needs migration 0040_delete_account.sql (account_deletion_problem, account_storage_objects).
 // ARU-180: the teacher deletes their account and workspace through this function too (with "workspace_name"); needs
 // migrations 0077 / 0078 (workspace_deletion_target, workspace_storage_objects, delete_workspace).
+// ARU-220: removeObjects() sends the names in the request body; the address holds only the bucket id, which comes from
+// storage.objects.bucket_id (buckets are made by migrations). Every listed object is removed; there is no path check.
 //
 // Deploy (keep JWT verification on: only signed-in users may call it):
 //   npx supabase functions deploy delete-account

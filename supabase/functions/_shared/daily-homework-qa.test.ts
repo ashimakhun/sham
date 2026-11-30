@@ -193,8 +193,10 @@ describe('a run through the real push sender', () => {
     for (const p of push.requests[0].batch) {
       expect(p.title).toBe(PUSH_TITLE);
       expect(PUSH_TITLE).toBe('Sham');
-      expect(p).not.toHaveProperty('data');
-      expect(Object.keys(p).sort()).toEqual(['body', 'channelId', 'priority', 'sound', 'title', 'to']);
+      // ARU-198: only the kind and the recipient's own id, so a tap opens the Homework tab.
+      expect(Object.keys(p.data ?? {}).sort()).toEqual(['kind', 'to']);
+      expect(p.data?.kind).toBe('daily_homework');
+      expect(Object.keys(p).sort()).toEqual(['body', 'channelId', 'data', 'priority', 'sound', 'title', 'to']);
     }
   });
 

@@ -31,6 +31,11 @@ export type Reminder = {
   /** When it fires (ms since epoch). */
   fireAt: number;
   body: string;
+  /**
+   * ARU-198: what a tap opens (src/lib/notificationTap.ts): the kind, the ids of its screen and the account it was
+   * scheduled for (`to`, AC 6). Ids only, never a name, a title or text (AC 11).
+   */
+  data: Record<string, string>;
 };
 
 export type ReminderInput = {
@@ -83,6 +88,7 @@ export function remindersFor(input: ReminderInput): Reminder[] {
         id: `${REMINDER_PREFIX}meeting:${m.id}`,
         fireAt,
         body: translate(lang, 'reminders.meetingStarted', { course: titles.get(m.courseId)!.title }),
+        data: { kind: 'meeting_started', to: userId, course_id: m.courseId, meeting_id: m.id },
       });
     }
   }
@@ -98,6 +104,7 @@ export function remindersFor(input: ReminderInput): Reminder[] {
         id: `${REMINDER_PREFIX}due:${a.id}`,
         fireAt: due - DUE_SOON_MS,
         body: translate(lang, 'reminders.homeworkDue', { course: titles.get(a.courseId)!.title, assignment: a.title }),
+        data: { kind: 'homework_due', to: userId, assignment_id: a.id },
       });
     }
   }
@@ -136,6 +143,7 @@ export function remindersFor(input: ReminderInput): Reminder[] {
         body: pdf
           ? translate(lang, 'reminders.fileDeletion', { count: homework, date })
           : translate(lang, 'reminders.photoDeletion', { count, date }),
+        data: { kind: 'photo_deletion', to: userId },
       });
     }
   }
@@ -144,4 +152,5 @@ export function remindersFor(input: ReminderInput): Reminder[] {
 }
 
 /** One string per reminder set: an unchanged set isn't rescheduled (analysis note 2). */
-export const reminderSignature = (list: Reminder[]) => list.map((r) => `${r.id}|${r.fireAt}|${r.body}`).join('\n');
+export const reminderSignature = (list: Reminder[]) =>
+  list.map((r) => `${r.id}|${r.fireAt}|${r.body}|${JSON.stringify(r.data ?? {})}`).join('\n');

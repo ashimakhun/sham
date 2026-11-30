@@ -21,6 +21,8 @@ jest.mock('@/i18n/LanguageProvider', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 jest.mock('@/components/AccessGate', () => ({ AccessGate: ({ children }: { children: unknown }) => children }));
+// ARU-198: the notification tap handler needs the store and the router, both stubbed out here.
+jest.mock('@/components/NotificationTaps', () => ({ NotificationTaps: () => null }));
 jest.mock('expo-router', () => {
   const { Text: T } = require('react-native');
   const Stack = ({ screenOptions }: { screenOptions: { headerTitleStyle: unknown } }) => (
