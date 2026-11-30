@@ -39,6 +39,12 @@ Deno.serve((request) =>
       if (error) throw new Error(error.message);
       return ((data ?? []) as GeneralMessageRecipients[])[0] ?? null;
     },
+    // ARU-198: the course of the message, so a tap opens that course's chat (read with the service role).
+    async courseOf(messageId) {
+      const { data, error } = await supabase.from('course_messages').select('course_id').eq('id', messageId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { course_id?: string } | null)?.course_id ?? null;
+    },
     send: (messages) => sendPushMessages(supabase as unknown as PushServiceClient, fetch, messages, { accessToken }),
     log: (line) => console.log(line),
   }),

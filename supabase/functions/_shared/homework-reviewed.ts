@@ -5,7 +5,7 @@
 // helper, which skips unlinked users and those with Homework reviewed off. Nothing is retried by a later call.
 // No Deno-only imports, so Jest can test it.
 
-import { localizedMessage, type SendResult, type NotificationMessage } from './notification.ts';
+import { localizedMessage, type SendResult, type NotificationMessage, withTapData } from './notification.ts';
 import { notificationText, notificationTexts } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
@@ -72,7 +72,8 @@ export async function handleHomeworkReviewedRequest(
     return json({ error }, 500);
   }
 
-  const messages = homeworkReviewedMessages(rows);
+  // ARU-198: a tap opens this homework's details.
+  const messages = withTapData(homeworkReviewedMessages(rows), { homework_id: homeworkId });
   let result: SendResult = empty;
   if (messages.length) {
     try {

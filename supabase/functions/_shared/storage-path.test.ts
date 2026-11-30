@@ -2,13 +2,15 @@
  * @jest-environment node
  */
 // ARU-216 (ARU-191 AC 13): no Storage request is made with the service key for a path that could leave its bucket.
-// One check (storage-path.ts) is used by the ZIP download, the daily deletion job and account / workspace deletion.
-// A refused file is skipped, the refusal is logged (bucket and reason), and no log line or response holds the key.
+// One check (storage-path.ts) is used by the ZIP download, the only place that builds an address from a stored path.
+// A refused file is left out, the refusal is logged (bucket and reason), and no log line or response holds the key.
+// ARU-220: the daily deletion job and account / workspace deletion do NOT use the check: storage.remove() sends the
+// names in the request body, so they remove every listed name, also one the check refuses.
 import { handleDeleteAccountRequest, type DeleteAccountDeps, type StorageObject } from './delete-account';
 import { handlePhotoZipRequest, type PhotoZipDeps, type ZipPhoto } from './homework-photos-zip';
 import { handlePhotoDeletionRequest, type PhotoDeletionDeps, type PhotoDeletionReport } from './photo-deletion';
 import { downloadObject, sendsInside } from './storage-download';
-import { isSafeObjectPath, safeObjectPaths, storagePathProblem } from './storage-path';
+import { isSafeObjectPath, storagePathProblem } from './storage-path';
 
 const KEY = 'sb_secret_SERVICE-KEY-do-not-leak';
 const ORIGIN = 'https://proj.supabase.co';
@@ -88,13 +90,6 @@ describe('storagePathProblem', () => {
 
   it('refuses anything that is not a text', () => {
     for (const v of [null, undefined, 1, {}, ['a/b']]) expect(storagePathProblem(v)).toBe('not a text');
-  });
-
-  it('safeObjectPaths splits the list and logs the bucket and the reason, not the path', () => {
-    const logs: string[] = [];
-    const out = safeObjectPaths(['a/b/1.jpg', 'a/b/../../SECRET-NAME/1.jpg', 'a/b/2.jpg'], (p) => p, 'homework', (l) => logs.push(l));
-    expect(out).toEqual({ safe: ['a/b/1.jpg', 'a/b/2.jpg'], refused: ['a/b/../../SECRET-NAME/1.jpg'] });
-    expect(logs).toEqual(['storage path refused (homework): dot part']);
   });
 });
 
@@ -323,26 +318,33 @@ describe('homework-photos-zip: a bad stored path is left out and the good files 
   });
 });
 
-describe('photo-deletion: a bad path is never handed to Storage', () => {
+describe('ARU-220 photo-deletion: every listed name is removed, also one the path check refuses', () => {
   const SECRET = 'photo-secret-123';
   const post = () =>
     new Request(`${ORIGIN}/functions/v1/photo-deletion`, { method: 'POST', headers: { 'x-cron-secret': SECRET }, body: '{}' });
 
-  it('leftovers and due files with bad paths are skipped, logged and counted as failed; the rest are deleted', async () => {
+  it('leftovers and due files with refused names are removed and marked like any other; nothing is skipped', async () => {
     const removed: string[][] = [];
     const pdfRemoved: string[][] = [];
     const marked: string[] = [];
     const pdfMarked: string[] = [];
     const logs: string[] = [];
+    const leftovers = ['u/left/1.jpg', 'u/left/../../other/1.jpg', 'u/left/a%2eb.jpg', 'u/left/2.jpg'];
+    const due = [
+      { homework_id: 'h1', photo_path: 'u/h1/1.jpg' },
+      { homework_id: 'h2', photo_path: 'u/h2/../../../materials/x.pdf' },
+      { homework_id: 'h3', photo_path: 'u/h3/%2E%2e/1.jpg' },
+      { homework_id: 'h4', photo_path: 'u/h4/Фото 1.jpg' },
+    ];
+    const pdfLeftovers = ['/u/x/file.pdf', 'u/x/file.pdf', 'u\\x\\file.pdf', 'u/x/a\nb.pdf'];
+    const pdfDue = [
+      { homework_id: 'h5', photo_path: 'u/h5/./file.pdf' },
+      { homework_id: 'h6', photo_path: 'u/h6/file.pdf' },
+    ];
     const d: PhotoDeletionDeps = {
       start: async () => ({ start_date: '2026-12-08', first_run: false }),
-      leftovers: async () => ['u/left/1.jpg', 'u/left/../../other/1.jpg', 'u/left/2.jpg'],
-      due: async () => [
-        { homework_id: 'h1', photo_path: 'u/h1/1.jpg' },
-        { homework_id: 'h2', photo_path: 'u/h2/../../../materials/x.pdf' },
-        { homework_id: 'h3', photo_path: 'u/h3/%2E%2e/1.jpg' },
-        { homework_id: 'h4', photo_path: 'u/h4/Фото 1.jpg' },
-      ],
+      leftovers: async () => leftovers,
+      due: async () => due,
       remove: async (paths) => {
         removed.push(paths);
       },
@@ -351,11 +353,8 @@ describe('photo-deletion: a bad path is never handed to Storage', () => {
         return photos.length;
       },
       pdfs: {
-        leftovers: async () => ['/u/x/file.pdf', 'u/x/file.pdf'],
-        due: async () => [
-          { homework_id: 'h5', photo_path: 'u/h5/./file.pdf' },
-          { homework_id: 'h6', photo_path: 'u/h6/file.pdf' },
-        ],
+        leftovers: async () => pdfLeftovers,
+        due: async () => pdfDue,
         remove: async (paths) => {
           pdfRemoved.push(paths);
         },
@@ -369,35 +368,33 @@ describe('photo-deletion: a bad path is never handed to Storage', () => {
     const res = await handlePhotoDeletionRequest(post(), SECRET, d);
     const text = await res.text();
     const report = JSON.parse(text) as PhotoDeletionReport;
-    expect(removed).toEqual([['u/left/1.jpg', 'u/left/2.jpg'], ['u/h1/1.jpg', 'u/h4/Фото 1.jpg']]);
-    expect(marked).toEqual(['u/h1/1.jpg', 'u/h4/Фото 1.jpg']);
-    expect(pdfRemoved).toEqual([['u/x/file.pdf'], ['u/h6/file.pdf']]);
-    expect(pdfMarked).toEqual(['u/h6/file.pdf']);
+    // The names reach Storage exactly as they are stored (in the request body), in the listed order.
+    expect(removed).toEqual([leftovers, due.map((p) => p.photo_path)]);
+    expect(marked).toEqual(due.map((p) => p.photo_path));
+    expect(pdfRemoved).toEqual([pdfLeftovers, pdfDue.map((p) => p.photo_path)]);
+    expect(pdfMarked).toEqual(pdfDue.map((p) => p.photo_path));
     expect(report).toMatchObject({
-      deleted: 2,
-      failed: 2,
-      leftovers_deleted: 2,
-      leftovers_failed: 1,
-      pdfs_deleted: 1,
-      pdfs_failed: 1,
-      pdf_leftovers_deleted: 1,
-      pdf_leftovers_failed: 1,
+      deleted: 4,
+      failed: 0,
+      leftovers_deleted: 4,
+      leftovers_failed: 0,
+      pdfs_deleted: 2,
+      pdfs_failed: 0,
+      pdf_leftovers_deleted: 4,
+      pdf_leftovers_failed: 0,
     });
-    expect(logs).toEqual(
-      expect.arrayContaining([
-        'photo-deletion: storage path refused (homework): dot part',
-        'photo-deletion: storage path refused (homework): encoded dot, slash or backslash',
-        'photo-deletion: storage path refused (homework-files): leading slash',
-        'photo-deletion: storage path refused (homework-files): dot part',
-      ]),
-    );
+    // No refusal, and no stored name or secret in any log line or in the answer.
+    expect(logs.join('\n')).not.toMatch(/refused/);
+    for (const name of [...leftovers, ...pdfLeftovers, ...due.map((p) => p.photo_path)]) {
+      expect([text, ...logs].join('\n')).not.toContain(name);
+    }
     expect([text, ...logs].join('\n')).not.toContain(SECRET);
   });
 });
 
-describe('delete-account: a bad object name is never handed to Storage', () => {
+describe('ARU-220 delete-account: every listed object is removed, also one the path check refuses', () => {
   const ME = { id: 'u-me', email: 'me@x.test' };
-  function setup(objects: StorageObject[], workspace = false) {
+  function setup(objects: StorageObject[], workspace = false, failName?: string) {
     const removed: [string, string[]][] = [];
     const logs: string[] = [];
     const done: string[] = [];
@@ -407,6 +404,7 @@ describe('delete-account: a bad object name is never handed to Storage', () => {
       problem: async () => null,
       storageObjects: async () => objects,
       removeObjects: async (bucket, names) => {
+        if (failName !== undefined && names.includes(failName)) throw new Error('storage 400: Invalid key');
         removed.push([bucket, names]);
       },
       deleteUser: async (id) => {
@@ -430,36 +428,83 @@ describe('delete-account: a bad object name is never handed to Storage', () => {
   const OBJECTS: StorageObject[] = [
     { bucket_id: 'homework', name: 'u-me/h1/1.jpg' },
     { bucket_id: 'homework', name: 'u-me/h1/../../u-other/h9/1.jpg' },
+    { bucket_id: 'homework', name: 'u-me/h1/a%2eb.jpg' },
     { bucket_id: 'homework-files', name: 'u-me/h2/file.pdf' },
     { bucket_id: 'homework-files', name: 'u-me/h2/%2f..%5Cfile.pdf' },
+    { bucket_id: 'materials', name: 'u-me\\x\\1.pdf' },
     { bucket_id: 'payment-proofs', name: 'u-me/Чек 1.jpg' },
+    { bucket_id: 'payment-proofs', name: 'u-me/a\nb.jpg' },
+  ];
+  const ALL: [string, string[]][] = [
+    ['homework', ['u-me/h1/1.jpg', 'u-me/h1/../../u-other/h9/1.jpg', 'u-me/h1/a%2eb.jpg']],
+    ['homework-files', ['u-me/h2/file.pdf', 'u-me/h2/%2f..%5Cfile.pdf']],
+    ['materials', ['u-me\\x\\1.pdf']],
+    ['payment-proofs', ['u-me/Чек 1.jpg', 'u-me/a\nb.jpg']],
   ];
 
-  it('the account is deleted; safe files are removed, the bad names are skipped and logged', async () => {
-    const w = setup(OBJECTS);
+  it('the issue\'s case: all three names reach removeObjects, then the account is deleted', async () => {
+    const w = setup([
+      { bucket_id: 'homework', name: 'u/h/1.jpg' },
+      { bucket_id: 'homework', name: 'u/h/a%2eb.jpg' },
+      { bucket_id: 'homework', name: 'u/h/../x.jpg' },
+    ]);
     const res = await handleDeleteAccountRequest(request({ password: 'secret1' }), w.d);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ deleted: true, files: 3 });
-    expect(w.removed).toEqual([
-      ['homework', ['u-me/h1/1.jpg']],
-      ['homework-files', ['u-me/h2/file.pdf']],
-      ['payment-proofs', ['u-me/Чек 1.jpg']],
-    ]);
+    expect(w.removed).toEqual([['homework', ['u/h/1.jpg', 'u/h/a%2eb.jpg', 'u/h/../x.jpg']]]);
     expect(w.done).toEqual(['user:u-me']);
-    expect(w.logs).toEqual(
-      expect.arrayContaining([
-        'delete-account: storage path refused (homework): dot part',
-        'delete-account: storage path refused (homework-files): encoded dot, slash or backslash',
-      ]),
-    );
   });
 
-  it('the same when the teacher deletes the workspace', async () => {
+  it('badly named files in every bucket are removed with the rest, and nothing is logged as refused', async () => {
+    const w = setup(OBJECTS);
+    const res = await handleDeleteAccountRequest(request({ password: 'secret1' }), w.d);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ deleted: true, files: 8 });
+    expect(w.removed).toEqual(ALL);
+    expect(w.done).toEqual(['user:u-me']);
+    expect(w.logs.join('\n')).not.toMatch(/refused/);
+    for (const o of OBJECTS) expect(w.logs.join('\n')).not.toContain(o.name);
+  });
+
+  it.each(OBJECTS.map((o) => [o.name]))(
+    'when %j can\'t be removed, the answer is 500 "files", the account is kept and never reported deleted',
+    async (name) => {
+      const w = setup(OBJECTS, false, name);
+      const res = await handleDeleteAccountRequest(request({ password: 'secret1' }), w.d);
+      expect(res.status).toBe(500);
+      const body = await res.json();
+      expect(body).toMatchObject({ code: 'failed', step: 'files' });
+      expect(body.deleted).toBeUndefined();
+      expect(w.done).toEqual([]);
+      expect(JSON.stringify(body)).not.toContain(name);
+    },
+  );
+
+  it('a retry after the failure removes the files again and then deletes the account', async () => {
+    const failing = setup(OBJECTS, false, 'u-me/h2/%2f..%5Cfile.pdf');
+    expect((await handleDeleteAccountRequest(request({ password: 'secret1' }), failing.d)).status).toBe(500);
+    expect(failing.done).toEqual([]);
+    const w = setup(OBJECTS);
+    expect((await handleDeleteAccountRequest(request({ password: 'secret1' }), w.d)).status).toBe(200);
+    expect(w.removed).toEqual(ALL);
+    expect(w.done).toEqual(['user:u-me']);
+  });
+
+  it('the same when the teacher deletes the workspace: every name is removed', async () => {
     const w = setup(OBJECTS, true);
     const res = await handleDeleteAccountRequest(request({ password: 'secret1', workspace_name: 'My school' }), w.d);
     expect(res.status).toBe(200);
-    expect(w.removed.flatMap(([, names]) => names)).toEqual(['u-me/h1/1.jpg', 'u-me/h2/file.pdf', 'u-me/Чек 1.jpg']);
+    expect(await res.json()).toEqual({ deleted: true, files: 8, workspace: true });
+    expect(w.removed).toEqual(ALL);
     expect(w.done).toEqual(['workspace:u-me']);
-    expect(w.logs.filter((l) => l.includes('storage path refused'))).toHaveLength(2);
+    expect(w.logs.join('\n')).not.toMatch(/refused/);
+  });
+
+  it('workspace deletion: a file that can\'t be removed keeps the workspace and the account (500 "files")', async () => {
+    const w = setup(OBJECTS, true, 'u-me/h1/../../u-other/h9/1.jpg');
+    const res = await handleDeleteAccountRequest(request({ password: 'secret1', workspace_name: 'My school' }), w.d);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ code: 'failed', step: 'files' });
+    expect(w.done).toEqual([]);
   });
 });

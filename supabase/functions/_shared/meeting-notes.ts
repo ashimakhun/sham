@@ -5,7 +5,7 @@
 // from <author name> on a <course title> meeting" in each recipient's language through the ARU-48 helper in one call,
 // with kind meeting_notes. Nothing is retried. No Deno-only imports, so Jest can test it.
 
-import { localizedMessage, type SendResult, type NotificationMessage } from './notification.ts';
+import { localizedMessage, type SendResult, type NotificationMessage, withTapData } from './notification.ts';
 import { notificationText, notificationTexts } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
 
@@ -15,6 +15,11 @@ export type MeetingNotesRecipient = { user_id: string; author_name: string; cour
 export type MeetingNotesDeps = {
   /** Calls meeting_notes_recipients(note) with the service role. Throws on a database error. */
   recipients: (id: string) => Promise<MeetingNotesRecipient[]>;
+  /**
+   * ARU-198: the note's course and meeting (service role), for the tap to open that meeting's Notes. Null when
+   * unknown; a failure is logged and the push goes without a tap target (it just opens the app).
+   */
+  noteTarget?: (noteId: string) => Promise<{ course_id: string; meeting_id: string } | null>;
   /** sendPushMessages() (push.ts, ARU-166) with the service-role client and fetch. */
   send: (messages: NotificationMessage[]) => Promise<SendResult>;
   log?: (line: string) => void;
@@ -81,6 +86,16 @@ export async function handleMeetingNotesRequest(
   }
 
   const messages = meetingNotesMessages(rows);
+  if (messages.length && deps.noteTarget) {
+    try {
+      const target = await deps.noteTarget(id);
+      if (target?.course_id && target.meeting_id) {
+        withTapData(messages, { course_id: target.course_id, meeting_id: target.meeting_id });
+      }
+    } catch (e) {
+      deps.log?.(`meeting-notes: ${id}: tap target lookup failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   let result: SendResult = empty;
   if (messages.length) {
     try {

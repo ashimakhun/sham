@@ -197,7 +197,7 @@ describe('handleHomeworkReminderRequest', () => {
     ]);
     const pushes = fetchMock.requests.flatMap((r) => r.batch);
     expect(pushes.every((p) => p.title === PUSH_TITLE && p.title === 'Sham')).toBe(true);
-    // No data payload (tap routing is ARU-198), no person's name, no due date.
+    // No data payload without the tap target lookup (ARU-198 adds it through assignmentOf), no name, no due date.
     expect(pushes.every((p) => p.data === undefined)).toBe(true);
     expect(await res.json()).toMatchObject({ recipients: 6, sent: 4, skipped: 2 });
   });
