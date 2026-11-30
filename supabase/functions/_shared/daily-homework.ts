@@ -1,5 +1,5 @@
 // ARU-199: the daily-homework-reminder-notifications Edge Function's logic. Called every 15 minutes by a pg_cron job
-// (migration 0085) with the secret in the x-cron-secret header. One run asks claim_daily_homework_reminders() for the
+// (migration 0086) with the secret in the x-cron-secret header. One run asks claim_daily_homework_reminders() for the
 // accounts whose local time is 18:00–18:14 right now and that have something to report; the database records each of
 // them as sent for their local day in that same call, so a second or overlapping run gets nobody twice. Each gets one
 // push: "You have n homework to send." and / or "n homework are waiting for checking.", in their language.

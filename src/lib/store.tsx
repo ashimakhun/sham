@@ -413,7 +413,7 @@ type ProfileRow = {
   language?: string | null;
   /** ARU-110: the phone language the app last saved (0052); absent before that migration runs. */
   device_language?: string | null;
-  /** ARU-199: the phone's time zone the app last saved (0085); absent before that migration runs. */
+  /** ARU-199: the phone's time zone the app last saved (0086); absent before that migration runs. */
   time_zone?: string | null;
 };
 type BillingRow = { course_id: string; start_day: number; end_day: number; selected_by: string | null; selected_at: string };
@@ -557,7 +557,7 @@ const NOTIFICATION_KINDS: NotificationKind[] = [
   'new_homework',
   // ARU-170 (0072): Homework due soon, a local reminder only.
   'homework_due',
-  // ARU-199 (0085): the daily homework reminder, a push from the server.
+  // ARU-199 (0086): the daily homework reminder, a push from the server.
   'daily_homework',
   'homework_reviewed',
   'photo_deletion',
@@ -1296,7 +1296,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       // ARU-199 AC 7: on every load, save the phone's (or browser's) time zone when it differs from the saved one, so
       // the daily homework reminder comes at the local 18:00, also after travelling. Whatever the language choice.
-      // Only once 0085 has added the column; nothing is saved when the phone gives no zone; never blocks or shows an
+      // Only once 0086 has added the column; nothing is saved when the phone gives no zone; never blocks or shows an
       // error (a name the server refuses is tried once per app run).
       if (myRow && 'time_zone' in myRow) {
         const zone = phoneTimeZone();

@@ -386,7 +386,7 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    listener / course / discipline / account / workspace clean-up, the daily job and the ZIP. **Apply it together with
    redeploying `homework-photos-zip` and `photo-deletion`**: `homework_photos_for_zip()` changes its return type, so a
    ZIP request between the two steps fails),
-   `0085_daily_homework_reminder.sql` (ARU-199: one push a day at 18:00 the user's own time with the homework they
+   `0086_daily_homework_reminder.sql` (ARU-199: one push a day at 18:00 the user's own time with the homework they
    still have to send and the homework waiting for them to check. Adds `profiles.time_zone` (saved by the app; an
    unknown name is refused), the `notify_daily_homework` switch (on for everyone) with `daily_homework` in
    `set_notification()`, the service-role-only table `daily_homework_reminders` (the last local day each account was
@@ -908,7 +908,7 @@ gets two on one local day even if the job runs twice or two runs overlap. A fail
 missed run means no reminder that day for that quarter hour's accounts.
 
 1. Dashboard → **Database → Extensions**: make sure **pg_cron** and **pg_net** are on.
-2. Run `supabase/migrations/0085_daily_homework_reminder.sql`. Until step 5 the job queues nothing.
+2. Run `supabase/migrations/0086_daily_homework_reminder.sql`. Until step 5 the job queues nothing.
 3. Make a random secret (`openssl rand -hex 24`) and set it as the function's secret:
    ```bash
    npx supabase secrets set DAILY_REMINDER_SECRET=<secret>

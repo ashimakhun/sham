@@ -279,7 +279,7 @@ describe('AC 7: the app saves the time zone on the account', () => {
     expect(mockUpdates).toEqual([]);
   });
 
-  it('before migration 0085 (no time_zone column): writes nothing', async () => {
+  it('before migration 0086 (no time_zone column): writes nothing', async () => {
     Object.assign(mockProfile, { language: 'en' });
     await start();
     await reload();

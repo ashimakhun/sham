@@ -362,7 +362,7 @@ describe('end to end through the push sender', () => {
 
 describe('the Edge Function and the migration', () => {
   const index = fs.readFileSync('supabase/functions/daily-homework-reminder-notifications/index.ts', 'utf8');
-  const migration = fs.readFileSync('supabase/migrations/0085_daily_homework_reminder.sql', 'utf8');
+  const migration = fs.readFileSync('supabase/migrations/0086_daily_homework_reminder.sql', 'utf8');
   const shared = fs.readFileSync('supabase/functions/_shared/daily-homework.ts', 'utf8');
 
   it('the function reads its secret from the environment and calls the claim function with no arguments', () => {
@@ -397,7 +397,7 @@ describe('the Edge Function and the migration', () => {
   it('the README has the setup steps: migration, function secret, deploy without JWT, the two Vault values', () => {
     const readme = fs.readFileSync('README.md', 'utf8');
     const section = readme.slice(readme.indexOf('#### Daily homework reminder (ARU-199)'));
-    expect(section).toContain('supabase/migrations/0085_daily_homework_reminder.sql');
+    expect(section).toContain('supabase/migrations/0086_daily_homework_reminder.sql');
     expect(section).toContain('npx supabase secrets set DAILY_REMINDER_SECRET=<secret>');
     expect(section).toContain('npx supabase functions deploy daily-homework-reminder-notifications --no-verify-jwt');
     expect(section).toContain("'daily_reminder_url'");

@@ -1,5 +1,5 @@
 -- ARU-199: the daily homework reminder at 18:00 local time. Rules under test:
--- supabase/migrations/0085_daily_homework_reminder.sql.
+-- supabase/migrations/0086_daily_homework_reminder.sql.
 --
 -- Every date here is fixed (ARU-206): claim_daily_homework_reminders(at_time) is called with a moment built from a
 -- local time and a zone name, so nothing depends on today's date or on which time-zone data the server has.

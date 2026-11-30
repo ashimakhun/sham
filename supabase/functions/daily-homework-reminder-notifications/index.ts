@@ -1,6 +1,6 @@
 // ARU-199: the daily homework reminder: one push a day at 18:00 the user's time with the homework they still have to
 // send and the homework waiting for them to check. Called every 15 minutes by the pg_cron job daily-homework-reminders
-// (migration 0085, through pg_net, with the secret in x-cron-secret). The logic is in ../_shared/daily-homework.ts
+// (migration 0086, through pg_net, with the secret in x-cron-secret). The logic is in ../_shared/daily-homework.ts
 // (tested with Jest); this file only wires it to Supabase and push.
 //
 // Secrets (Supabase dashboard → Edge Functions → Secrets, or `npx supabase secrets set ...`):
