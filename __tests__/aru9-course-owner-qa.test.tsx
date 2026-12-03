@@ -63,7 +63,7 @@ describe('Owner picker', () => {
     for (const s of ['Student Sam', 'Student Sue', 'Abby Student']) expect(screen.queryByText(s)).toBeNull();
     const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
     // ARU-233: teacher block first, then mentors.
-    expect(names).toEqual(['Teacher Tess', 'Mentor Mo', 'Mentor Nina']);
+    expect(names).toEqual(['Teacher Tess, teacher', 'Mentor Mo, mentor', 'Mentor Nina, mentor']); // ARU-236: with the role
   });
 
   it('edge: everyone else is a listener (teacher aside) → they are all disabled and nothing is sent', async () => {

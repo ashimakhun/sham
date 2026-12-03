@@ -5,6 +5,7 @@ import { AppState, StyleSheet } from 'react-native';
 
 import CourseDetailScreen from '@/app/courses/[id]';
 import CourseChatScreen from '@/app/courses/[id]/chat';
+import { roleColor } from '@/lib/theme';
 import type { CourseMessage } from '@/lib/types';
 
 import { courseA, fakeStore, member } from './helpers/fakeStore';
@@ -59,9 +60,11 @@ it('AC3: own messages are aligned right, others left; the list is inverted so th
   const list = container.queryAll((n) => n.props.inverted === true && Array.isArray(n.props.data))[0];
   // Inverted list: data is newest first, which renders oldest at the top and newest at the bottom.
   expect(list.props.data.map((m: CourseMessage) => m.id)).toEqual(['m3', 'm2', 'm1']);
-  // The owner's role badge and the student's both show.
-  expect(screen.getAllByText('Mentor').length).toBeGreaterThanOrEqual(2);
-  expect(screen.getByText('Student')).toBeTruthy();
+  // ARU-236 AC 5: no role badges; each author's name is coloured by role (the owner and Mo mentors, Sam a student).
+  expect(screen.queryByText('Mentor')).toBeNull();
+  expect(screen.queryByText('Student')).toBeNull();
+  const nameColor = (id: string) => StyleSheet.flatten(screen.getByTestId(`chat-author-${id}`).props.style).color;
+  expect(['m3', 'm2', 'm1'].map(nameColor)).toEqual([roleColor.student, roleColor.mentor, roleColor.mentor]);
 });
 
 it('AC8: removed while the chat is open -> "You are no longer in this course", no input; the Chat button goes', async () => {

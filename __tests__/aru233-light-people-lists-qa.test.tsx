@@ -69,7 +69,8 @@ describe('AC 13: Russian', () => {
     expect(screen.getByTestId('owner-group-mentors')).toHaveTextContent('МЕНТОРЫ');
     const n = screen.getByTestId('owner-candidate-N');
     expect(within(n).getByText(translate('ru', 'courses.ownerListenerNote'))).toBeTruthy();
-    expect(n.props.accessibilityLabel).toBe(`Mentor Nina, ${translate('ru', 'courses.ownerListenerNote')}`);
+    // ARU-236 AC 2: the role right after the name.
+    expect(n.props.accessibilityLabel).toBe(`Mentor Nina, ментор, ${translate('ru', 'courses.ownerListenerNote')}`);
   });
 
   it('Attendance: «Присутствовали» / «Не отметились» headings, «Ментор» under a mentor only', async () => {
@@ -81,7 +82,9 @@ describe('AC 13: Russian', () => {
     await inRu(<MeetingAttendanceScreen />);
     expect(screen.getByRole('header', { name: 'Присутствовали' })).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Не отметились' })).toBeTruthy();
-    expect(within(screen.getByTestId('attendance-N')).getByText('Ментор')).toBeTruthy();
+    // ARU-236 AC 6: no «Ментор» line; the role is read with the name instead.
+    expect(within(screen.getByTestId('attendance-N')).queryByText('Ментор')).toBeNull();
+    expect(within(screen.getByTestId('attendance-N')).getByLabelText('Mentor Nina, ментор')).toBeTruthy();
     expect(within(screen.getByTestId('attendance-S1')).queryByText(/Студент|Ментор/)).toBeNull();
   });
 
@@ -182,8 +185,9 @@ describe('AC 9 / 10: attendance', () => {
     const heading = screen.getByRole('header', { name: 'Attended' });
     expect(within(screen.getByTestId('attendance-S1')).queryByRole('header')).toBeNull();
     expect(heading).toBeTruthy();
-    expect(within(screen.getByTestId('attendance-S1')).getByLabelText('Student Sam')).toBeTruthy();
-    expect(within(screen.getByTestId('attendance-N')).getByLabelText('Mentor Nina, Mentor')).toBeTruthy();
+    // ARU-236 AC 2: every row reads the role after the name, a student's too.
+    expect(within(screen.getByTestId('attendance-S1')).getByLabelText('Student Sam, student')).toBeTruthy();
+    expect(within(screen.getByTestId('attendance-N')).getByLabelText('Mentor Nina, mentor')).toBeTruthy();
   });
 });
 

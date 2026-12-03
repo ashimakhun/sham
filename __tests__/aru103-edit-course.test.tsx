@@ -129,7 +129,7 @@ describe('AC 5 / AC 6: Owner section', () => {
     const store = forRole('M');
     setStore(store);
     const view = await render(<ChangeOwnerScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Mentor Nina' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Mentor Nina, mentor' })); // ARU-236: read with the role
     await waitFor(() => expect(store.changeCourseOwner).toHaveBeenCalledWith('A', 'N'));
     expect(router.back).toHaveBeenCalled();
     setStore(forRole('M', { courses: [{ ...A, createdById: 'N' }] }));

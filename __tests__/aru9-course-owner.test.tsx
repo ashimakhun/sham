@@ -73,10 +73,11 @@ describe('Owner picker', () => {
     const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
     // ARU-233: the teacher's block, then the mentors' block, each sorted; no M (owner), no students.
     // A listener's label also reads the note (ARU-233 analysis note 3).
-    expect(names).toEqual(['Teacher Tess', 'Mentor Mo, Listener of this course — remove them first', 'Mentor Nina']);
+    // ARU-236 AC 2: each row reads the role right after the name.
+    expect(names).toEqual(['Teacher Tess, teacher', 'Mentor Mo, mentor, Listener of this course — remove them first', 'Mentor Nina, mentor']);
     expect(button(/^Mentor Mo/)).toBeDisabled();
     expect(screen.getByText('Listener of this course — remove them first')).toBeTruthy();
-    expect(button('Mentor Nina')).toBeEnabled();
+    expect(button('Mentor Nina, mentor')).toBeEnabled();
   });
 
   it('AC5: tapping a person changes the owner at once and goes back; the list is locked while saving', async () => {
@@ -84,9 +85,9 @@ describe('Owner picker', () => {
     const changeCourseOwner = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     setStore(fakeStore('M', { courseMembers: members, changeCourseOwner }));
     await render(<ChangeOwnerScreen />);
-    await fireEvent.press(button('Mentor Nina'));
+    await fireEvent.press(button('Mentor Nina, mentor'));
     expect(changeCourseOwner).toHaveBeenCalledWith('A', 'N');
-    expect(button('Teacher Tess')).toBeDisabled(); // no second tap while saving
+    expect(button('Teacher Tess, teacher')).toBeDisabled(); // no second tap while saving
     finish();
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     expect(changeCourseOwner).toHaveBeenCalledTimes(1);
@@ -98,10 +99,10 @@ describe('Owner picker', () => {
     });
     setStore(fakeStore('M', { courseMembers: members, changeCourseOwner }));
     await render(<ChangeOwnerScreen />);
-    await fireEvent.press(button('Mentor Nina'));
+    await fireEvent.press(button('Mentor Nina, mentor'));
     expect(await screen.findByText('Only a teacher or mentor can own a course.')).toBeTruthy();
     expect(router.back).not.toHaveBeenCalled();
-    expect(button('Mentor Nina')).toBeEnabled(); // re-enabled for a retry
+    expect(button('Mentor Nina, mentor')).toBeEnabled(); // re-enabled for a retry
   });
 
   it('AC14: a student opening the picker route is not allowed', async () => {

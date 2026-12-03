@@ -3,13 +3,13 @@
 // S3 (student) and M2 (mentor); N is a mentor who isn't a listener; S2 a student who isn't; T the teacher.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 
 import CourseDetailScreen from '@/app/courses/[id]';
 import MeetingAttendanceScreen from '@/app/courses/[id]/meetings/[meetingId]/attendance';
 import { meetingAttendance } from '@/lib/attendance';
 import { canMarkAttendance, canSeeAttendance } from '@/lib/roles';
-import { formatDateTime } from '@/lib/theme';
+import { formatDateTime, roleColor } from '@/lib/theme';
 import type { Meeting, MeetingAttendance } from '@/lib/types';
 
 import { courseA, fakeStore, member, users } from './helpers/fakeStore';
@@ -199,9 +199,11 @@ describe('Attendance screen (AC6, AC8, AC9)', () => {
     expect(screen.getByRole('header', { name: 'Not marked' })).toBeTruthy();
     const names = screen.getAllByText(/Mentor Mo|Student Sam|Abby Student/).map((t) => t.props.children);
     expect(names).toEqual(['Mentor Mo', 'Student Sam', 'Abby Student']); // Attended (by name), then Not marked
-    // ARU-233: no role badges; a mentor gets a muted "Mentor" line, a student no second line.
+    // ARU-233: no role badges; ARU-236 AC 6: no muted "Mentor" line either, the names are coloured by role.
     expect(screen.queryAllByText('Student')).toHaveLength(0);
-    expect(screen.getAllByText('Mentor').length).toBe(1);
+    expect(screen.queryAllByText('Mentor')).toHaveLength(0);
+    const color = (name: string) => StyleSheet.flatten(screen.getByText(name).props.style).color;
+    expect([color('Mentor Mo'), color('Student Sam')]).toEqual([roleColor.mentor, roleColor.student]);
   });
 
   it('AC6: a heading is hidden when its list is empty', async () => {

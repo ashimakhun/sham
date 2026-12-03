@@ -119,7 +119,7 @@ describe('AC 6: the Private badge', () => {
     await render(<MeetingNotesScreen />);
     const mine = within(screen.getByTestId('listener-note-n-S1'));
     expect(mine.getByText('Private')).toBeTruthy();
-    expect(mine.getByLabelText('Student Sam, Private')).toBeTruthy();
+    expect(mine.getByLabelText('Student Sam, student, Private')).toBeTruthy(); // ARU-236: the role after the name
     expect(within(screen.getByTestId('listener-note-n-M2')).queryByText('Private')).toBeNull();
   });
 

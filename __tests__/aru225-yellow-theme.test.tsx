@@ -58,7 +58,8 @@ describe('tokens (colour mapping)', () => {
     expect(colors.primary).toBe('#7A5B00');
     expect(colors.accent).toBe('#F2B705');
     expect(colors.logo).toBe('#C28F00');
-    expect(roleColor.student).toBe('#7A5B00');
+    // ARU-236 changed the role colours: the student's is a dark yellow-brown, a little off the theme colour.
+    expect(roleColor.student).toBe('#8B6914');
   });
 
   it('warning colour: brick text, peach soft fill, thin border', () => {
@@ -80,8 +81,9 @@ describe('tokens (colour mapping)', () => {
       warningSoft: '#FFFBEB',
       mutedSoft: '#F3F4F6',
     });
-    expect(roleColor.teacher).toBe('#7C3AED');
-    expect(roleColor.mentor).toBe('#0891B2');
+    // ARU-236: the teacher in the normal text colour, the mentor dark blue.
+    expect(roleColor.teacher).toBe(colors.text);
+    expect(roleColor.mentor).toBe('#1E3A8A');
   });
 
   it('AC 10: every text / background pair is at least 4.5:1', () => {
