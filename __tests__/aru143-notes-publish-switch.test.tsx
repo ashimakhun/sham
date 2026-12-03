@@ -55,8 +55,8 @@ describe('AC 1: the switch in the editor', () => {
     expect(publish().props.value).toBe(false);
     expect(publish().props.accessibilityLabel).toBe('Publish');
     expect(screen.getByText('Only you will see these notes.')).toBeTruthy();
-    // The app's indigo switch (ARU-116).
-    expect(publish().props.onTintColor).toBe(colors.primary);
+    // The app's themed switch (ARU-116; yellow since ARU-225).
+    expect(publish().props.onTintColor).toBe(colors.accent);
     await fireEvent(publish(), 'valueChange', true);
     expect(screen.getByText('Everyone in the course and the teacher will see these notes.')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Notes'), 'Covered fractions');

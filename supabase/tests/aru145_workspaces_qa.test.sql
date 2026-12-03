@@ -300,8 +300,15 @@ select t.ok((select count(*) from course_payment_exemptions where course_id = t.
 select t.eq((select array_agg(u order by u) from chat_message_recipients(t.x('XCM')) r, unnest(r.recipient_ids) u),
   (select array_agg(id order by id) from profiles where id in (t.x('XT'), t.x('XM'))), 'AC10 W2 course chat: W2''s teacher and owner, not the first teacher');
 select t.eq((select array_agg(user_id) from new_homework_recipients(t.x('XA'))), array[t.x('XS')], 'AC10 new homework in W2: only W2''s listener');
+-- ARU-224 (0090): a course with checker rows notifies its checkers, never its owner. XC's only checker row is the raw
+-- one above for XS, the sender and a student, so nobody is notified; without that row it is W2's owner, as before.
+select t.eq((select count(*) from homework_submitted_recipient(t.x('XH'))), 0::bigint,
+  'AC10 homework sent in W2 (ARU-224: the course has a checker row): nobody of either workspace');
+begin;
+delete from course_homework_checkers where course_id = t.x('XC');
 select t.eq((select array_agg(user_id) from homework_submitted_recipient(t.x('XH'))), array[t.x('XM')],
-  'AC10 homework sent in W2: only W2''s course owner');
+  'AC10 homework sent in W2, no checkers: only W2''s course owner');
+rollback;
 insert into auth.users (id, email, raw_user_meta_data) values (t.x('P2'), 'qp2@x.test', '{"full_name":"Pia New"}');
 select t.eq((select array_agg(user_id) from new_account_notification(t.x('P2'))), array[t.id('T')],
   'AC10 a new account in the first workspace: only its teacher, not W2''s');

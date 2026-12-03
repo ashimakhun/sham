@@ -9,6 +9,7 @@ import { SignUpLanguageSwitch } from '@/components/LanguageSwitch';
 import { AgreeCheckbox } from '@/components/LegalLinks';
 import { Button, ErrorText, Field, Segmented, styles } from '@/components/ui';
 import { useFormLanguage, useI18n } from '@/i18n/context';
+import { font } from '@/lib/fonts';
 import { PASSWORD_MIN, WORKSPACE_NAME_MAX } from '@/lib/password';
 import { NAME_MAX } from '@/lib/profileName';
 import { useStore } from '@/lib/store';
@@ -89,12 +90,17 @@ export default function SignInScreen() {
             <Image
               source={require('../../assets/logo.png')}
               style={{ width: 72, height: 76, marginBottom: 12, alignSelf: 'center' }}
+              // ARU-225 AC 7: the PNG is a one-colour line on transparency, so the tint draws the same line in gold.
+              tintColor={colors.logo}
               resizeMode="contain"
               accessibilityIgnoresInvertColors
               accessible={false}
               testID="app-logo"
             />
-            <Text style={[styles.h1, { textAlign: 'center' }]}>Sham</Text>
+            {/* ARU-225 AC 7: thin (200) instead of bold, in the normal text colour. */}
+            <Text testID="app-title" style={[styles.h1, font(200), { textAlign: 'center' }]}>
+              Sham
+            </Text>
             <Text style={[styles.muted, { textAlign: 'center' }]}>{t('signIn.tagline')}</Text>
           </View>
 

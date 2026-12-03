@@ -33,7 +33,7 @@ describe('ARU-114 request icons', () => {
     const accept = screen.getByTestId('accept-request-P');
     const reject = screen.getByTestId('reject-request-P');
     expect(flat(accept)).toMatchObject({ backgroundColor: colors.successSoft, width: 36, height: 36, borderRadius: 18 });
-    expect(flat(reject)).toMatchObject({ backgroundColor: '#FEF2F2', width: 36, height: 36, borderRadius: 18 });
+    expect(flat(reject)).toMatchObject({ backgroundColor: colors.dangerSoft, width: 36, height: 36, borderRadius: 18 });
     expect(screen.queryByText('Accept')).toBeNull();
     expect(screen.queryByText('Reject')).toBeNull();
     expect(screen.queryByText('Declined')).toBeNull();

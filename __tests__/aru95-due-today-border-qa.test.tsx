@@ -67,7 +67,7 @@ it('AC8: the bordered card keeps the card\'s padding, radius and margins; only t
   const card = screen.getByTestId('assignment-due-today-today');
   const s = StyleSheet.flatten(card.props.style);
   const base = StyleSheet.flatten(styles.card);
-  expect(s).toEqual({ ...base, borderWidth: 1, borderColor: colors.danger });
+  expect(s).toEqual({ ...base, borderWidth: 1, borderColor: colors.dangerBorder });
 });
 
 it('accessibility: the bordered card has no label or role that would replace its text', async () => {

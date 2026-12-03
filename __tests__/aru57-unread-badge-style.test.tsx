@@ -36,13 +36,13 @@ describe('course card icon', () => {
     await render(<CoursesScreen />);
     const badge = screen.getByTestId('unread-badge', hidden);
     const style = badgeStyle();
-    expect(style.backgroundColor).toBe(colors.primary);
+    expect(style.backgroundColor).toBe(colors.primaryFill);
     expect(style.backgroundColor).not.toBe(colors.danger);
     expect(style.borderColor).toBe(colors.card);
     expect(style.borderWidth).toBeGreaterThan(0);
     expect(badge.props.pointerEvents).toBe('none');
     const text = screen.getByText(n > 99 ? '99+' : String(n), hidden);
-    expect(StyleSheet.flatten(text.props.style).color).toBe('#fff');
+    expect(StyleSheet.flatten(text.props.style).color).toBe(colors.onPrimary);
   });
 
   it('is centred over the icon\'s top-right corner and stays inside the 44×44 target', async () => {

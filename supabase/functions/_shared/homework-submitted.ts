@@ -1,8 +1,8 @@
 // ARU-89: the homework-submitted-notifications Edge Function's logic. Called by the trigger from migration 0045
 // (through pg_net) once per inserted homework, with {"homework_id": "<id>"} and "Authorization: Bearer <secret>".
-// Asks homework_submitted_recipient() who gets the message (the course's current owner, if Approved and still a
-// teacher or mentor) and sends "New homework to check from <sender name> in <course title>: <assignment title>"
-// through the ARU-48 helper, which skips an unlinked owner or one with Homework submitted off. Nothing is retried.
+// Asks homework_submitted_recipient() who gets the message (ARU-224: the course's homework checkers, or its current
+// owner when it has none; each Approved and still a teacher or mentor, never the sender) and sends "New homework to check from <sender name> in <course title>: <assignment title>"
+// through the ARU-48 helper, which skips a recipient with no phone registered or with Homework submitted off. Nothing is retried.
 // No Deno-only imports, so Jest can test it.
 
 import { localizedMessage, type SendResult, type NotificationMessage, withTapData } from './notification.ts';
@@ -34,7 +34,7 @@ export function homeworkSubmittedText(_senderName: string, courseTitle: string, 
   return notificationText('en', 'homeworkSubmitted', { course: courseTitle, assignment: assignmentTitle });
 }
 
-/** One message per recipient row (in practice zero or one: the owner). */
+/** One message per recipient row (ARU-224: every checker of the course, or its owner when it has no checkers). */
 export function homeworkSubmittedMessages(rows: HomeworkSubmittedRecipient[]): NotificationMessage[] {
   return rows.map((r) =>
     localizedMessage(

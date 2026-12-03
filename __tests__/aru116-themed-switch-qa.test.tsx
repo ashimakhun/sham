@@ -49,7 +49,7 @@ afterEach(() => {
 
 // The rendered native switch: onTintColor = ON track, tintColor = OFF track, thumbTintColor = knob.
 const expectThemed = (sw: { props: Record<string, unknown> }) => {
-  expect(sw.props.onTintColor).toBe(colors.primary);
+  expect(sw.props.onTintColor).toBe(colors.accent);
   expect(sw.props.thumbTintColor).toBe("#FFFFFF");
   expect(sw.props.tintColor).toBeUndefined();
   expect(
@@ -198,7 +198,7 @@ describe("AC 5 / AC 7: while saving", () => {
     const sw = () => screen.getByLabelText("Accountant, Mentor Nina");
     expect(StyleSheet.flatten(sw().props.style)?.opacity).toBeUndefined();
     // AC 1 / AC 3 on Android: the theme track and a white knob are both set, so the knob isn't tinted.
-    expect(sw().props.trackColorForTrue).toBe(colors.primary);
+    expect(sw().props.trackColorForTrue).toBe(colors.accent);
     expect(sw().props.thumbTintColor).toBe("#FFFFFF");
     // Toggle without awaiting the save (it stays pending until save.resolve()).
     await act(async () => {

@@ -53,7 +53,7 @@ const cardStyle = (id: string) =>
   StyleSheet.flatten(screen.getByText(`Assignment ${id}`).parent!.parent!.props.style);
 const isRed = (id: string) => {
   const s = cardStyle(id);
-  return s.borderWidth === 1 && s.borderColor === colors.danger;
+  return s.borderWidth === 1 && s.borderColor === colors.dangerBorder;
 };
 const hasBadge = (id: string) => within(screen.getByText(`Assignment ${id}`).parent!).queryByText('Overdue') !== null;
 
@@ -138,7 +138,7 @@ it('AC7: the bordered overdue card keeps the card layout; only the border width 
   setStore(fakeStore('S1', { courseMembers: [member('A', 'S1')], meetings: [meeting('C1')], assignments: [reported] }));
   await render(<HomeworkScreen />);
   const s = StyleSheet.flatten(screen.getByTestId('assignment-overdue-reported').props.style);
-  expect(s).toEqual({ ...StyleSheet.flatten(styles.card), borderWidth: 1, borderColor: colors.danger });
+  expect(s).toEqual({ ...StyleSheet.flatten(styles.card), borderWidth: 1, borderColor: colors.dangerBorder });
   expect(screen.getByText(/^Due /)).toBeTruthy();
 });
 

@@ -16,6 +16,9 @@ An educational mobile app where teachers, mentors and students work together:
 - **The course owner, the course's checkers and the teacher** see a course's homework, leave a comment and mark it
   as checked (never their own). The owner or the teacher picks checkers among the course's mentor listeners with the
   **Checks homework** switch on the Listeners page (ARU-223); with no checkers only the owner and the teacher see it.
+  The "New homework to check" push and a mentor's daily "waiting for checking" count go to the course's checkers
+  (to its owner when it has none), and a meeting's who-sent list with **Remind** is for the owner, the checkers and
+  the teacher (ARU-224).
 - **All homework lives on the Homework tab** (ARU-80; course details no longer lists it); its **Checked** list has a
   course filter.
 - **Each course** has a chat with a new-message counter for its owner, listeners and the teacher.
@@ -437,6 +440,16 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    to `content_reports`, `report_content()`, `report_content_exists()` and `delete_content()`. Not in the realtime
    publication: comments reload when a post opens or is pulled to refresh. Changes no existing row and deletes
    nothing; no Edge Function changes).
+   After `0089_material_comments.sql` run `0090_homework_checkers_notifications.sql` (ARU-224: homework checkers,
+   part 2. Replaces five functions, nothing else: `homework_submitted_recipient()` returns one row per recipient
+   (every checker of the course, or its owner when it has no checkers; never the sender);
+   `claim_daily_homework_reminders()` counts for a mentor only the homework of courses they check, or own when the
+   course has no checkers (the teacher's count is unchanged); `can_see_homework_sent()` is now the teacher, the
+   course's owner and its checkers (before: mentors who are **not** listeners), which `homework_sent_list()`,
+   `homework_reminder_status()`, `remind_missing_homework()` and the `homework_reminders` read rule follow;
+   `remind_missing_homework()` refuses others with the new `sham:homework_reminder_checkers_only` and doesn't count
+   its caller; `homework_reminder_recipients()` leaves out the reminder's sender. Changes no table, policy, grant or
+   row; no Edge Function needs redeploying).
    After `0090` (ARU-224) run `0091_material_comment_likes.sql` (ARU-227: likes on Blog comments and the
    **Comments and likes** pushes. Adds the table `material_comment_likes` (comment, user, time, workspace; one like
    per user and comment) with RLS as `material_likes`: approved users of the workspace read every like, a user adds
@@ -819,12 +832,14 @@ To change a Vault value later: `select vault.update_secret((select id from vault
 
 #### Homework submitted (ARU-89)
 
-When a listener submits homework, the course's current owner (teacher or mentor, if Approved) gets "New homework to
+When a listener submits homework, every homework checker of the course (ARU-224), or the course's current owner when
+it has no checkers (each a teacher or mentor, if Approved, and never the sender), gets "New homework to
 check from <sender name> in <course title>: <assignment title>" within seconds, if they left
 **Homework submitted** on (teachers and mentors see this switch; students don't). An after-insert trigger on
 `homework` queues one `pg_net` POST `{"homework_id": "<id>"}` with `Authorization: Bearer <secret>` to the Edge
 Function `homework-submitted-notifications`, which asks `homework_submitted_recipient()` (service role only) for the
-owner at that moment and sends. Checking, unchecking and comment edits send nothing. Submitting never fails because
+recipients at that moment (one row each) and sends one push per row. A course with checkers never notifies its owner,
+also when its only checker is the sender (then nobody is notified). Checking, unchecking and comment edits send nothing. Submitting never fails because
 of this; a failed send is dropped, never retried.
 
 1. Dashboard → **Database → Extensions**: make sure **pg_net** is on.
@@ -944,8 +959,9 @@ To change a Vault value later: `select vault.update_secret((select id from vault
 #### Homework reminders (ARU-193)
 
 On the **Homework sent** screen (opened from "Homework sent: x of y" on a completed meeting's tile) the teacher, the
-course owner or a mentor who isn't a listener of the course taps **Remind all who didn't send**. Each listener who
-hasn't sent that homework (Approved accounts) gets the push "Homework reminder: send «<homework>» for <course>." in
+course owner or one of the course's homework checkers (ARU-224; before: any mentor who isn't a listener of the course)
+taps **Remind all who didn't send**. Each listener who hasn't sent that homework (Approved accounts; never the person
+who sent the reminder, who can be a checker and so a listener) gets the push "Homework reminder: send «<homework>» for <course>." in
 their language, if they left **Homework due soon** on and have a phone registered. At most one reminder per homework
 every 24 hours: `remind_missing_homework()` refuses a second one, also when two people tap at the same moment. It
 records the reminder in `homework_reminders`; an after-insert trigger queues one `pg_net` POST
@@ -976,8 +992,9 @@ dropped, never retried. No cron job.
 Once a day, at 18:00 in the user's own time zone, an Approved account with a phone registered gets one push, if it
 left **Daily homework reminder** on (every role sees this switch) and has something to report: "You have 3 homework to
 send." (students and mentors: assignments of the courses they listen to that they haven't sent, overdue ones included)
-and / or "5 homework are waiting for checking." (mentors and the teacher: the same homework as their **To check**
-tab), in their language. Counts only: no titles, no names. With nothing to send and nothing to check there is no push.
+and / or "5 homework are waiting for checking." (the teacher: every submitted homework of the workspace; a mentor,
+since ARU-224: homework of the courses they check, and of the courses they own that have no checkers, never their
+own), in their language. Counts only: no titles, no names. With nothing to send and nothing to check there is no push.
 The app saves the phone's (or browser's) time zone on the account each time it loads (`profiles.time_zone`); until
 it is known, or if the stored name isn't one the server knows, 18:00 **Asia/Almaty** is used. No IP address or
 location is read or stored.
@@ -1333,7 +1350,7 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | Mark a completed meeting's homework checked (ARU-126: no undo in the app) | | any course they can see, not one they're a listener of | any course |
 | Mark / undo own attendance of a started meeting | courses they're in | courses they're in |  |
 | See how many listeners sent homework for an assignment (ARU-130; count only) | courses they're in | all courses (not hidden ones they aren't in) | ✓ |
-| See who sent homework for an assignment and who didn't, and remind those who didn't (ARU-193; once every 24 hours) | | own courses and courses they don't listen to (not hidden ones they aren't in) | ✓ |
+| See who sent homework for an assignment and who didn't, and remind those who didn't (ARU-193, ARU-224; once every 24 hours) | | courses they own or check | ✓ |
 | See who attended a meeting | own marks only | ✓ (own courses and courses they don't listen to; own marks only where a listener) | ✓ |
 | See materials              | ✓         | ✓                  | ✓       |
 | Share / delete materials   |           | ✓ (own materials)  | ✓ (own) |
@@ -1377,12 +1394,12 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | Get "Your homework … was reviewed" (ARU-49; **Homework reviewed** on) | own homework, when checked | own homework (sent as a listener), when checked | (never sends homework) |
 | Get "New homework" (ARU-50; **New homework** on) | courses they're in | courses they're in (not their own) |  |
 | Get "New account waiting for your approval" (ARU-84; **New accounts** on) |  |  | ✓ (every new sign-up, and every deactivated account that joins, ARU-181) |
-| Get "New homework to check" (ARU-89; **Homework submitted** on) | never | courses they own | courses they own |
+| Get "New homework to check" (ARU-89, ARU-224; **Homework submitted** on; never for their own homework) | never | courses they check; courses they own that have no checkers | courses they own that have no checkers |
 | Get "New blog post" / "New file in the knowledge base" (ARU-102; **New materials** on) | items they can see, not their own | items they can see, not their own | items they can see, not their own |
 | Get "New comment on your post" (ARU-227; **Comments and likes** on) | — (students write no posts) | comments by others on their own posts | comments by others on their own posts |
 | Get "Your comment … got a like" (ARU-227; **Comments and likes** on; once per person and comment) | likes by others on their own comments | likes by others on their own comments | likes by others on their own comments |
 | Get "New notes on a … meeting" (ARU-151; **Meeting notes** on) | courses they're in, not their own notes | courses they own or are in, not their own notes | all courses, not their own notes |
-| Get the daily homework reminder at 18:00 their time (ARU-199; **Daily homework reminder** on; only with something to report) | homework still to send | homework still to send + homework waiting to be checked (as their To check tab) | homework waiting to be checked (all courses) |
+| Get the daily homework reminder at 18:00 their time (ARU-199; **Daily homework reminder** on; only with something to report) | homework still to send | homework still to send + homework waiting to be checked in the courses they check and in the courses they own that have no checkers (ARU-224) | homework waiting to be checked (all courses) |
 | Turn Accountant on / off for a mentor (ARU-65) | |         | ✓       |
 | Select / unselect paid courses |         | accountants (any course they can see) |  |
 | See paid courses, change their payment period | | accountants (all they can see) | ✓ (all) |

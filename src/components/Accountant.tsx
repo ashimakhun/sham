@@ -227,8 +227,8 @@ function PaidCourseRow({ billing, title, now }: { billing: CourseBilling; title:
         {waiting > 0 ? (
           <View
             testID={`requests-${billing.courseId}`}
-            style={{ backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Text style={{ color: '#fff', fontSize: 12, ...font(600) }}>{t('accountant.requestCount', { count: waiting })}</Text>
+            style={{ backgroundColor: colors.primaryFill, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <Text style={{ color: colors.onPrimary, fontSize: 12, ...font(600) }}>{t('accountant.requestCount', { count: waiting })}</Text>
           </View>
         ) : null}
         <Ionicons name="chevron-forward" size={20} color={colors.muted} />

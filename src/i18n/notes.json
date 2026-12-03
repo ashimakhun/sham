@@ -1028,6 +1028,7 @@
   "homeworkSent.sendFailed": "Homework sent screen · red text above the reminder button when the reminder couldn't be sent (offline)",
   "db.homework_reminder_not_found": "Database error · a homework reminder for a homework that doesn't exist or isn't visible to the user (ARU-193)",
   "db.homework_reminder_not_allowed": "Database error · a homework reminder sent by someone who isn't allowed to",
+  "db.homework_reminder_checkers_only": "Database error · a homework reminder sent by someone who isn't the course owner, a homework checker or the teacher (ARU-224; replaces db.homework_reminder_not_allowed)",
   "db.homework_reminder_not_completed": "Database error · a homework reminder for a meeting that isn't Completed",
   "db.homework_reminder_too_soon": "Database error · a second homework reminder within 24 hours (the app reloads the screen instead of showing it)",
   "db.homework_reminder_nobody": "Database error · a homework reminder when nobody is missing (the app reloads the screen instead of showing it)",
