@@ -13,7 +13,7 @@ import { params, setStore } from './helpers/mocks';
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
 
-const SHARE = '+ Share material';
+const SHARE = '+ New post';
 const DELETE = 'Delete material';
 const SHARER_HINT = 'Share a lesson, notes or a link with your class.';
 const STUDENT_HINT = 'Your teacher and mentors have not shared anything yet.';
@@ -33,7 +33,7 @@ const all = [byTess, byMax, byNina];
 beforeEach(() => jest.clearAllMocks());
 
 describe('AC1/AC7/AC9: Materials tab', () => {
-  it.each(['M', 'T'] as const)('%s sees "+ Share material" and the sharer empty hint', async (who) => {
+  it.each(['M', 'T'] as const)('%s sees "+ New post" and the sharer empty hint', async (who) => {
     setStore(fakeStore(who));
     await render(<MaterialsScreen />);
     await fireEvent.press(screen.getByRole('button', { name: SHARE }));
@@ -61,7 +61,7 @@ it('AC2/AC10: a mentor shares through the form; empty title/content keeps the bu
   const addMaterial = jest.fn(async () => {});
   setStore(fakeStore('M', { addMaterial }));
   await render(<NewMaterialScreen />);
-  const button = () => screen.getByRole('button', { name: 'Share with class' });
+  const button = () => screen.getByRole('button', { name: 'Publish' });
   expect(button()).toBeDisabled();
   await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), 'Notes');
   await fireEvent.changeText(screen.getByPlaceholderText('Explanation, instructions, what to read…'), '   ');
