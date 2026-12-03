@@ -62,6 +62,12 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     meetingListenerNotes: [],
     assignmentSentCounts: {},
     materialLikes: [],
+    // ARU-226: no comments unless a test gives some.
+    materialComments: [],
+    addMaterialComment: jest.fn(async () => {}),
+    updateMaterialComment: jest.fn(async () => {}),
+    deleteMaterialComment: jest.fn(async () => {}),
+    refreshMaterialComments: jest.fn(async () => {}),
     courseFeedback: [],
     loading: false,
     dataLoaded: true,

@@ -1,5 +1,5 @@
 import { isOpenForAttendance } from './meetings';
-import type { Course, CourseMember, Homework, HomeworkChecker, Meeting, MeetingListenerNote, Role, User } from './types';
+import type { Course, CourseMember, Homework, HomeworkChecker, Material, MaterialComment, Meeting, MeetingListenerNote, Role, User } from './types';
 
 /** Mirrors the "teachers and mentors create courses" RLS policy (supabase/migrations/0003_courses.sql). */
 export function canCreateCourse(role: Role | undefined) {
@@ -202,4 +202,22 @@ export function canDeleteChatMessage(user: User | null | undefined, course?: Pic
  *  approved accounts. The database refuses self-blocks and other workspaces too (0066). */
 export function canBlock(user: User | null | undefined, authorId: string | null | undefined) {
   return canReport(user, authorId);
+}
+
+/** ARU-226 AC 4: mirrors update_material_comment() (0089): only the author edits a comment (never a deleted
+ *  account's: it has no author). */
+export function canEditComment(user: User | null | undefined, comment: Pick<MaterialComment, 'authorId'>) {
+  return !!user && !!comment.authorId && comment.authorId === user.id;
+}
+
+/** ARU-226 AC 5-7: mirrors delete_material_comment() (0089): the comment's author, the workspace's teacher, or the
+ *  post's author while they are still a teacher or mentor (as the post's own Delete). */
+export function canDeleteComment(
+  user: User | null | undefined,
+  post: Pick<Material, 'teacherId'>,
+  comment: Pick<MaterialComment, 'authorId'>,
+) {
+  if (!user) return false;
+  if (canEditComment(user, comment) || user.role === 'teacher') return true;
+  return user.role === 'mentor' && post.teacherId === user.id;
 }

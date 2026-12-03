@@ -45,16 +45,19 @@ export function likesOf(
  * ARU-120: a row with `children` ("author · date") on the left and the like heart with its count on the right, plus
  * the like error under it. The heart is a plain icon (no background or border) with a 44×44 touch area. It always
  * takes the touch, even while saving, so a tap on it never falls through to the Blog card and opens the post.
+ * ARU-226: `extra` (the Blog card's comment icon) sits just left of the heart.
  */
 export function LikeRow({
   materialId,
   liked,
   count,
+  extra,
   children,
 }: {
   materialId: string;
   liked: boolean;
   count: number;
+  extra?: ReactNode;
   children: ReactNode;
 }) {
   const { likeMaterial, unlikeMaterial } = useStore();
@@ -66,6 +69,7 @@ export function LikeRow({
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flex: 1, flexShrink: 1 }}>{children}</View>
+        {extra}
         <Pressable
           testID={`like-${materialId}`}
           accessibilityRole="button"

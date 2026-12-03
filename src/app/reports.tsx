@@ -156,6 +156,8 @@ function placeOf(
     case 'general_message':
       return t('reports.place.generalChat');
     case 'blog_post':
+    // ARU-226: a comment is on a Blog post (the report's title is the post's).
+    case 'blog_comment':
       return t('reports.place.blog');
     case 'pdf':
       return report.courseId ? `${t('reports.place.knowledgeBase')} · ${course}` : t('reports.place.knowledgeBase');

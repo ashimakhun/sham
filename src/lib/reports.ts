@@ -13,7 +13,16 @@ export const REPORT_REASONS: { value: ReportReason; label: TextId }[] = [
   { value: 'other', label: 'report.reason.other' },
 ];
 
-export const CONTENT_KINDS: ContentKind[] = ['course_message', 'general_message', 'meeting_note', 'blog_post', 'pdf', 'review'];
+export const CONTENT_KINDS: ContentKind[] = [
+  'course_message',
+  'general_message',
+  'meeting_note',
+  'blog_post',
+  'pdf',
+  'review',
+  // ARU-226
+  'blog_comment',
+];
 
 export const isContentKind = (value: unknown): value is ContentKind => CONTENT_KINDS.includes(value as ContentKind);
 

@@ -278,6 +278,18 @@ export type MeetingAttendance = { meetingId: string; userId: string; markedAt: s
 
 /** A like on a Blog post (ARU-52): one per user and post. */
 export type MaterialLike = { materialId: string; userId: string; createdAt: string };
+/** A comment on a Blog post (ARU-226). */
+export type MaterialComment = {
+  id: string;
+  materialId: string;
+  /** Null when the author deleted their account. */
+  authorId: string | null;
+  /** Markdown, as Blog posts and meeting notes. */
+  body: string;
+  createdAt: string;
+  /** Equals createdAt until the first edit. */
+  updatedAt: string;
+};
 /** A listener's rating and review of a started course (ARU-53): one per listener and course. */
 export type CourseFeedback = {
   id: string;
@@ -292,7 +304,15 @@ export type CourseFeedback = {
 };
 
 /** ARU-158: what can be reported (content_reports.content_kind). */
-export type ContentKind = 'course_message' | 'general_message' | 'meeting_note' | 'blog_post' | 'pdf' | 'review';
+export type ContentKind =
+  | 'course_message'
+  | 'general_message'
+  | 'meeting_note'
+  | 'blog_post'
+  | 'pdf'
+  | 'review'
+  /** ARU-226: a comment on a Blog post. */
+  | 'blog_comment';
 export type ReportReason = 'offensive' | 'spam' | 'harassment' | 'other';
 export type ReportStatus = 'open' | 'removed' | 'dismissed';
 

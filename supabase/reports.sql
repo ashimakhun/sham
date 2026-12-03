@@ -13,7 +13,7 @@ select r.id as report_id,
        r.content_kind,
        r.content_id,
        coalesce(r.course_title, case r.content_kind when 'general_message' then 'General chat'
-         when 'blog_post' then 'Blog' when 'pdf' then 'Knowledge base' end) as place,
+         when 'blog_post' then 'Blog' when 'blog_comment' then 'Blog' when 'pdf' then 'Knowledge base' end) as place,
        r.meeting_at,
        r.content_title,
        r.content_text,
@@ -47,6 +47,7 @@ delete from course_messages where id = '00000000-0000-0000-0000-000000000000';  
 delete from general_messages where id = '00000000-0000-0000-0000-000000000000';       -- general_message
 delete from meeting_listener_notes where id = '00000000-0000-0000-0000-000000000000'; -- meeting_note
 delete from materials where id = '00000000-0000-0000-0000-000000000000';              -- blog_post
+delete from material_comments where id = '00000000-0000-0000-0000-000000000000';      -- blog_comment (ARU-226)
 delete from course_feedback where id = '00000000-0000-0000-0000-000000000000';        -- review
 -- pdf: the row and its stored file. First note the file's path, delete the row, then delete the file in
 -- Storage -> materials (the SQL Editor can't remove Storage files).
