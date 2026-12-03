@@ -290,6 +290,8 @@ export type MaterialComment = {
   /** Equals createdAt until the first edit. */
   updatedAt: string;
 };
+/** A like on a Blog comment (ARU-227): one per user and comment, never on one's own comment. */
+export type MaterialCommentLike = { commentId: string; userId: string; createdAt: string };
 /** A listener's rating and review of a started course (ARU-53): one per listener and course. */
 export type CourseFeedback = {
   id: string;
@@ -401,4 +403,6 @@ export type NotificationKind =
   // ARU-170: Homework due soon, a reminder the phone schedules itself (no push counterpart).
   | 'homework_due'
   // ARU-199: the daily 18:00 push with the homework still to send and waiting to be checked.
-  | 'daily_homework';
+  | 'daily_homework'
+  // ARU-227: a new comment on my Blog post and a like on my comment (one switch, Comments and likes).
+  | 'comments';

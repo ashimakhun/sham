@@ -90,8 +90,10 @@ it('AC 5: New materials is listed for every role, right after General chat (teac
     expect(i).toBeGreaterThan(0);
     expect(kinds[i - 1]).toBe('general_chat');
     // ARU-151 AC 7: Meeting notes now sits right below New materials, so for the teacher New accounts comes after it.
-    expect(kinds[i + 1]).toBe('meeting_notes');
-    if (role === 'teacher') expect(kinds[i + 2]).toBe('new_account');
+    // ARU-227 AC 5: Comments and likes sits right below New materials, before Meeting notes.
+    expect(kinds[i + 1]).toBe('comments');
+    expect(kinds[i + 2]).toBe('meeting_notes');
+    if (role === 'teacher') expect(kinds[i + 3]).toBe('new_account');
     else expect(kinds.includes('new_account')).toBe(false);
   }
   expect(notificationSwitchesFor('student').find((s) => s.kind === 'new_material')?.label).toBe('New materials');

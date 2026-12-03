@@ -17,7 +17,9 @@ export const NOTIFICATION_SWITCHES: { kind: NotificationKind; label: string }[] 
   { kind: 'general_chat', label: 'General chat' },
   // ARU-102: every role, right below General chat (for the teacher, before New accounts).
   { kind: 'new_material', label: 'New materials' },
-  // ARU-151: every role, right below New materials (for the teacher, before New accounts).
+  // ARU-227: every role, right below New materials: a new comment on my post and a like on my comment.
+  { kind: 'comments', label: 'Comments and likes' },
+  // ARU-151: every role, below Comments and likes (for the teacher, before New accounts).
   { kind: 'meeting_notes', label: 'Meeting notes' },
   // ARU-84: only the teacher accepts accounts, so only the teacher sees it (right after Chat messages).
   { kind: 'new_account', label: 'New accounts' },
@@ -29,7 +31,7 @@ export const NOTIFICATION_SWITCHES: { kind: NotificationKind; label: string }[] 
  * accounts. Students: also no homework submitted.
  */
 const KINDS_FOR: Record<Role, NotificationKind[]> = {
-  teacher: ['homework_submitted', 'chat_message', 'general_chat', 'new_material', 'meeting_notes', 'new_account'],
+  teacher: ['homework_submitted', 'chat_message', 'general_chat', 'new_material', 'comments', 'meeting_notes', 'new_account'],
   mentor: [
     'meeting_started',
     'new_homework',
@@ -39,6 +41,7 @@ const KINDS_FOR: Record<Role, NotificationKind[]> = {
     'chat_message',
     'general_chat',
     'new_material',
+    'comments',
     'meeting_notes',
   ],
   student: [
@@ -49,6 +52,7 @@ const KINDS_FOR: Record<Role, NotificationKind[]> = {
     'chat_message',
     'general_chat',
     'new_material',
+    'comments',
     'meeting_notes',
   ],
 };

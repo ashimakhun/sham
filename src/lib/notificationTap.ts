@@ -89,6 +89,13 @@ export const TAP_TARGETS: Record<string, TargetRow> = {
     loaded: (ids, ctx) =>
       id(ids, 'material_id') ? has(ctx.materials, id(ids, 'material_id')) : has(ctx.materialFiles, id(ids, 'file_id')),
   },
+  // ARU-227: a new comment on my post, or a like on my comment: the Blog post's page (material_id). A post that is
+  // gone shows the page's own "not found"; a comment that is gone just isn't in the list.
+  comments: {
+    tab: '/materials',
+    href: (ids) => (id(ids, 'material_id') ? `/materials/${id(ids, 'material_id')}` : null),
+    loaded: (ids, ctx) => has(ctx.materials, id(ids, 'material_id')),
+  },
   // Row 9: that meeting's Notes.
   meeting_notes: {
     tab: '/courses',
