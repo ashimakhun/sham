@@ -909,6 +909,7 @@
   "block.profileRow": "Заблокированные",
   "block.none": "Вы никого не заблокировали.",
   "block.unblock": "Разблокировать",
+  "block.unblockLabel": "Разблокировать {name}",
   "signIn.displayName": "Отображаемое имя",
   "signIn.displayNameHint": "Не обязательно настоящее имя",
   "signIn.displayNamePlaceholder": "Дана С.",
