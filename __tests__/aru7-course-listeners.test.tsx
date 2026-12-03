@@ -38,7 +38,8 @@ describe('Add listeners screen', () => {
       await render(<AddListenersScreen />);
       const options = screen.getAllByRole('checkbox');
       const shown = options.map((o) => within(o).getAllByText(/./)[1].props.children);
-      expect(shown).toEqual(['Abby Student', 'Mentor Mo', 'Mentor Nina', 'Student Sue']); // sorted by name
+      // ARU-233: mentors first, then students, each sorted by name.
+      expect(shown).toEqual(['Mentor Mo', 'Mentor Nina', 'Abby Student', 'Student Sue']);
       expect(screen.queryByText('Mentor Max')).toBeNull(); // owner
       expect(screen.queryByText('Teacher Tess')).toBeNull(); // teacher
       expect(screen.queryByText('Student Sam')).toBeNull(); // AC4: already a listener

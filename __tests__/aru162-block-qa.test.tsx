@@ -60,7 +60,8 @@ it('AC 5: a failed unblock (offline) keeps the person listed and shows the error
   });
   setStore(store);
   await render(<BlockedPeopleScreen />);
-  await fireEvent.press(within(screen.getByTestId('blocked-S2')).getByRole('button', { name: 'Unblock' }));
+  // ARU-233: the Unblock text action is labelled "Unblock <name>".
+  await fireEvent.press(within(screen.getByTestId('blocked-S2')).getByRole('button', { name: /^Unblock / }));
   await act(async () => {});
   expect(store.unblockUser).toHaveBeenCalledWith('S2');
   expect(screen.getByTestId('blocked-S2')).toBeTruthy();

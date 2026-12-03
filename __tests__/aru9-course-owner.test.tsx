@@ -71,8 +71,10 @@ describe('Owner picker', () => {
     setStore(fakeStore('T', { courseMembers: members }));
     await render(<ChangeOwnerScreen />);
     const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
-    expect(names).toEqual(['Mentor Mo', 'Mentor Nina', 'Teacher Tess']); // sorted; no M (owner), no students
-    expect(button('Mentor Mo')).toBeDisabled();
+    // ARU-233: the teacher's block, then the mentors' block, each sorted; no M (owner), no students.
+    // A listener's label also reads the note (ARU-233 analysis note 3).
+    expect(names).toEqual(['Teacher Tess', 'Mentor Mo, Listener of this course — remove them first', 'Mentor Nina']);
+    expect(button(/^Mentor Mo/)).toBeDisabled();
     expect(screen.getByText('Listener of this course — remove them first')).toBeTruthy();
     expect(button('Mentor Nina')).toBeEnabled();
   });
