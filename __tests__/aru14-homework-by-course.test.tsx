@@ -129,13 +129,24 @@ describe('Homework tab', () => {
 });
 
 describe('Checking', () => {
-  it.each(['M', 'M2', 'T'] as const)('AC6/AC10/decision: %s can check a listener\'s homework', async (who) => {
+  // ARU-223: B's owner N, B's checker M2 and the teacher check; M (not B's owner or checker) doesn't.
+  it.each(['N', 'M2', 'T'] as const)('AC6/AC10/decision (ARU-223): %s can check a listener\'s homework', async (who) => {
     params.id = 'h1';
-    const store = fakeStore(who, { visibleHomework: [hw({ id: 'h1', courseId: 'B' })] });
+    const store = fakeStore(who, {
+      visibleHomework: [hw({ id: 'h1', courseId: 'B' })],
+      homeworkCheckers: [{ courseId: 'B', userId: 'M2' }],
+    });
     setStore(store);
     await render(<HomeworkDetailScreen />);
     await fireEvent.press(button('✓ Mark as checked'));
     await waitFor(() => expect(store.checkHomework).toHaveBeenCalledWith('h1', ''));
+  });
+
+  it('ARU-223 AC5: a mentor who is not the owner or a checker sees no "Mark as checked"', async () => {
+    params.id = 'h1';
+    setStore(fakeStore('M', { visibleHomework: [hw({ id: 'h1', courseId: 'B' })], homeworkCheckers: [{ courseId: 'B', userId: 'M2' }] }));
+    await render(<HomeworkDetailScreen />);
+    expect(screen.queryByRole('button', { name: '✓ Mark as checked' })).toBeNull();
   });
 
   it('AC9: a mentor cannot check their own homework', async () => {

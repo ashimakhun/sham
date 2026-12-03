@@ -118,8 +118,8 @@ describe('Listeners list', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/courses/[id]/listeners', params: { id: 'B' } });
   });
 
-  it('AC6: Remove asks with the homework count, then removes', async () => {
-    const store = fakeStore('M2', { courseMembers: members, countListenerHomework: jest.fn(async () => 2) });
+  it('AC6: Remove asks with the homework count, then removes (owner M; ARU-223 AC 4)', async () => {
+    const store = fakeStore('M', { courseMembers: members, countListenerHomework: jest.fn(async () => 2) });
     setStore(store);
     confirm.mockResolvedValue(true);
     await render(<ListenersList course={courseA} />);
@@ -164,10 +164,17 @@ describe('Listeners list', () => {
     expect(screen.getByText('Student Sam')).toBeTruthy();
   });
 
-  it('AC7: a mentor who is only a listener (N in A) can still add and remove', async () => {
+  it('AC7 / ARU-223 AC 4: a mentor who is only a listener (N in A) can still add, but not remove', async () => {
     setStore(fakeStore('N', { courseMembers: members }));
     await render(<ListenersList course={courseA} />);
-    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+    expect(button('+ Add listeners')).toBeTruthy();
+  });
+
+  it('ARU-223 AC 4: a mentor who neither owns nor listens (M2) can add, but not remove', async () => {
+    setStore(fakeStore('M2', { courseMembers: members }));
+    await render(<ListenersList course={courseA} />);
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
     expect(button('+ Add listeners')).toBeTruthy();
   });
 

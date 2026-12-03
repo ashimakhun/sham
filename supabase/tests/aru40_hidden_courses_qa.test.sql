@@ -64,9 +64,10 @@ select t.throws($$select set_meeting_status(t.free(), 'canceled')$$, 'P0002', 'A
 select t.lives($$select remove_listener(t.h(), t.id('M2'))$$, 'AC5 N: remove_listener of a mentor listener, no error');
 select t.eq(t.affected($$update homework set mentor_comment = 'x' where course_id = t.h()$$), 0::bigint,
   'AC5 N can''t comment on H''s homework');
--- Visible courses keep today's rules for N (any mentor sees all).
+-- Visible courses keep today's rules for N (since ARU-223: homework only of courses N owns or checks).
 select t.eq((select count(*) from course_meetings where course_id = t.id('A')), 0::bigint, 'regression: N reads A''s meetings (none)');
-select t.eq((select count(*) from homework where course_id = t.id('A')), 2::bigint, 'regression: N sees A''s homework');
+select t.eq((select count(*) from homework where course_id = t.id('A')), 0::bigint, 'ARU-223 AC3: N no longer sees M''s course A''s homework');
+select t.eq((select count(*) from homework where course_id = t.id('B')), 1::bigint, 'regression: N sees their own visible course B''s homework');
 select t.lives($$insert into course_members (course_id, user_id, added_by) values (t.id('A'), t.id('S3'), t.id('N'))$$,
   'regression: N still adds a listener to visible A');
 reset role;

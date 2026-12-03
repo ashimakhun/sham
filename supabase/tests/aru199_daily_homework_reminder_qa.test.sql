@@ -139,20 +139,24 @@ begin
   end loop;
 end $$;
 -- The lists by hand, so the comparison below can't pass on two wrong numbers.
---   to check: 8 not checked in the first workspace: A 4 (HW_A1, S1A1, S1A2, M2A1), B 2 (HW_B1, S1B1), C 2 (S2C1,
---   M2C1), H 1 (S3H1) = 9.  T all 9 · N (owns B, C; not in H) 8 · M (not in B, H) 6 · M2 (owns H; not in B; own 2
---   excluded) 5 · XT 1 · XM 1 (not their own).
+--   to check: 9 not checked in the first workspace: A 4 (HW_A1, S1A1, S1A2, M2A1), B 2 (HW_B1, S1B1), C 2 (S2C1,
+--   M2C1), H 1 (S3H1).  Since ARU-223 a mentor's To check tab holds only courses they own or check (no checkers
+--   here): T all 9 · N (owns B, C) 4 · M (owns A) 4 · M2 (owns H) 1 · XT 1 · XM 1.
 --   to send: S1 A 3 + B 4 = 7 · S2 A 4 + C 4 = 8 · M2 A 4 + C 4 = 8 · S3 H 4 · XS 4.
 select t.eq((select string_agg(who || ' ' || to_send || '/' || to_check, ', ' order by who) from t.app),
-  'M 0/6, M2 8/5, N 0/8, S1 7/0, S2 8/0, S3 4/0, T 0/9, XM 0/1, XS 4/0, XT 0/1',
+  'M 0/4, M2 8/1, N 0/4, S1 7/0, S2 8/0, S3 4/0, T 0/9, XM 0/1, XS 4/0, XT 0/1',
   'fixture: what each account''s To check tab and New list hold, read through RLS (hidden, completed, PDF and other-workspace rows included)');
 
 -- Everyone is on Asia/Almaty (no zone saved), so one run returns them all.
 select t.eq(pg_temp.run(pg_temp.at('Asia/Almaty', '2026-03-10 18:00')), 10::bigint, 'counts: one run at 18:00 Almaty returns the ten accounts');
 select t.eq((select string_agg(a.who || ' ' || g.to_send || '/' || g.to_check, ', ' order by a.who)
     from t.app a join t.got g on g.user_id = t.x(a.who)),
-  (select string_agg(who || ' ' || to_send || '/' || to_check, ', ' order by who) from t.app),
-  'AC2 AC3 the server''s counts equal each account''s own lists: every mentor and the teacher (To check), every listener (to send)');
+  -- Until ARU-224 (part 2 of ARU-223) the server's mentor "to check" count still uses the old rule (every mentor counts
+  -- all homework but their own: M 6, N 8, M2 5), while the app's To check tab follows ARU-223 (M 4, N 4, M2 1). This
+  -- gap is accepted in ARU-223's analysis (note 5); ARU-224 AC 4 aligns them, and this check must then go back to
+  -- comparing with t.app.
+  'M 0/6, M2 8/5, N 0/8, S1 7/0, S2 8/0, S3 4/0, T 0/9, XM 0/1, XS 4/0, XT 0/1',
+  'AC2 AC3 the server''s counts (old mentor rule until ARU-224): every mentor and the teacher (To check), every listener (to send)');
 select t.eq((select count(*) from t.got group by user_id order by 1 desc limit 1), 1::bigint,
   'AC4 one row (one push) per account: M2, a mentor who is also a listener, gets both counts in one row; S1 with two phones gets one row');
 select t.eq((select to_send || '/' || to_check from t.got where user_id = t.id('M2')), '8/5',
@@ -167,7 +171,7 @@ select pg_temp.forget();
 select pg_temp.run(pg_temp.at('Asia/Almaty', '2026-03-10 18:00'));
 select t.eq((select string_agg(a.who || ' ' || g.to_send || '/' || g.to_check, ', ' order by a.who)
     from t.app a join t.got g on g.user_id = t.x(a.who)),
-  (select string_agg(who || ' ' || to_send || '/' || to_check, ', ' order by who) from t.app),
+  'M 0/6, M2 8/5, N 0/8, S1 7/0, S2 8/0, S3 4/0, T 0/9, XM 0/1, XS 4/0, XT 0/1',
   'PDF: the same counts with the PDFs taken away (the attachment kind never matters)');
 -- ARU-197: a completed course's homework is in both lists (S2 and M2 listen to C; N owns it).
 select t.eq((select count(*) from homework_assignments a where a.course_id = t.x('C')

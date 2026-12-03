@@ -50,15 +50,16 @@ select t.eq((select count(*) from courses), 4::bigint, 'AC6 mentor sees all cour
 reset role; select t.login('T');
 select t.eq((select count(*) from courses), 4::bigint, 'AC6 teacher sees all courses');
 
--- AC 7: course homework follows the homework visibility (since ARU-14: own for students, all for mentors/teacher).
+-- AC 7: course homework follows the homework visibility (since ARU-223: own for students and other mentors; the
+-- course owner, its checkers and the teacher see the course's homework).
 reset role; select t.login('S1');
 select t.eq((select count(*) from homework where course_id = t.id('A')), 2::bigint, 'AC7 student sees own homework in a course');
 reset role; select t.login('S2');
 select t.eq((select count(*) from homework where course_id = t.id('A')), 0::bigint, 'AC7 student does not see others'' homework');
 reset role; select t.login('M');
-select t.eq((select count(*) from homework where course_id = t.id('A')), 2::bigint, 'AC7 mentor sees the course homework');
+select t.eq((select count(*) from homework where course_id = t.id('A')), 2::bigint, 'AC7 the owner mentor sees the course homework');
 reset role; select t.login('M2');
-select t.eq((select count(*) from homework where course_id = t.id('A')), 2::bigint, 'AC7 (changed by ARU-14) any mentor sees course homework');
+select t.eq((select count(*) from homework where course_id = t.id('A')), 0::bigint, 'AC7 (changed by ARU-223) another mentor doesn''t see the course homework');
 reset role; select t.login('T');
 select t.eq((select count(*) from homework where course_id = t.id('A')), 2::bigint, 'AC7 teacher sees all homework');
 

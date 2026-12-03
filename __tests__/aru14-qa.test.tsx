@@ -7,7 +7,7 @@ import HomeworkDetailScreen from '@/app/homework/[id]';
 import NewHomeworkScreen from '@/app/homework/new';
 import { canCheckHomework } from '@/lib/roles';
 
-import { fakeStore, hw, member, users } from './helpers/fakeStore';
+import { courseA, fakeStore, hw, member, users } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
@@ -16,22 +16,32 @@ jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 
 beforeEach(() => jest.clearAllMocks());
 
-describe('canCheckHomework (mirrors the 0005 update policy)', () => {
+describe('canCheckHomework (mirrors the homework update policy, 0088 since ARU-223)', () => {
   const s1Submitted = hw({ id: 'h1', courseId: 'A' });
   const nSubmitted = hw({ id: 'h2', courseId: 'A', studentId: 'N' });
+  // ARU-223: N is a checker of A (M owns A); M2 isn't.
+  const checkers = [{ courseId: 'A', userId: 'N' }];
 
-  it.each(['M', 'N', 'M2', 'T'] as const)('%s can check a listener\'s unchecked homework', (who) => {
-    expect(canCheckHomework(users[who], s1Submitted)).toBe(true);
+  it.each(['M', 'N', 'T'] as const)('%s (owner, checker, teacher) can check a listener\'s unchecked homework', (who) => {
+    expect(canCheckHomework(users[who], s1Submitted, courseA, checkers)).toBe(true);
+  });
+  it('ARU-223 AC5: a mentor who is not the owner or a checker cannot check', () => {
+    expect(canCheckHomework(users.M2, s1Submitted, courseA, checkers)).toBe(false);
+    expect(canCheckHomework(users.N, s1Submitted, courseA, [])).toBe(false);
+  });
+  it('ARU-223: without the course, only the teacher can check', () => {
+    expect(canCheckHomework(users.M, s1Submitted)).toBe(false);
+    expect(canCheckHomework(users.T, s1Submitted)).toBe(true);
   });
   it('AC9: nobody checks their own homework', () => {
-    expect(canCheckHomework(users.N, nSubmitted)).toBe(false);
+    expect(canCheckHomework(users.N, nSubmitted, courseA, checkers)).toBe(false);
   });
   it('students and signed-out users cannot check', () => {
-    expect(canCheckHomework(users.S2, s1Submitted)).toBe(false);
-    expect(canCheckHomework(null, s1Submitted)).toBe(false);
+    expect(canCheckHomework(users.S2, s1Submitted, courseA, checkers)).toBe(false);
+    expect(canCheckHomework(null, s1Submitted, courseA, checkers)).toBe(false);
   });
   it('already checked homework cannot be checked again', () => {
-    expect(canCheckHomework(users.M, { ...s1Submitted, status: 'checked' })).toBe(false);
+    expect(canCheckHomework(users.M, { ...s1Submitted, status: 'checked' }, courseA, checkers)).toBe(false);
   });
 });
 

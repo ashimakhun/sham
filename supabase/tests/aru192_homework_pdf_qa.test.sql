@@ -200,8 +200,9 @@ insert into access values
   ('the sender', t.id('S1'), 1, 0),
   ('the course owner (mentor)', t.id('M'), 1, 1),
   ('the teacher', t.id('T'), 1, 1),
-  ('another mentor', t.id('N'), 1, 1),
-  ('a mentor who is a listener', t.id('M2'), 1, 1),
+  -- ARU-223 AC 3 / AC 5: other mentors, listeners included, no longer read or delete (before: 1, 1).
+  ('another mentor', t.id('N'), 0, 0),
+  ('a mentor who is a listener', t.id('M2'), 0, 0),
   ('another listener', t.id('S2'), 0, 0),
   ('a non-member student', t.id('S3'), 0, 0),
   ('a waiting account', t.x('P'), 0, 0),
@@ -228,6 +229,17 @@ begin
   end loop;
 end $$;
 select pg_temp.check_access('open course');
+-- ARU-223 AC 4 / AC 5: a checker reads the PDF like the photo, but deletes neither (deleting is the owner's and the
+-- teacher's, for Remove listener).
+select t.login('M');
+select t.lives(format('select set_homework_checker(%L, %L, true)', t.id('A'), t.id('M2')), 'ARU-223: owner M makes M2 a checker of A');
+reset role;
+update access set reads = 1, deletes = 0 where who = 'a mentor who is a listener';
+select pg_temp.check_access('open course, M2 a checker');
+select t.login('M');
+select t.lives(format('select set_homework_checker(%L, %L, false)', t.id('A'), t.id('M2')), 'ARU-223: owner M turns M2''s checker switch off');
+reset role;
+update access set reads = 0, deletes = 0 where who = 'a mentor who is a listener';
 select t.login(null);
 select t.eq(pg_temp.sees('homework-files', t.pdf(t.id('S1'), t.h('pdf1'))) + pg_temp.pdf_rows(t.h('pdf1'))
   + pg_temp.can_delete('homework-files', t.pdf(t.id('S1'), t.h('pdf1'))), 0::bigint, 'AC10 signed out: nothing');

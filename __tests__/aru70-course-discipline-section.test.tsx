@@ -51,7 +51,7 @@ describe('AC1 / AC11: who sees the section', () => {
     setStore(forRole('N'));
     await view.rerender(<EditCourseScreen />);
     expect(hasSection()).toBe(false);
-    expect(screen.getByText('Change owner')).toBeTruthy();
+    expect(screen.getByText('Not allowed')).toBeTruthy(); // ARU-223 AC 9: a non-owner mentor can't edit the course
     setStore(forRole('S1'));
     await view.rerender(<EditCourseScreen />);
     expect(hasSection()).toBe(false);
@@ -66,7 +66,7 @@ describe('AC1 / AC11: who sees the section', () => {
     setStore(forRole('M', { courses: [{ ...A, createdById: 'N' }] }));
     await view.rerender(<EditCourseScreen />);
     expect(hasSection()).toBe(false);
-    expect(screen.getByText('Mentor Nina')).toBeTruthy();
+    expect(screen.getByText('Not allowed')).toBeTruthy(); // ARU-223 AC 9
   });
 
   it('canChangeCourseDiscipline: teacher any course, mentor own course, nobody else', () => {

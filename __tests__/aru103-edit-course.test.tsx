@@ -40,14 +40,15 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('AC 1 / AC 2: the pencil in the course name card', () => {
-  it.each(['T', 'M', 'N'] as const)('%s (teacher, mentor owner, mentor non-owner) sees it; it opens Edit course', async (who) => {
+  it.each(['T', 'M'] as const)('%s (teacher, mentor owner) sees it; it opens Edit course', async (who) => {
     setStore(forRole(who));
     await render(<CourseDetailScreen />);
     await fireEvent.press(pencil());
     expect(router.push).toHaveBeenCalledWith({ pathname: '/courses/[id]/edit', params: { id: 'A' } });
   });
 
-  it.each(['S1', 'S2'] as const)('student %s (listener / summary view) has no pencil', async (who) => {
+  // ARU-223 AC 9: a mentor who doesn't own the course no longer edits it, so no pencil.
+  it.each(['N', 'S1', 'S2'] as const)('%s (mentor non-owner / student listener / summary view) has no pencil', async (who) => {
     setStore(forRole(who));
     await render(<CourseDetailScreen />);
     noPencil();
@@ -98,12 +99,13 @@ describe('AC 3: opening Edit course', () => {
 });
 
 describe('AC 5 / AC 6: Owner section', () => {
-  it('a mentor who does not own the course sees only the Owner section', async () => {
+  it('ARU-223 AC 9: a mentor who does not own the course gets "Not allowed" (no sections, no Change owner)', async () => {
     setStore(forRole('N'));
     await render(<EditCourseScreen />);
+    expect(screen.getByText('Not allowed')).toBeTruthy();
+    expect(screen.getByText("Only the course's owner or the teacher can edit a course.")).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toEqual([]);
-    expect(screen.getByText('Mentor Max')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Change owner' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change owner' })).toBeNull();
   });
 
   it('"Change owner" has a ">" arrow and opens the picker once on a double tap', async () => {
@@ -123,7 +125,7 @@ describe('AC 5 / AC 6: Owner section', () => {
     expect(screen.getByText('Unknown')).toBeTruthy();
   });
 
-  it('picking a new owner goes back (to Edit course), which shows the new owner; a mentor owner loses the Discipline section', async () => {
+  it('picking a new owner goes back; the former mentor owner then gets "Not allowed" on Edit course (ARU-223 AC 9)', async () => {
     const store = forRole('M');
     setStore(store);
     const view = await render(<ChangeOwnerScreen />);
@@ -132,8 +134,11 @@ describe('AC 5 / AC 6: Owner section', () => {
     expect(router.back).toHaveBeenCalled();
     setStore(forRole('M', { courses: [{ ...A, createdById: 'N' }] }));
     await view.rerender(<EditCourseScreen />);
-    expect(screen.getByText('Mentor Nina')).toBeTruthy();
+    expect(screen.getByText('Not allowed')).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toEqual([]);
+    setStore(forRole('T', { courses: [{ ...A, createdById: 'N' }] }));
+    await view.rerender(<EditCourseScreen />);
+    expect(screen.getByText('Mentor Nina')).toBeTruthy();
   });
 });
 

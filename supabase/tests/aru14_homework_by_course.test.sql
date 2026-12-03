@@ -1,5 +1,5 @@
--- ARU-14: listeners submit homework only to their courses; mentors and the teacher see and check all homework,
--- never their own (product-owner decision 2026-10-28). Rules under test: supabase/migrations/0005_homework_by_course.sql.
+-- ARU-14: listeners submit homework only to their courses; the course owner, its checkers (ARU-223) and the teacher
+-- see and check homework, never their own (product-owner decision 2026-10-28, narrowed by ARU-223). Rules under test: supabase/migrations/0005_homework_by_course.sql.
 -- Users per the TEST DESIGN: teacher T; mentors M (owns A), N (owns B, listener of A), M2 (no course, S2's mentor_id);
 -- students S1 (listener of A and B), S2 (no course).
 select t.seed();
@@ -47,22 +47,26 @@ reset role; select t.login('T');
 select t.throws($$insert into homework (student_id, course_id, title, assignment_id) values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000d1', 'teacher hw', t.assignment('00000000-0000-0000-0000-0000000000d1', 5))$$, '42501',
   'roles: the teacher cannot submit homework');
 
--- AC 5: removed from a course (ARU-7) -> can no longer submit to it.
+-- AC 5: removed from a course (ARU-7) -> can no longer submit to it. Since ARU-223 AC 9 only the course's owner
+-- (N for B) or the teacher removes listeners.
 reset role; select t.login('M');
+select t.throws($$select remove_listener('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c1')$$, '42501',
+  'ARU-223 AC9: M, not B''s owner, cannot remove S1 from B');
+reset role; select t.login('N');
 select t.lives($$select remove_listener('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c1')$$,
-  'AC5 S1 removed from B');
+  'AC5 S1 removed from B by its owner N');
 reset role; select t.login('S1');
 select t.throws($$insert into homework (student_id, course_id, title, assignment_id) values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000d2', 'after removal', t.assignment('00000000-0000-0000-0000-0000000000d2', 3))$$, '42501',
   'AC5 a removed listener cannot submit to that course');
 
--- Seeing (decision: mentors see all).
+-- Seeing (ARU-223 replaces "mentors see all": the sender, the course owner, its checkers and the teacher).
 select t.eq((select count(*) from homework), 1::bigint, 'see: S1 sees only own homework (A; B was deleted on removal)');
 reset role; select t.login('S2');
 select t.eq((select count(*) from homework), 0::bigint, 'see: S2 sees nothing');
 reset role; select t.login('M');
-select t.eq((select count(*) from homework), 2::bigint, 'see: owner M sees all homework');
+select t.eq((select count(*) from homework), 2::bigint, 'see: owner M sees all of A''s homework');
 reset role; select t.login('M2');
-select t.eq((select count(*) from homework), 2::bigint, 'see: mentor M2 (owns nothing) sees all homework');
+select t.eq((select count(*) from homework), 0::bigint, 'ARU-223 AC3: mentor M2 (owns nothing, checks nothing) sees no homework');
 reset role; select t.login('T');
 select t.eq((select count(*) from homework), 2::bigint, 'AC10 the teacher sees all homework');
 reset role; select t.login(null);
@@ -70,17 +74,22 @@ select t.eq((select count(*) from homework), 0::bigint, 'roles: anon sees no hom
 
 -- Photos follow the homework row.
 reset role; select t.login('M2');
-select t.eq((select count(*) from storage.objects where name = t.id('S1') || '/f1.jpg'), 1::bigint, 'photos: any mentor can open the photo');
+select t.eq((select count(*) from storage.objects where name = t.id('S1') || '/f1.jpg'), 0::bigint, 'ARU-223 AC5: a mentor who isn''t the owner or a checker cannot open the photo');
+reset role; select t.login('M');
+select t.eq((select count(*) from storage.objects where name = t.id('S1') || '/f1.jpg'), 1::bigint, 'photos: the course owner opens the photo');
 reset role; select t.login('S2');
 select t.eq((select count(*) from storage.objects where name = t.id('S1') || '/f1.jpg'), 0::bigint, 'photos: another student cannot open it');
 reset role; select t.login('S1');
 select t.eq((select count(*) from storage.objects where name = t.id('S1') || '/f1.jpg'), 1::bigint, 'photos: the submitter can open it');
 
--- Checking: any mentor or the teacher, never your own; only the check columns.
+-- Checking (ARU-223): the owner, the course's checkers or the teacher, never your own; only the check columns.
 reset role; select t.login('M2');
-select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b3', checked_at = now(), mentor_comment = 'ok' where id = '00000000-0000-0000-0000-0000000000f1'$$), 1::bigint,
-  'check: a mentor who does not own the course checks it (decision)');
-select t.throws($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b1' where id = '00000000-0000-0000-0000-0000000000f3'$$, '42501',
+select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b3', checked_at = now(), mentor_comment = 'ok' where id = '00000000-0000-0000-0000-0000000000f1'$$), 0::bigint,
+  'ARU-223 AC5: a mentor who is not the owner or a checker cannot check it');
+reset role; select t.login('M');
+select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b1', checked_at = now(), mentor_comment = 'ok' where id = '00000000-0000-0000-0000-0000000000f1'$$), 1::bigint,
+  'check: the course owner checks it');
+select t.throws($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b3' where id = '00000000-0000-0000-0000-0000000000f3'$$, '42501',
   'check: cannot check in someone else''s name');
 select t.throws($$update homework set title = 'rewritten' where id = '00000000-0000-0000-0000-0000000000f3'$$, '42501',
   'check: a checker cannot change the title (column privilege)');
@@ -110,10 +119,14 @@ select t.ok(not owns_course('00000000-0000-0000-0000-0000000000d2'), 'owns_cours
 reset role; select t.login(null);
 select t.throws($$select owns_course('00000000-0000-0000-0000-0000000000d1')$$, '42501', 'roles: anon cannot execute owns_course');
 
--- ARU-7 still works on top: removing a listener deletes their homework and (with the photo rules) the photo.
+-- ARU-7 still works on top: removing a listener deletes their homework and (with the photo rules) the photo. Since
+-- ARU-223 AC 5 / AC 9 only the owner (M for A) or the teacher gets the listener's photos and deletes them.
 reset role; select t.login('M2');
+select t.throws($$select * from listener_homework_photos('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1')$$, '42501',
+  'ARU-223 AC5: a mentor who isn''t the owner cannot list the listener''s photos');
+reset role; select t.login('M');
 select t.eq(t.affected($$delete from storage.objects where bucket_id = 'homework' and name in (select photo_path from listener_homework_photos('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1') where photo_path is not null)$$), 1::bigint,
-  'ARU-7 regression: a mentor deletes the listener''s photo');
+  'ARU-7 regression: the owner deletes the listener''s photo');
 select t.lives($$select remove_listener('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1')$$,
   'ARU-7 regression: remove_listener still works');
 reset role;
