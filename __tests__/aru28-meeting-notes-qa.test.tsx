@@ -56,7 +56,7 @@ describe('AC1: Upcoming and History while the screen is open', () => {
     const soon = meeting({ id: 'S', startsAt: '2026-10-30T10:00:20.000Z', topic: 'Starts soon' });
     setStore(fakeStore('S1', { courseMembers: members, meetings: [soon, C] }));
     await render(<CourseDetailScreen />);
-    expect(headings()).toEqual(['UPCOMING (1)', 'AWAITING HOMEWORK CHECK (1)']);
+    expect(headings()).toEqual(['UPCOMING (1)', 'HOMEWORK CHECK (1)']);
     const upcomingCard = () => within(screen.getByText('UPCOMING (1)').parent!);
     // ARU-129: the tile is found by its testID; it is titled by its date and time, not the topic.
     expect(upcomingCard().getByTestId('meeting-S')).toBeTruthy();
@@ -64,10 +64,10 @@ describe('AC1: Upcoming and History while the screen is open', () => {
       jest.advanceTimersByTime(31_000);
     });
     // Nothing is upcoming any more: the heading is hidden and the meeting is In progress.
-    expect(headings()).toEqual(['IN PROGRESS (1)', 'AWAITING HOMEWORK CHECK (1)']);
+    expect(headings()).toEqual(['IN PROGRESS (1)', 'HOMEWORK CHECK (1)']);
     expect(within(screen.getByText('IN PROGRESS (1)').parent!).getByTestId('meeting-S')).toBeTruthy();
-    // ARU-88 AC 3: the started meeting's badge says In progress.
-    expect(within(screen.getByTestId('meeting-S')).getByText('In progress')).toBeTruthy();
+    // ARU-88 AC 3 / ARU-234 AC 3: the started meeting is read as In progress (no badge any more; the date's label).
+    expect(screen.getByTestId('meeting-date-S').props.accessibilityLabel).toMatch(/, In progress$/);
   });
 });
 

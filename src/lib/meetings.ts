@@ -1,5 +1,5 @@
 import { colors } from './theme';
-import type { Meeting } from './types';
+import type { Meeting, MeetingStatus } from './types';
 
 /** Upcoming (Scheduled, start still in the future) soonest first, then everything else newest first (ARU-10 AC 2).
  *  Uses the device clock; the database's clock decides what may be saved. */
@@ -93,3 +93,19 @@ export const meetingAccent = {
   history: colors.border,
 } as const;
 export type MeetingGroup = keyof typeof meetingAccent;
+
+/** ARU-234 AC 15: a MEETING HISTORY tile's bar follows the meeting's status: green for completed, grey for canceled. */
+export const HISTORY_CANCELED_ACCENT = '#9CA3AF';
+export function historyAccent(status: MeetingStatus) {
+  return status === 'canceled' ? HISTORY_CANCELED_ACCENT : colors.success;
+}
+
+/** ARU-234 AC 5 / AC 7: the site a meeting link points to, for its pill: the host without "www.", and "zoom.us" for any
+ *  Zoom host (e.g. us02web.zoom.us). Null when no host can be read (the pill then says "Meeting link"). Parsed by hand,
+ *  so it doesn't depend on the platform's URL implementation. */
+export function linkSite(location: string): string | null {
+  const host = /^https?:\/\/(?:[^/?#@\s]*@)?([^/?#:\s]+)/i.exec(location.trim())?.[1]?.toLowerCase();
+  if (!host || !/[a-z0-9]/.test(host)) return null;
+  if (host.endsWith('zoom.us')) return 'zoom.us'; // AC 5: any host ending in zoom.us
+  return host.startsWith('www.') ? host.slice(4) || null : host;
+}

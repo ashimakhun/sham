@@ -89,9 +89,12 @@ describe('AC1/AC3/AC4: Meetings card', () => {
     setStore(fakeStore(who, { courseMembers: members, meetings, assignments: [a1, a2] }));
     await render(<CourseDetailScreen />);
     expect(screen.queryByRole('button', { name: 'Assign homework' })).toBeNull();
-    expect(inMeeting('C1').getByText(/Homework: Old one/)).toBeTruthy();
-    expect(inMeeting('C1').getByText(/Due /)).toBeTruthy();
-    expect(inMeeting('C2').getByText(/No deadline/)).toBeTruthy();
+    // ARU-234 AC 10 / AC 13: the homework is a grey block with the deadline (no title on screen); the title is read
+    // by screen readers with the deadline.
+    expect(inMeeting('C1').getByLabelText(/^Homework «Old one», due \d/)).toBeTruthy();
+    expect(inMeeting('C1').getByTestId('assignment-due-C1')).toBeTruthy();
+    expect(inMeeting('C1').queryByText(/Old one/)).toBeNull();
+    expect(inMeeting('C2').getByText('No deadline')).toBeTruthy();
   });
 });
 

@@ -66,15 +66,14 @@ beforeEach(() => {
 });
 
 describe('Awaiting homework check (AC 1–3)', () => {
-  it('AC 1: "Homework: <title>" (2 lines max), then Due on its own line', async () => {
+  it('AC 1 (as changed by ARU-234 AC 10–13): the homework is one grey block with the deadline; the title is only read aloud', async () => {
     const due = at(48);
     setStore(fakeStore('S1', { courseMembers: members, meetings: [C], assignments: [asg('C', due)] }));
     await render(<CourseDetailScreen />);
-    const title = inMeeting('C').getByText(/^Homework: Write an essay/);
-    expect(title.props.numberOfLines).toBe(2);
+    expect(inMeeting('C').getByLabelText(`Homework «Write an essay about yourself and your goals for this course», due ${formatDateTime(due)}`)).toBeTruthy();
+    expect(inMeeting('C').queryByText(/Write an essay/)).toBeNull();
     const dueLine = inMeeting('C').getByTestId('assignment-due-C');
-    expect(dueLine.props.children).toBe(`Due ${formatDateTime(due)}`);
-    expect(dueLine.props.numberOfLines).toBe(1);
+    expect([dueLine.props.children].flat().join('')).toBe(formatDateTime(due));
     expect(screen.queryByText(/ · Due /)).toBeNull();
   });
 
@@ -113,7 +112,7 @@ describe('Awaiting homework check (AC 1–3)', () => {
     expect(bar('C')).toBe(colors.primary);
     expect(bar('F')).toBe(colors.primary);
     expect(bar('P')).toBe(colors.success);
-    expect(bar('K')).toBe(colors.border);
+    expect(bar('K')).toBe(colors.success); // ARU-234 AC 15: a completed history meeting has a green bar
   });
 });
 
