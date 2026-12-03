@@ -80,11 +80,12 @@ select t.eq((select string_agg(c.title || ':' || p.full_name, ',' order by c.tit
   from course_members m join courses c on c.id = m.course_id join profiles p on p.id = c.created_by
   where m.user_id = auth.uid()), 'Algebra:Mentor Max,Biology:Mentor Nina', 'AC9 S1 reads own courses with owner as mentor');
 
--- Homework access (changed by ARU-14): every mentor sees all homework.
+-- Homework access (changed by ARU-14, narrowed by ARU-223): a mentor sees the homework of the courses they own or
+-- check (no checkers here): N owns B, M owns A.
 reset role; select t.login('N');
-select t.eq((select count(*) from homework where student_id = t.id('S1')), 3::bigint, 'ARU-14: mentor N sees S1''s homework');
+select t.eq((select count(*) from homework where student_id = t.id('S1')), 1::bigint, 'ARU-223: mentor N sees S1''s homework in B only (N''s course)');
 reset role; select t.login('M');
-select t.eq((select count(*) from homework where student_id = t.id('S1')), 3::bigint, 'ARU-14: mentor M sees S1''s homework');
+select t.eq((select count(*) from homework where student_id = t.id('S1')), 2::bigint, 'ARU-223: mentor M sees S1''s homework in A only (M''s course)');
 
 -- Photos of course homework of non-listeners stay protected from staff deletes.
 reset role;
@@ -94,11 +95,17 @@ insert into storage.objects (bucket_id, name, owner) values ('homework', t.id('S
 select t.login('M2');
 select t.eq(t.affected($$delete from storage.objects where name like '%/x.jpg'$$), 0::bigint,
   'storage: a mentor cannot delete photos of a non-listener''s homework');
-select t.eq((select count(*) from storage.objects where name like '%/x.jpg'), 1::bigint,
-  'storage (changed by ARU-14): any mentor can read homework photos, but still cannot delete a non-listener''s');
+select t.eq((select count(*) from storage.objects where name like '%/x.jpg'), 0::bigint,
+  'storage (changed by ARU-223): a mentor who isn''t A''s owner or checker can''t read it either');
 
--- AC 6: N (a listener of A who does not own it) removes S1 from A, in the app's order.
+-- AC 6: since ARU-223 AC 9, N (a listener of A who does not own it) can no longer remove S1; the owner M does it, in
+-- the app's order.
 reset role; select t.login('N');
+select t.throws($$select remove_listener('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1')$$, '42501',
+  'ARU-223 AC9: non-owner listener-mentor N cannot remove S1 from A');
+select t.throws($$select * from listener_homework_photos(t.id('A'), t.id('S1'))$$, '42501',
+  'ARU-223 AC5: nor list S1''s photos for removal');
+reset role; select t.login('M');
 select t.eq((select count(*) from listener_homework_photos(t.id('A'), t.id('S1'))), 2::bigint,
   'AC6 count for the dialog: S1 has 2 homework in A (checked and unchecked)');
 select t.eq((select count(*) from listener_homework_photos(t.id('A'), t.id('S1')) where photo_path is not null), 1::bigint,
@@ -110,7 +117,7 @@ select t.eq(t.affected($$delete from storage.objects where bucket_id = 'homework
   'AC6 storage: remover deletes the listener''s course photo');
 -- Step 3: remove_listener deletes homework + membership.
 select t.lives($$select remove_listener('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1')$$,
-  'AC6/AC7 non-owner listener-mentor removes S1 from A');
+  'AC6/AC7 the owner removes S1 from A');
 select t.lives($$select remove_listener('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1')$$,
   'AC6 removing again returns without error (safe retry / two people at once)');
 reset role;

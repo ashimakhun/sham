@@ -1,6 +1,6 @@
 -- ARU-32 QA additions to aru32_homework_assignments.test.sql, from the TEST DESIGN: anonymous access, a listener
 -- removed and added back (edge case), sending in someone else's name, a mentor listener and their own linked
--- homework (ARU-14 rule still holds), and reading another course's assignments.
+-- homework (ARU-14 rule still holds; checking narrowed by ARU-223), and reading another course's assignments.
 -- Course A owned by M, course B owned by N; t.make_assignments creates five assignments per course.
 select t.seed();
 delete from homework;
@@ -46,9 +46,13 @@ select t.lives($$insert into homework (id, student_id, course_id, title, assignm
   'mentor listener M2 sends for A''s assignment');
 select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b3', checked_at = now()
   where id = '00000000-0000-0000-0000-0000000032e1'$$), 0::bigint, 'ARU-14: M2 cannot check their own linked homework');
+-- ARU-223 AC 3 / AC 4: another mentor (N, not A's owner or checker) no longer checks it; the owner M does.
 reset role; select t.login('N');
 select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b2', checked_at = now()
-  where id = '00000000-0000-0000-0000-0000000032e1'$$), 1::bigint, 'ARU-14: any other mentor checks it');
+  where id = '00000000-0000-0000-0000-0000000032e1'$$), 0::bigint, 'ARU-223 AC5: another mentor (not owner or checker) cannot check it');
+reset role; select t.login('M');
+select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b1', checked_at = now()
+  where id = '00000000-0000-0000-0000-0000000032e1'$$), 1::bigint, 'ARU-223 AC4: the course owner M checks it');
 
 -- Edge: a listener removed loses the course's assignments and their homework; added back, they can send again.
 reset role; select t.login('S1');

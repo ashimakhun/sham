@@ -53,6 +53,8 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     materialFiles: [],
     courses,
     courseMembers: [],
+    // ARU-223: no homework checkers unless a test gives some.
+    homeworkCheckers: [],
     visibleHomework: [],
     meetings: [],
     assignments: [],
@@ -107,6 +109,7 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     changeCourseOwner: jest.fn(async () => {}),
     countListenerHomework: jest.fn(async () => 0),
     removeListener: jest.fn(async () => {}),
+    setHomeworkChecker: jest.fn(async () => {}),
     deleteCourse: jest.fn(async () => {}),
     deleteDiscipline: jest.fn(async () => {}),
     deleteMaterial: jest.fn(async () => {}),

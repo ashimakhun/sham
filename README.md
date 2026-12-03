@@ -13,7 +13,9 @@ An educational mobile app where teachers, mentors and students work together:
   completed meeting; a **Publish** switch keeps them private or shares them with the course (and can send a push
   notification, ARU-151).
 - **Listeners** send homework (text + optional photo) for an assignment from the **New** list on the Homework tab.
-- **Mentors and the teacher** see all homework, leave a comment and mark it as checked (never their own).
+- **The course owner, the course's checkers and the teacher** see a course's homework, leave a comment and mark it
+  as checked (never their own). The owner or the teacher picks checkers among the course's mentor listeners with the
+  **Checks homework** switch on the Listeners page (ARU-223); with no checkers only the owner and the teacher see it.
 - **All homework lives on the Homework tab** (ARU-80; course details no longer lists it); its **Checked** list has a
   course filter.
 - **Each course** has a chat with a new-message counter for its owner, listeners and the teacher.
@@ -414,7 +416,16 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    Function, see [Daily homework reminder](#daily-homework-reminder-aru-199)),
    `0087_discipline_description.sql` (ARU-196: `disciplines.description text not null default ''`, stored trimmed by a
    trigger, no length check; adds `description` to the insert and update column grants; no policy or data changes,
-   existing disciplines get `''`).
+   existing disciplines get `''`),
+   `0088_homework_checkers.sql` (ARU-223: homework checkers, part 1. Adds `course_homework_checkers` (course, mentor
+   listener; workspace-guarded, in realtime, readable by the course's owner, listeners and the teacher; the row goes
+   with the listener, the course or the account, and when the mentor's role changes) and `set_homework_checker()` for
+   the course owner and the teacher. **Narrows access**: homework, its photos and PDF are read and checked only by
+   the sender, the course owner, the course's checkers and the teacher (before: every mentor); only the current owner
+   or the teacher changes a course's owner (`change_course_owner()`, `sham:owner_change_owner_only`) or removes its
+   listeners (`remove_listener()`, `listener_homework_photos()` / `listener_homework_pdfs()` and the listener-file
+   storage delete rules, `sham:listener_remove_owner_only`). Changes no row; no Edge Function needs redeploying. The
+   "Homework submitted" push, the daily count and the who-sent list still use the old rule until ARU-224).
    Each migration has its own number; `npm run test:db` fails if two files share one.
    After `0088_homework_checkers.sql` (ARU-223) run `0089_material_comments.sql` (ARU-226: comments on Blog posts.
    Adds the table `material_comments` (post, author, text, created and edited times, workspace) with RLS: approved
@@ -1235,14 +1246,15 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 
 | Action                     | Student   | Mentor             | Teacher |
 | -------------------------- | --------- | ------------------ | ------- |
-| See homework               | own       | all                | all     |
+| See homework               | own       | own + courses they own or check (ARU-223) | all     |
 | See homework assignments   | courses they're in | ✓ (all courses) | ✓    |
 | Assign homework to a completed meeting | | own courses        | any course |
 | Send homework (for an assignment) | courses they're in | courses they're in |  |
 | Remove own leftover photo of a failed send (own folder, no homework points to it; ARU-105) | ✓ | ✓ |  |
 | Download own homework photos as a ZIP (one-time link, ARU-107) | own photos | own photos (sent as a listener) |  |
 | Set `homework.checked_at` directly (ARU-107: the server sets it when checking) | (nobody) | (nobody) | (nobody) |
-| Mark homework checked      |           | any (not their own) | any (not their own) |
+| Mark homework checked      |           | courses they own or check (not their own; ARU-223) | any (not their own) |
+| Pick a course's homework checkers (mentor listeners, ARU-223) | | own courses | any course |
 | See courses (database)     | all except hidden ones they're not in (title and description only unless they're in it) | all except hidden ones they don't own or attend | all |
 | Courses list (Courses tab, ARU-63) | courses they're in + courses with no discipline | own and attended courses + courses with no discipline | own courses + courses with no discipline (hidden ones too); every course through a discipline card |
 | See disciplines, their rating and reviews | visible ones | visible ones | ✓ (hidden ones too) |
@@ -1250,18 +1262,19 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | Read a discipline's description (ARU-196) | visible ones | visible ones | ✓ (hidden ones too) |
 | Write / change a discipline's description (ARU-196) | |          | ✓       |
 | Delete a discipline and every course in it (ARU-83) | |         | ✓ (visible and hidden disciplines) |
-| Open Edit course (pencil on course details, ARU-103) | | ✓ (any course) | ✓ |
+| Open Edit course (pencil on course details, ARU-103) | | own courses (ARU-223) | ✓ |
 | Set / change / clear a course's discipline (ARU-70) | | own courses   | any course |
 | Change a course's description (ARU-182) | | own courses   | any course (hidden ones too) |
 | Create courses             |           | ✓                  | ✓       |
 | Delete a course and everything in it (ARU-85) | |          | ✓ (any course, hidden ones too) |
 | Create a hidden course     |           | ✓                  | ✓       |
 | See a hidden course and its content | (listeners only) | owner and listeners only | ✓ (all) |
-| Change course owner        |           | ✓ (any course they can reach¹) | ✓       |
+| Change course owner        |           | own courses (current owner, ARU-223) | ✓       |
 | Own a course               | never     | ✓ (not if a listener) | ✓    |
 | Be a course listener       | ✓         | ✓ (not own course) |         |
 | See course listeners       | own courses | ✓                | ✓       |
-| Add / remove listeners     |           | ✓ (any course they can reach¹) | ✓       |
+| Add listeners              |           | ✓ (any course they can reach¹) | ✓       |
+| Remove listeners           |           | own courses (ARU-223) | ✓       |
 | Course chat (read / post)  | courses they're in | own courses + courses they're in | all |
 | General chat (read / post; no edit) | ✓ | ✓ | ✓ |
 | Delete any course chat message (ARU-158; nobody deletes their own) | | own courses (current owner) | ✓ (all courses) |

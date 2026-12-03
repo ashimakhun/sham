@@ -30,11 +30,12 @@ select t.eq(t.role_of('S2'), 'mentor'::user_role, 'AC3: S2 is now a mentor');
 select t.lives($$select set_user_role(t.id('S2'), 'mentor')$$, 'AC8: same role again is a no-op (safe retry)');
 select t.eq(t.role_of('S2'), 'mentor'::user_role, 'AC8: still a mentor after the retry');
 
--- AC 3 / decision 8: the new mentor sees and checks homework in every course, never their own.
+-- AC 3 / decision 8, changed by ARU-223 AC 3 / AC 5: a mentor who doesn't own the course and isn't its checker no
+-- longer sees or checks its homework, so the new mentor S2 (in no course) sees and checks none.
 select t.login('S2');
-select t.eq((select count(*) from homework), 3::bigint, 'AC3: new mentor S2 sees all homework');
+select t.eq((select count(*) from homework), 0::bigint, 'AC3 (ARU-223): new mentor S2 sees no other course''s homework');
 select t.eq(t.affected($$update homework set status = 'checked', checked_by = t.id('S2'), checked_at = now()
-  where id = t.id('HW_B1')$$), 1::bigint, 'AC3: new mentor S2 checks homework in a course they are not in');
+  where id = t.id('HW_B1')$$), 0::bigint, 'AC3 (ARU-223): new mentor S2 cannot check homework in a course they are not in');
 
 -- AC 4 / AC 7: mentor M2 (owns nothing, listener of A) -> student keeps the membership and can submit.
 select t.login('T');

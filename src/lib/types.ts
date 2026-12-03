@@ -203,6 +203,12 @@ export type Discipline = {
 };
 
 /** A listener of a course (students and mentors; never the course owner or the teacher). */
+/** ARU-223: a mentor listener the course's owner (or the teacher) picked to check the course's homework. */
+export type HomeworkChecker = {
+  courseId: string;
+  userId: string;
+};
+
 export type CourseMember = {
   courseId: string;
   userId: string;

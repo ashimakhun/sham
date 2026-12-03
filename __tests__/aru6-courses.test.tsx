@@ -226,9 +226,10 @@ describe('Homework card and details', () => {
     expect(screen.getByText('Biology')).toBeTruthy();
   });
 
-  it('AC11/AC12: homework with an unknown course shows "No course" and a mentor can check it', async () => {
+  // ARU-223: without the course only the teacher's rule (every course) can hold, so the teacher checks it.
+  it('AC11/AC12: homework with an unknown course shows "No course" and the teacher can check it', async () => {
     params.id = 'old';
-    const store = fakeStore('M', { visibleHomework: [hw({ id: 'old' })] });
+    const store = fakeStore('T', { visibleHomework: [hw({ id: 'old' })] });
     setStore(store);
     await render(<HomeworkDetailScreen />);
     expect(screen.getByText('No course')).toBeTruthy();

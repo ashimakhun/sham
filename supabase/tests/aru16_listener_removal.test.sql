@@ -31,8 +31,13 @@ select t.eq((select count(*) from listener_homework_photos(t.id('A'), '00000000-
   'AC1 unknown user: no rows');
 select t.eq((select count(*) from listener_homework_photos('00000000-0000-0000-0000-00000000ffff', t.id('S2'))), 0::bigint,
   'AC1 unknown course: no rows');
+-- ARU-223 AC 9: listener_homework_photos() is for the course's owner (N owns B) or the teacher only.
+select t.throws($$select * from listener_homework_photos(t.id('B'), t.id('S2'))$$, '42501',
+  'ARU-223 AC9: M, not B''s owner, cannot list B''s listener photos');
+reset role; select t.login('N');
 select t.eq((select count(*) from listener_homework_photos(t.id('B'), t.id('S2'))), 1::bigint,
-  'AC1 the same user is still listed in a course they are a listener of');
+  'AC1 the same user is still listed in a course they are a listener of (as its owner N)');
+reset role; select t.login('M');
 
 -- AC 2: non-listener → remove_listener returns without error and deletes nothing.
 select t.lives($$select remove_listener('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c2')$$,

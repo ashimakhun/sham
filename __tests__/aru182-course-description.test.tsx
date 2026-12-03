@@ -51,12 +51,13 @@ describe('AC 1 / AC 2: who sees the Description section', () => {
     expect(field()).toBeTruthy();
   });
 
-  it('a mentor who does not own the course sees no Description section', async () => {
+  it('a mentor who does not own the course gets "Not allowed", no Description section (ARU-223 AC 9)', async () => {
     setStore(forRole('N'));
     await render(<EditCourseScreen />);
+    expect(screen.getByText('Not allowed')).toBeTruthy();
     expect(screen.queryByTestId('edit-course-description')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Change owner' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change owner' })).toBeNull();
   });
 
   it('a student sees "Not allowed"', async () => {

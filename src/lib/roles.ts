@@ -1,21 +1,57 @@
 import { isOpenForAttendance } from './meetings';
-import type { Course, CourseMember, Homework, Material, MaterialComment, Meeting, MeetingListenerNote, Role, User } from './types';
+import type { Course, CourseMember, Homework, HomeworkChecker, Material, MaterialComment, Meeting, MeetingListenerNote, Role, User } from './types';
 
 /** Mirrors the "teachers and mentors create courses" RLS policy (supabase/migrations/0003_courses.sql). */
 export function canCreateCourse(role: Role | undefined) {
   return role === 'teacher' || role === 'mentor';
 }
 
-/** Mirrors the course_members insert policy and remove_listener() (supabase/migrations/0004_course_members.sql). */
+/** Mirrors the course_members insert policy (supabase/migrations/0004_course_members.sql): teachers and mentors add
+ *  listeners and see every course's listeners. Removing a listener is narrower since ARU-223: canRemoveListeners(). */
 export function canManageListeners(role: Role | undefined) {
   return role === 'teacher' || role === 'mentor';
 }
 
-/** Mirrors the homework update policy (supabase/migrations/0005_homework_by_course.sql): any mentor or the
- *  teacher checks unchecked homework, never their own. */
-export function canCheckHomework(user: User | null | undefined, item: Homework) {
+/** ARU-223 AC 9: mirrors remove_listener() and manages_course_listeners() (0088): the course's current owner or the
+ *  teacher. */
+export function canRemoveListeners(user: User | null | undefined, course: Course | undefined) {
+  if (!user || !course) return false;
+  return user.role === 'teacher' || (user.role === 'mentor' && course.createdById === user.id);
+}
+
+/** ARU-223 AC 1: mirrors set_homework_checker() (0088): the course's current owner or the teacher picks checkers. */
+export function canPickHomeworkCheckers(user: User | null | undefined, course: Course | undefined) {
+  return canRemoveListeners(user, course);
+}
+
+/** ARU-223: the user is a checker of the course (a mentor listener the owner or the teacher picked). */
+export function isHomeworkChecker(user: User | null | undefined, courseId: string | undefined, checkers: HomeworkChecker[]) {
+  return !!user && !!courseId && checkers.some((c) => c.courseId === courseId && c.userId === user.id);
+}
+
+/** ARU-223: mirrors checks_course_homework() (0088): the teacher (every course), the course's current owner, or a
+ *  mentor checker of the course sees and checks its homework. */
+export function checksCourseHomework(
+  user: User | null | undefined,
+  course: Course | undefined,
+  checkers: HomeworkChecker[],
+) {
+  if (!user) return false;
+  if (user.role === 'teacher') return true;
+  if (user.role !== 'mentor' || !course) return false;
+  return course.createdById === user.id || isHomeworkChecker(user, course.id, checkers);
+}
+
+/** Mirrors the homework update policy (0088, ARU-223): the course's owner, its checkers or the teacher check
+ *  unchecked homework, never their own. Without the course, only the teacher's rule (every course) can hold. */
+export function canCheckHomework(
+  user: User | null | undefined,
+  item: Homework,
+  course?: Course,
+  checkers: HomeworkChecker[] = [],
+) {
   return (
-    (user?.role === 'mentor' || user?.role === 'teacher') && item.status === 'submitted' && item.studentId !== user.id
+    !!user && item.status === 'submitted' && item.studentId !== user.id && checksCourseHomework(user, course, checkers)
   );
 }
 
@@ -46,10 +82,9 @@ export function canSeeMeetings(user: User | null | undefined, course: Course, me
   );
 }
 
-/** Mirrors change_course_owner() (supabase/migrations/0007_course_owner.sql): the teacher or any mentor, including a
- *  mentor who is a listener of the course. */
-export function canChangeOwner(role: Role | undefined) {
-  return role === 'teacher' || role === 'mentor';
+/** ARU-223 AC 8: mirrors change_course_owner() (0088): the course's current owner or the teacher. */
+export function canChangeOwner(user: User | null | undefined, course: Course | undefined) {
+  return canRemoveListeners(user, course);
 }
 
 /** Mirrors delete_course() (supabase/migrations/0041_delete_course.sql, ARU-85): only the teacher deletes a course,

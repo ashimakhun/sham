@@ -32,10 +32,17 @@ export default function EditCourseScreen() {
   const lastTap = useRef(0);
 
   const course = getCourse(id);
-  if (currentUser && !canChangeOwner(currentUser.role)) {
-    return <EmptyState title={t('courses.notAllowed')} hint={t('courses.editNotAllowedHint')} />;
-  }
   if (!course) return <EmptyState title={t('courses.notFound')} />;
+  // ARU-223 AC 8: the course's owner or the teacher (checked on every render, so an owner change shows at once).
+  if (currentUser && !canChangeOwner(currentUser, course)) {
+    const staff = currentUser.role === 'teacher' || currentUser.role === 'mentor';
+    return (
+      <EmptyState
+        title={t('courses.notAllowed')}
+        hint={t(staff ? 'courses.editOwnerOnlyHint' : 'courses.editNotAllowedHint')}
+      />
+    );
+  }
 
   const ownerName = getUser(course.createdById)?.name ?? t('common.unknown');
   const ownerLabel = t('courses.ownerA11y', { name: ownerName });

@@ -159,8 +159,9 @@ it('edge ARU-9: an owner who loses the course loses the discipline picker in Edi
   setStore(fakeStore('M', { courses: [{ ...A, createdById: 'N' }], disciplines: [math] }));
   await view.rerender(<EditCourseScreen />);
   expect(screen.queryByRole('radio', { name: 'Math' })).toBeNull();
-  // Mentors can still change the owner.
-  expect(screen.getByRole('button', { name: 'Change owner' })).toBeTruthy();
+  // ARU-223 AC 9: a mentor who no longer owns the course can't edit it or change its owner.
+  expect(screen.getByText('Not allowed')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Change owner' })).toBeNull();
   await view.unmount();
   await render(<CourseDetailScreen />);
   expect(screen.getByText('Discipline: Math')).toBeTruthy();

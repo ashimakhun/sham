@@ -13,13 +13,18 @@ select t.eq((select created_by from courses where id = t.id('A')), t.id('M'), 'A
 select t.ok(col_description('public.courses'::regclass, (select attnum from pg_attribute where attrelid = 'public.courses'::regclass and attname = 'created_by')) ilike '%current owner%',
   'data: courses.created_by is documented as the current owner');
 
--- AC 3 / decision 8: the owner, an unrelated mentor, a listener-mentor and the teacher can change the owner.
+-- AC 3 / decision 8, narrowed by ARU-223 AC 8: only the current owner and the teacher can change the owner; an
+-- unrelated mentor and a listener-mentor are refused (db.owner_change_owner_only).
 select t.login('M');
 select t.lives($$select change_course_owner('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b2')$$, 'AC3 owner M hands A to N');
 reset role;
 select t.eq((select created_by from courses where id = t.id('A')), t.id('N'), 'AC5 A is now owned by N');
 select t.login('M2');
-select t.lives($$select change_course_owner('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b1')$$, 'AC3 listener-mentor M2 hands A back to M');
+select t.throws($$select change_course_owner('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b1')$$, '42501', 'ARU-223 AC8: listener-mentor M2 cannot hand A back to M');
+reset role; select t.login('M');
+select t.throws($$select change_course_owner('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b1')$$, '42501', 'ARU-223 AC8: the former owner M cannot take A back either');
+reset role; select t.login('N');
+select t.lives($$select change_course_owner('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b1')$$, 'AC3 the current owner N hands A back to M');
 reset role; select t.login('T');
 select t.lives($$select change_course_owner('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000a1')$$, 'AC3 teacher takes over B (teacher can own)');
 select t.lives($$select change_course_owner('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b2')$$, 'AC3 teacher gives B back to N');
@@ -51,12 +56,12 @@ select t.login('M');
 select t.eq(t.affected($$update courses set title = 'Hacked', created_by = '00000000-0000-0000-0000-0000000000b2' where id = '00000000-0000-0000-0000-0000000000d1'$$), 0::bigint,
   'data: no direct update of courses (title or owner)');
 
--- AC 8 / AC 10 / AC 12: the owner change touches no homework; every mentor and the teacher still see it all.
+-- AC 8 / AC 10 / AC 12: the owner change touches no homework; since ARU-223 the owner (not other mentors) sees it.
 reset role;
 select t.ok((select checked_by = t.id('M') and checked_at = '2026-10-01T10:00:00Z' and mentor_comment = 'Good' from homework where id = t.id('HW_A2')),
   'AC10 checked homework keeps checker, time and comment after owner changes');
 select t.login('N');
-select t.eq((select count(*) from homework where course_id = t.id('A')), 2::bigint, 'AC8 a mentor who is not the owner still sees the course homework');
+select t.eq((select count(*) from homework where course_id = t.id('A')), 0::bigint, 'ARU-223 AC8: the former owner N no longer sees the course homework');
 reset role; select t.login('M');
 select t.eq((select count(*) from homework where course_id = t.id('A')), 2::bigint, 'AC8 the owner sees it too');
 

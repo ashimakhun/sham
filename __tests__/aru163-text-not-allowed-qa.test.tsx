@@ -67,7 +67,7 @@ it('AC 4: a refused Blog post shows the error and keeps the title and text', asy
   await render(<NewMaterialScreen />);
   await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), 'Title zzbadword');
   await fireEvent.changeText(screen.getByPlaceholderText('Explanation, instructions, what to read…'), 'Body text');
-  await fireEvent.press(screen.getByRole('button', { name: 'Share with class' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
   await act(async () => {});
   expect(addMaterial).toHaveBeenCalled();
   expect(await screen.findByText(EN)).toBeTruthy();

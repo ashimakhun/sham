@@ -1,5 +1,5 @@
--- ARU-9 QA additions (revised TEST DESIGN, 13:09): access is unchanged by an owner change made through the RPC,
--- for every role (AC 8/12); the chat moves with the owner (ARU-8 regression); more AC 14 paths.
+-- ARU-9 QA additions (revised TEST DESIGN, 13:09): access after an owner change made through the RPC, for every
+-- role (AC 8/12, as changed by ARU-223 AC 8); the chat moves with the owner (ARU-8 regression); more AC 14 paths.
 -- Rules under test: supabase/migrations/0007_course_owner.sql on top of 0005 (homework) and 0006 (chat).
 -- Course C = A (owned by M). L = M2 (mentor listener of A); S = S1 (listener of A).
 select t.seed();
@@ -15,23 +15,30 @@ insert into course_messages (course_id, author_id, body) values (t.id('A'), t.id
 create temp table hw_before as select * from homework;
 grant select on hw_before to authenticated;
 
--- The change goes through the RPC, as the app does it (listener-mentor L hands A from M to N).
+-- The change goes through the RPC, as the app does it. Since ARU-223 AC 8 a listener-mentor can't do it: the owner M
+-- hands A to N. Before that, the owner makes L a checker, to show checkers stay through an owner change.
 select t.login('M2');
+select t.throws($$select change_course_owner('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b2')$$, '42501',
+  'ARU-223 AC8: listener-mentor L cannot change A''s owner');
+reset role; select t.login('M');
+select t.lives($$select set_homework_checker('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b3', true)$$,
+  'ARU-223 AC1: owner M makes L a checker of A');
 select t.lives($$select change_course_owner('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b2')$$,
-  'setup: listener-mentor L hands A from M to N through the RPC');
+  'setup: owner M hands A to N through the RPC');
 
 -- AC 10: no homework row changed.
 reset role;
 select t.ok(not exists (select * from homework except select * from hw_before) and not exists (select * from hw_before except select * from homework),
   'AC10 the RPC owner change updates no homework row (checked one keeps checker, time and comment)');
 
--- AC 8 / AC 12: the same people see and check C's homework after the change, never their own.
+-- AC 8 / AC 12 (ARU-223 AC 8): after the change the new owner, the checkers and the teacher see and check C's
+-- homework, never their own; the former owner (not the teacher) loses it.
 select t.login('M');
-select t.eq((select count(*) from homework where course_id = t.id('A')), 3::bigint, 'AC8 former owner M still sees all of A''s homework');
+select t.eq((select count(*) from homework where course_id = t.id('A')), 0::bigint, 'ARU-223 AC8: former owner M no longer sees A''s homework');
 reset role; select t.login('N');
 select t.eq((select count(*) from homework where course_id = t.id('A')), 3::bigint, 'AC8 new owner N sees all of A''s homework');
 reset role; select t.login('M2');
-select t.eq((select count(*) from homework where course_id = t.id('A')), 3::bigint, 'AC12 listener-mentor L still sees all of A''s homework');
+select t.eq((select count(*) from homework where course_id = t.id('A')), 3::bigint, 'ARU-223 AC8: checker L stays a checker and still sees all of A''s homework');
 select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b3' where id = '00000000-0000-0000-0000-0000000000e3'$$), 0::bigint,
   'AC12 L still cannot check their own homework');
 reset role; select t.login('S1');
@@ -39,8 +46,11 @@ select t.eq((select count(*) from homework), 2::bigint, 'AC8 student S still see
 select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000c1' where id = '00000000-0000-0000-0000-0000000000e1'$$), 0::bigint,
   'AC8 student S still cannot check');
 reset role; select t.login('M');
-select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b1', checked_at = now(), mentor_comment = 'by M' where id = '00000000-0000-0000-0000-0000000000e1'$$), 1::bigint,
-  'AC8 former owner M can still check S''s unchecked homework');
+select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b1', checked_at = now(), mentor_comment = 'by M' where id = '00000000-0000-0000-0000-0000000000e1'$$), 0::bigint,
+  'ARU-223 AC8: former owner M can no longer check S''s unchecked homework');
+reset role; select t.login('N');
+select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b2', checked_at = now(), mentor_comment = 'by N' where id = '00000000-0000-0000-0000-0000000000e1'$$), 1::bigint,
+  'ARU-223 AC8: new owner N checks S''s unchecked homework');
 reset role; select t.login('T');
 select t.eq((select count(*) from homework where course_id = t.id('A')), 3::bigint, 'AC12 the teacher still sees all of A''s homework');
 select t.eq(t.affected($$update homework set mentor_comment = 'teacher note', checked_by = '00000000-0000-0000-0000-0000000000a1' where id = '00000000-0000-0000-0000-0000000000e1'$$), 1::bigint,

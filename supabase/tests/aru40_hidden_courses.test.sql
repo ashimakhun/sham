@@ -83,7 +83,8 @@ select t.eq((select count(*) from meeting_attendance), 0::bigint, 'AC5 no attend
 select t.eq((select count(*) from course_messages where course_id = t.h()), 0::bigint, 'AC5 no chat of H');
 select t.eq((select count(*) from storage.objects where name = t.id('S1') || '/h1.jpg'), 0::bigint, 'AC5 no homework photo of H');
 select t.eq((select count(*) from course_members where course_id = t.id('A')), 1::bigint, 'regression: listeners of visible A still readable');
-select t.eq((select count(*) from homework where course_id = t.id('A')), 2::bigint, 'regression: homework of visible A still readable');
+-- (ARU-223: N reads homework of the visible course they own, B; A's is M's and no longer readable to N.)
+select t.eq((select count(*) from homework where course_id = t.id('B')), 1::bigint, 'regression: homework of N''s visible course B still readable');
 select t.ok(not exists (select 1 from chat_unread_counts() where course_id = t.h()), 'AC4 no unread count for H');
 
 select t.login('S2');
@@ -131,10 +132,13 @@ select t.ok(exists (select 1 from course_members where course_id = t.h() and use
 select t.eq((select status::text from homework where id = t.hw()), 'submitted', 'AC5 H''s homework is unchecked');
 select t.eq((select count(*) from storage.objects where name = t.id('S1') || '/h1.jpg'), 1::bigint, 'AC5 the photo is still there');
 
--- AC 6: participants keep their rights.
+-- AC 6: participants keep their rights. Since ARU-223 a mentor listener checks only as a checker, so the owner M
+-- makes M2 one first.
+select t.login('M');
+select t.lives($$select set_homework_checker(t.h(), t.id('M2'), true)$$, 'ARU-223: owner M makes M2 a checker of hidden H');
 select t.login('M2');
 select t.lives($$update homework set status = 'checked', checked_by = t.id('M2'), checked_at = now() where id = t.hw()$$,
-  'AC6 a mentor listener checks H''s homework');
+  'AC6 a mentor listener (checker) checks H''s homework');
 select t.eq((select status::text from homework where id = t.hw()), 'checked', 'AC6 the check is saved');
 select t.lives($$insert into course_messages (course_id, author_id, body) values (t.h(), t.id('M2'), 'from M2')$$,
   'AC6 a mentor listener posts in the chat');
@@ -157,14 +161,19 @@ select t.lives($$insert into course_messages (course_id, author_id, body) values
 select t.login('S3');
 select t.ok(exists (select 1 from courses where id = t.h()), 'AC8 the added listener sees H');
 select t.login('M2');
-select t.lives($$select remove_listener(t.h(), t.id('S3'))$$, 'AC8 a mentor listener removes S3');
+select t.throws($$select remove_listener(t.h(), t.id('S3'))$$, '42501', 'ARU-223 AC9: a mentor listener can no longer remove S3');
+select t.login('M');
+select t.lives($$select remove_listener(t.h(), t.id('S3'))$$, 'AC8 the owner removes S3');
 select t.login('S3');
 select t.ok(not exists (select 1 from courses where id = t.h()), 'AC8 the removed listener no longer sees H');
 select t.eq((select count(*) from course_meetings where course_id = t.h()), 0::bigint, 'AC8 nor its meetings');
 
--- AC 7 / AC 9: owner changes. A mentor listener hands H to N; M (the old owner, not a listener) loses access.
+-- AC 7 / AC 9: owner changes. Since ARU-223 AC 8 only the owner or the teacher changes it: the owner M hands H to N
+-- and (not a listener) loses access; a mentor listener is refused.
 select t.login('M2');
-select t.lives($$select change_course_owner(t.h(), t.id('N'))$$, 'AC7 a mentor listener changes the owner');
+select t.throws($$select change_course_owner(t.h(), t.id('N'))$$, '42501', 'ARU-223 AC8: a mentor listener can no longer change the owner');
+select t.login('M');
+select t.lives($$select change_course_owner(t.h(), t.id('N'))$$, 'AC7 the owner hands H to N');
 select t.login('N');
 select t.ok(exists (select 1 from courses where id = t.h()), 'AC9 the new owner sees H');
 select t.login('M');
