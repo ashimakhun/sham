@@ -782,7 +782,7 @@ const toAttendance = (r: AttendanceRow): MeetingAttendance => ({
   meetingId: r.meeting_id,
   userId: r.user_id,
   markedAt: r.marked_at,
-  // Before 0092 there is no column: left out, which reads as attended.
+  // Before 0094 there is no column: left out, which reads as attended.
   ...(r.attended === false ? { attended: false } : r.attended === true ? { attended: true } : {}),
 });
 

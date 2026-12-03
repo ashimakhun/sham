@@ -278,7 +278,7 @@ export type MeetingAttendance = {
   meetingId: string;
   userId: string;
   markedAt: string;
-  /** ARU-235: the answer; false = "didn't attend". Missing (before 0092 there is no column): attended. */
+  /** ARU-235: the answer; false = "didn't attend". Missing (before 0094 there is no column): attended. */
   attended?: boolean;
 };
 

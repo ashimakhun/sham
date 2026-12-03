@@ -1,4 +1,4 @@
--- ARU-235: listeners answer "attended" or "didn't attend". Rules under test: supabase/migrations/0092_attendance_yes_no.sql.
+-- ARU-235: listeners answer "attended" or "didn't attend". Rules under test: supabase/migrations/0094_attendance_yes_no.sql.
 -- Course A: owner M, listeners S1 (student) and M2 (mentor); S2 (student) and N (mentor) are not listeners.
 -- Meetings of A (inserted as the admin): P upcoming, R started, D completed, X canceled (after start).
 -- H is a hidden course of N (S1 not in it) with a started meeting HM.

@@ -462,7 +462,7 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    the restrictive workspace policy and guard of 0059 and are not in the realtime publication. Changes no existing
    row and deletes nothing. **Redeploy the Edge Function `new-material-notifications` after running it**, see
    [Comments and likes](#comments-and-likes-aru-227); no new secret or Vault value).
-   After `0091` (ARU-227) run `0092_attendance_yes_no.sql` (ARU-235: listeners answer "attended" or "didn't attend".
+   After `0093` (ARU-238) run `0094_attendance_yes_no.sql` (ARU-235: listeners answer "attended" or "didn't attend".
    Adds `meeting_attendance.attended` (not null, default true, so existing marks read as attended; no row = not
    answered) and `set_attendance(meeting, attended)` with the same checks and errors as `mark_attendance()` (a null
    answer is `sham:choose_on_off`; the same answer again changes nothing). `mark_attendance()` now also turns a "no"
