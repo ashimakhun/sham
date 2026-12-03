@@ -55,9 +55,9 @@ grant execute on all functions in schema pg_temp to authenticated, anon;
 
 -- Hidden course, AC 12: only its owner and the teacher; the people it is hidden from get "not found".
 select t.login('M2');
-select t.eq(pg_temp.complete(t.q('H')), '42501 | sham:course_complete_role', 'hidden: a mentor listener can''t complete');
+select t.eq(pg_temp.complete(t.q('H')), '42501 | sham:course_complete_role_v2', 'hidden: a mentor listener can''t complete');
 select t.login('S2');
-select t.eq(pg_temp.complete(t.q('H')), '42501 | sham:course_complete_role', 'hidden: a student listener can''t complete');
+select t.eq(pg_temp.complete(t.q('H')), '42501 | sham:course_complete_role_v2', 'hidden: a student listener can''t complete');
 select t.login('M');
 select t.eq(pg_temp.complete(t.q('H')), 'P0002 | sham:course_not_found', 'hidden: a mentor outside the course gets not found');
 select t.login('S3');
@@ -85,7 +85,7 @@ select t.eq(pg_temp.err(pg_temp.new_listener(t.q('H'), 'S3', 'T')), '23514 | sha
 select t.login('M2');
 select t.eq(pg_temp.err(pg_temp.new_listener(t.q('H'), 'S3', 'M2')), '23514 | sham:course_completed_no_listeners',
   'hidden: a mentor listener can''t add a listener');
-select t.eq(pg_temp.reopen(t.q('H')), '42501 | sham:course_reopen_role', 'hidden: a mentor listener can''t reopen');
+select t.eq(pg_temp.reopen(t.q('H')), '42501 | sham:course_reopen_role_v2', 'hidden: a mentor listener can''t reopen');
 -- Feedback on the hidden completed course (it never had a completed meeting).
 select t.login('S2');
 select t.lives(format('insert into course_feedback (course_id, rating, body) values (%L, 5, ''Hidden but good'')', t.q('H')),
@@ -177,14 +177,14 @@ select t.login('S1');
 select t.eq((select count(*) from courses), 0::bigint, 'pending listener: reads no course');
 select t.ok(pg_temp.err(format('insert into course_feedback (course_id, rating, body) values (%L, 5, ''pending'')', t.id('A'))) <> 'no error',
   'pending listener: can''t add feedback to the completed course');
-select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role', 'pending listener: can''t reopen');
+select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role_v2', 'pending listener: can''t reopen');
 select t.login('M');
 select t.eq((select count(*) from courses), 0::bigint, 'rejected owner: reads no course');
-select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role', 'rejected owner: can''t reopen');
+select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role_v2', 'rejected owner: can''t reopen');
 select t.ok(pg_temp.err(pg_temp.new_meeting(t.id('A'), 'M')) <> 'no error', 'rejected owner: can''t schedule');
 select t.login('N');
-select t.eq(pg_temp.reopen(t.q('H')), '42501 | sham:course_reopen_role', 'pending owner of a hidden course: can''t reopen');
-select t.eq(pg_temp.complete(t.id('B')), '42501 | sham:course_complete_role', 'pending owner: can''t complete');
+select t.eq(pg_temp.reopen(t.q('H')), '42501 | sham:course_reopen_role_v2', 'pending owner of a hidden course: can''t reopen');
+select t.eq(pg_temp.complete(t.id('B')), '42501 | sham:course_complete_role_v2', 'pending owner: can''t complete');
 select t.ok(pg_temp.done_at(t.id('A')) is not null and pg_temp.done_at(t.q('H')) is not null and pg_temp.done_at(t.id('B')) is null,
   'not approved: nothing changed');
 reset role;

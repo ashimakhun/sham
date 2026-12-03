@@ -155,7 +155,7 @@ describe('texts', () => {
   });
 
   it('every new text has Russian and a translator\'s note, and no Russian text is left in English', () => {
-    expect(added.length).toBe(27); // 26 + db.homework_reminder_checkers_only (ARU-224)
+    expect(added.length).toBe(28); // 26 + db.homework_reminder_checkers_only (ARU-224) + its _v2 (ARU-238)
     for (const k of added) {
       expect([k, typeof R[k]]).toEqual([k, 'string']);
       expect([k, /[а-яё]/i.test(R[k])]).toEqual([k, true]);

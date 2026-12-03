@@ -83,15 +83,15 @@ select t.eq((select count(*) from reset_codes where user_id in (t.x('XS'), t.x('
 -- Non-teacher callers (accountant, student, waiting) never replace an existing code.
 update profiles set is_accountant = true where id = t.id('M2');
 select t.login('M2');
-select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.id('S1'))), '42501 | sham:only_teacher_reset_code',
+select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.id('S1'))), '42501 | sham:only_teacher_reset_code_v2',
   'an accountant can''t make a code');
 reset role;
 select t.login('S1');
-select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.id('S1'))), '42501 | sham:only_teacher_reset_code',
+select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.id('S1'))), '42501 | sham:only_teacher_reset_code_v2',
   'a student can''t make a code for themselves');
 reset role;
 select t.xlogin('XP');
-select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.x('XS'))), '42501 | sham:only_teacher_reset_code',
+select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.x('XS'))), '42501 | sham:only_teacher_reset_code_v2',
   'a waiting account can''t make a code');
 reset role;
 -- (A teacher is always Approved: 0021's profiles_teacher_approved trigger, so there is no declined teacher.)

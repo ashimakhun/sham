@@ -3,7 +3,7 @@
  */
 // QA ARU-237: the dev test checks 8 of the 46 new texts. Here every row of the story's table is checked exactly
 // (AC 1), the plural set of roles.ownsCourses is complete (AC 5), every placeholder matches English (AC 5), and the
-// database error texts still use the old words, untouched until ARU-238 (AC 6).
+// database error texts keep the old words under their old codes, and ARU-238's _v2 codes use the new ones (AC 6).
 import { translate } from '@/i18n';
 import en from '@/i18n/en.json';
 import ru from '@/i18n/ru.json';
@@ -94,10 +94,18 @@ describe('ARU-237 QA', () => {
     expect(RU['roles.sectionTeacher']).toBe('Учитель');
   });
 
-  it('AC 6: database error texts (db.*) still use the old words, left for ARU-238', () => {
+  // ARU-238 shipped the database part: old db.* keys keep their words for good (ARU-111: a code keeps one message),
+  // and each one the database still raises has a _v2 key with the new words.
+  it('AC 6 / ARU-238: old db.* texts keep the old words; every _v2 text says «преподаватель» / «учитель», never «куратор»', () => {
     const db = Object.entries(RU).filter(([k]) => k.startsWith('db.'));
     expect(db.filter(([, v]) => /уратор/i.test(v)).length).toBeGreaterThan(0);
-    // The ARU-111 / ARU-139 owner-change refusal keeps «преподаватель» for the teacher until ARU-238.
-    expect(RU['db.owner_change_not_allowed'] ?? RU['db.owner_owns_courses_one']).toMatch(/уратор|реподавател/);
+    expect(RU['db.owner_owns_courses_one']).toMatch(/уратор/);
+    const v2 = db.filter(([k]) => /_v2(_(one|few|many|other))?$/.test(k));
+    expect(v2.length).toBeGreaterThanOrEqual(38);
+    expect(v2.filter(([, v]) => /уратор/i.test(v)).map(([k]) => k)).toEqual([]);
+    // Each _v2 key replaces an old key whose text said «куратор» or «преподаватель» for the teacher.
+    for (const [k] of v2) expect([k, RU[k.replace('_v2', '')] !== undefined]).toEqual([k, true]);
+    expect(RU['db.owner_owns_courses_v2_one']).toMatch(/преподаватель/);
+    expect(RU['db.only_teacher_roles_v2']).toMatch(/учитель/);
   });
 });
