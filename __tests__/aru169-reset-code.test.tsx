@@ -9,6 +9,7 @@ import { confirmAction } from '@/lib/confirm';
 
 import { fakeStore } from './helpers/fakeStore';
 import { setStore } from './helpers/mocks';
+import { closeUserMenu, menuKeys, openUserMenu, pressUserAction, queryUserMenu, shownUserIds } from './helpers/rolesMenu';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -17,13 +18,8 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 
 const confirm = confirmAction as jest.Mock;
 const row = (id: string) => screen.getByTestId(`user-${id}`);
-const shownNames = () => screen.queryAllByTestId(/^user-(?!menu-)/).map((r) => r.props.testID.slice(5));
-// ARU-230: Reset password is in each person's ⋯ sheet (user-menu-<id> → action-reset-password).
-const resetMenu = (id: string) => screen.getByTestId(`user-menu-${id}`);
-const pressReset = async (id: string) => {
-  await fireEvent.press(resetMenu(id));
-  await fireEvent.press(screen.getByTestId('action-reset-password'));
-};
+const userMenuLabel = (id: string) => screen.getByTestId(`user-menu-${id}`).props.accessibilityLabel as string;
+const shownNames = shownUserIds;
 const memberUsernames = { T: 'tess', M: 'max', S1: 'sam' };
 const CODE = { code: 'ABCD-EFGH-JKMN-PQRS', expiresAt: '2026-05-13T09:05:00Z' };
 
@@ -64,18 +60,21 @@ describe('AC 1: usernames on Manage roles', () => {
   });
 });
 
-describe('AC 2: Reset password (in the ⋯ sheet since ARU-230)', () => {
-  it('mentor and student sheets have it; the teacher row has no ⋯', async () => {
+// ARU-230: Reset password moved from a row button into each row's ⋯ sheet.
+describe('AC 2: Reset password in the ⋯ sheet', () => {
+  it('mentor and student rows offer it (last item before Cancel); the teacher row has no ⋯', async () => {
     teacher();
     await render(<RolesScreen />);
     for (const id of ['M', 'N', 'M2', 'S1', 'S2', 'S3']) {
-      expect(resetMenu(id).props.accessibilityLabel).toBe(`More actions for ${users(id)}`);
-      await fireEvent.press(resetMenu(id));
-      expect(screen.getByTestId('action-reset-password')).toBeTruthy();
-      await fireEvent.press(screen.getByText('Cancel'));
+      expect(userMenuLabel(id)).toBe(`More actions for ${users(id)}`);
+      await openUserMenu(id);
+      expect(menuKeys().at(-1)).toBe('reset-password');
+      expect(screen.getByRole('button', { name: 'Reset password' })).toBeTruthy();
+      await closeUserMenu();
     }
+    expect(queryUserMenu('T')).toBeNull();
     expect(within(row('T')).queryByText('Reset password')).toBeNull();
-    expect(screen.queryByTestId('user-menu-T')).toBeNull();
+    expect(screen.queryByText('Reset password')).toBeNull(); // no button left in the rows
   });
 
   it('request rows have none', async () => {
@@ -92,7 +91,7 @@ describe('AC 3–4: confirmation and the Reset code sheet', () => {
     const store = teacher();
     confirm.mockResolvedValue(false);
     await render(<RolesScreen />);
-    await pressReset('S1');
+    await pressUserAction('S1', 'reset-password');
     expect(confirm).toHaveBeenCalledWith(
       'Reset password',
       'Make a reset code for Student Sam? It lets them set a new password within 24 hours. Any earlier reset code for them stops working.',
@@ -106,7 +105,7 @@ describe('AC 3–4: confirmation and the Reset code sheet', () => {
     const store = teacher();
     confirm.mockResolvedValue(true);
     await render(<RolesScreen />);
-    await pressReset('S1');
+    await pressUserAction('S1', 'reset-password');
     expect(store.makeResetCode).toHaveBeenCalledWith('S1');
     const sheet = await screen.findByTestId('reset-code-sheet');
     expect(within(sheet).getByText('Reset code')).toBeTruthy();
@@ -133,7 +132,7 @@ describe('AC 3–4: confirmation and the Reset code sheet', () => {
   it('edge: an account without a username is told so, without a confirmation or a code', async () => {
     const store = teacher();
     await render(<RolesScreen />);
-    await pressReset('S2');
+    await pressUserAction('S2', 'reset-password');
     expect(
       await screen.findByText('Student Sue has no username yet. They need to sign in and choose one first.'),
     ).toBeTruthy();
@@ -145,10 +144,9 @@ describe('AC 3–4: confirmation and the Reset code sheet', () => {
     teacher({ makeResetCode: jest.fn(async () => Promise.reject(new Error('Network request failed'))) });
     confirm.mockResolvedValue(true);
     await render(<RolesScreen />);
-    await fireEvent.press(resetMenu('M'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('action-reset-password'));
-    });
+    // ARU-230: open the ⋯ sheet first (outside act, so the sheet renders), then the rejected save settles.
+    await pressUserAction('M', 'reset-password');
+    await act(async () => {});
     expect(await screen.findByText('Network request failed')).toBeTruthy();
     expect(screen.queryByTestId('reset-code-sheet')).toBeNull();
   });

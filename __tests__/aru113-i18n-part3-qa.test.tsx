@@ -597,9 +597,9 @@ describe("AC 2: confirmations in Russian on iOS, both buttons included; Cancel /
     as("T", "ru");
     await render(inApp(<RolesScreen />));
     await flush();
-    // ARU-230: the action is in the first student's ⋯ sheet (students by name: Abby Student first).
+    // ARU-230: Make mentor is in the row's ⋯ sheet (first student by name: Abby, S3).
     await fireEvent.press(screen.getByTestId("user-menu-S3"));
-    await fireEvent.press(screen.getByTestId("action-make-mentor"));
+    await fireEvent.press(screen.getByRole("button", { name: "Сделать ментором" }));
     const a = lastAlert();
     allRussian(a);
     expect(a.buttons).toEqual(["Отмена", "Сделать ментором"]);
@@ -610,9 +610,9 @@ describe("AC 2: confirmations in Russian on iOS, both buttons included; Cancel /
     as("T", "ru", { courses: [] });
     await render(inApp(<RolesScreen />));
     await flush();
-    // ARU-230: the action is in the first mentor's ⋯ sheet (mentors by name: Mentor Max first).
+    // ARU-230: Make student is in the row's ⋯ sheet (first mentor by name: Mentor Max, M).
     await fireEvent.press(screen.getByTestId("user-menu-M"));
-    await fireEvent.press(screen.getByTestId("action-make-student"));
+    await fireEvent.press(screen.getByRole("button", { name: "Сделать студентом" }));
     const a = lastAlert();
     allRussian(a);
     expect(a.buttons[0]).toBe("Отмена");
@@ -624,9 +624,9 @@ describe("AC 2: confirmations in Russian on iOS, both buttons included; Cancel /
     await render(inApp(<RolesScreen />));
     await flush();
     // Mentors sorted by name: Mentor Max (owns Algebra) first.
-    // ARU-230: the action is in the first mentor's ⋯ sheet (mentors by name: Mentor Max first).
+    // ARU-230: Make student is in the row's ⋯ sheet (first mentor by name: Mentor Max, M).
     await fireEvent.press(screen.getByTestId("user-menu-M"));
-    await fireEvent.press(screen.getByTestId("action-make-student"));
+    await fireEvent.press(screen.getByRole("button", { name: "Сделать студентом" }));
     expect(alert).not.toHaveBeenCalled();
     const shown = rendered().filter((s) => s.includes(courseA.title));
     expect(shown.length).toBeGreaterThan(0);

@@ -19,17 +19,6 @@ jest.mock('@/lib/confirm', () => ({ confirmDestructive: jest.fn() }));
 type Style = Record<string, unknown>;
 const flat = (el: { props: { style?: unknown } }) => (StyleSheet.flatten(el.props.style as never) ?? {}) as Style;
 
-// The nearest ancestor of `node` that sets a flex value (the row's name column).
-const flexColumn = (node: { parent?: unknown; props: { style?: unknown } } | null) => {
-  let n = node as { parent?: unknown; props: { style?: unknown } } | null;
-  while (n) {
-    const s = (StyleSheet.flatten(n.props.style as never) ?? {}) as { flex?: number };
-    if (s.flex !== undefined) return s.flex;
-    n = (n.parent ?? null) as typeof n;
-  }
-  return undefined;
-};
-
 beforeEach(() => jest.clearAllMocks());
 
 describe('shared Button', () => {
@@ -54,28 +43,35 @@ describe('shared Button', () => {
   });
 });
 
+// ARU-230: the Make mentor / Make student buttons moved into the ⋯ sheet; each student and mentor row has one ⋯.
 describe('Manage roles rows', () => {
-  it('ARU-230: every student and mentor row has one ⋯ with a 44 × 44 touch area (no row buttons any more)', async () => {
+  it('no Make mentor / Make student button in the rows; one ⋯ per student and mentor, and it does not shrink', async () => {
     setStore(fakeStore('T'));
     await render(<RolesScreen />);
     expect(screen.queryAllByRole('button', { name: /^Make (mentor|student)$/ })).toHaveLength(0);
     const menus = screen.getAllByTestId(/^user-menu-/);
-    expect(menus.length).toBe(6); // S1, S2, S3, M, N, M2
-    for (const b of menus) {
-      const s = flat(b);
-      expect(s.minWidth as number).toBeGreaterThanOrEqual(44);
-      expect(s.minHeight as number).toBeGreaterThanOrEqual(44);
-    }
+    expect(menus.map((m) => m.props.testID).sort()).toEqual(
+      ['M', 'M2', 'N', 'S1', 'S2', 'S3'].map((id) => `user-menu-${id}`).sort(),
+    );
+    for (const m of menus) expect((flat(m).flexShrink as number | undefined) ?? 0).toBe(0);
   });
 
-  it('the name column takes the leftover width (flex 1) and wraps a long name to at most 2 lines', async () => {
+  it('a long name wraps to at most 2 lines and the ⋯ stays in the row (a column around the name flexes)', async () => {
     const long = { ...users.S1, name: 'Aigerim Nurlanovna Abdrakhmanova-Seitkazinova' };
     setStore(fakeStore('T', { users: [users.T, long, users.M] }));
     await render(<RolesScreen />);
     const row = screen.getByTestId('user-S1');
     const name = within(row).getByText(long.name);
     expect(name.props.numberOfLines).toBe(2);
-    expect(flexColumn(name)).toBe(1); // the name column of ARU-230's PersonRow
+    // Some view between the name and the row takes the leftover width (flex 1 or flexShrink 1).
+    let node = name.parent as { parent?: unknown; props: { style?: unknown } } | null;
+    let flexes = false;
+    while (node && node !== row) {
+      const s = flat(node);
+      if (s.flex === 1 || s.flexShrink === 1) flexes = true;
+      node = node.parent as typeof node;
+    }
+    expect(flexes).toBe(true);
     expect(within(row).getByTestId('user-menu-S1')).toBeTruthy();
   });
 

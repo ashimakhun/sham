@@ -1,5 +1,5 @@
 // QA ARU-169: gaps in aru169-reset-code.test.tsx. Searching with the "@" the screen shows, the disabled-while-busy rule
-// for the row's buttons, a new code after Done (AC 4), closing the sheet with the system back gesture, the Russian
+// for the row's ⋯ buttons (ARU-230), a new code after Done (AC 4), closing the sheet with the system back gesture, the Russian
 // confirmation, button and sheet (AC 11), a role change refusal from the server shown under the search, and that the
 // shared Button's two new optional props change nothing for existing buttons.
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
@@ -14,6 +14,7 @@ import type { User } from '@/lib/types';
 
 import { fakeStore, users } from './helpers/fakeStore';
 import { setStore } from './helpers/mocks';
+import { pressUserAction, shownUserIds, userMenu } from './helpers/rolesMenu';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -22,14 +23,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('expo-localization', () => ({ getLocales: jest.fn(() => [{ languageTag: 'en-US', languageCode: 'en' }]) }));
 
 const confirm = confirmAction as jest.Mock;
-const row = (id: string) => screen.getByTestId(`user-${id}`);
-const shownNames = () => screen.queryAllByTestId(/^user-(?!menu-)/).map((r) => r.props.testID.slice(5));
-// ARU-230: Reset password is in each person's ⋯ sheet (user-menu-<id> → action-reset-password).
-const resetMenu = (id: string) => screen.getByTestId(`user-menu-${id}`);
-const pressReset = async (id: string) => {
-  await fireEvent.press(resetMenu(id));
-  await fireEvent.press(screen.getByTestId('action-reset-password'));
-};
+const shownNames = shownUserIds;
 const memberUsernames = { T: 'tess', M: 'max', S1: 'sam' };
 const CODE1 = { code: 'ABCD-EFGH-JKMN-PQRS', expiresAt: '2026-05-13T09:05:00Z' };
 const CODE2 = { code: 'WXYZ-2345-6789-ABCD', expiresAt: '2026-05-13T10:00:00Z' };
@@ -123,17 +117,18 @@ describe('AC 1 (revised, ARU-178): one leading "@" is ignored for usernames', ()
 });
 
 describe('AC 2 / edge: Reset password shares the disabled-while-busy rule', () => {
+  // ARU-230 AC 13: the row actions are behind one ⋯ per row, and every ⋯ is disabled while an action runs.
   it('while a confirmation is open every row ⋯ is disabled, and enabled again after Cancel', async () => {
     let answer: (v: boolean) => void = () => {};
     confirm.mockImplementation(() => new Promise<boolean>((r) => (answer = r)));
     teacher();
     await render(<RolesScreen />);
-    await pressReset('S1');
+    await pressUserAction('S1', 'reset-password');
     for (const id of ['M', 'S1', 'S2']) {
-      expect(resetMenu(id).props.accessibilityState?.disabled).toBe(true);
+      expect(userMenu(id).props.accessibilityState?.disabled).toBe(true);
     }
     await act(async () => answer(false));
-    expect(resetMenu('S2').props.accessibilityState?.disabled).toBeFalsy();
+    expect(userMenu('S2').props.accessibilityState?.disabled).toBeFalsy();
   });
 });
 
@@ -143,9 +138,9 @@ describe('AC 4–5: a code is shown once', () => {
     teacher({ makeResetCode });
     confirm.mockResolvedValue(true);
     await render(<RolesScreen />);
-    await pressReset('S1');
+    await pressUserAction('S1', 'reset-password');
     await fireEvent.press(within(await screen.findByTestId('reset-code-sheet')).getByRole('button', { name: 'Done' }));
-    await pressReset('S1');
+    await pressUserAction('S1', 'reset-password');
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(makeResetCode).toHaveBeenCalledTimes(2);
     const sheet = await screen.findByTestId('reset-code-sheet');
@@ -157,7 +152,7 @@ describe('AC 4–5: a code is shown once', () => {
     teacher();
     confirm.mockResolvedValue(true);
     await render(<RolesScreen />);
-    await pressReset('M');
+    await pressUserAction('M', 'reset-password');
     await screen.findByTestId('reset-code-sheet');
     // The sheet's Modal (the nearest ancestor with onRequestClose: Android back, iOS swipe down).
     let modal = screen.getByTestId('reset-code-sheet').parent;
@@ -172,17 +167,16 @@ describe('AC 4–5: a code is shown once', () => {
     teacher({ makeResetCode: jest.fn(async () => Promise.reject(new Error('Accept Mentor Max first.'))) });
     confirm.mockResolvedValue(true);
     await render(<RolesScreen />);
-    await fireEvent.press(resetMenu('M'));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('action-reset-password'));
-    });
+    // ARU-230: open the ⋯ sheet first (outside act, so the sheet renders), then the rejected save settles.
+    await pressUserAction('M', 'reset-password');
+    await act(async () => {});
     expect(await screen.findByText('Accept Mentor Max first.')).toBeTruthy();
     expect(screen.queryByTestId('reset-code-sheet')).toBeNull();
   });
 });
 
 describe('AC 11: Russian', () => {
-  it('menu labels, confirmation and the Reset code sheet', async () => {
+  it('⋯ label, sheet item, confirmation and the Reset code sheet', async () => {
     teacher({}, 'ru');
     confirm.mockResolvedValue(true);
     await render(
@@ -190,10 +184,11 @@ describe('AC 11: Russian', () => {
         <RolesScreen />
       </LanguageProvider>,
     );
-    // ARU-230: the ⋯ is labelled «Другие действия: …»; the sheet item reads «Сбросить пароль».
-    expect(resetMenu('S1').props.accessibilityLabel).toBe('Другие действия: Student Sam');
-    await fireEvent.press(resetMenu('S1'));
+    // ARU-230: the ⋯ is labelled with the person's name; the sheet item reads its visible text.
+    expect(userMenu('S1').props.accessibilityLabel).toBe('Другие действия: Student Sam');
+    await fireEvent.press(userMenu('S1'));
     const item = screen.getByTestId('action-reset-password');
+    expect(item.props.accessibilityLabel).toBe('Сбросить пароль');
     expect(within(item).getByText('Сбросить пароль')).toBeTruthy();
     await fireEvent.press(item);
     expect(confirm).toHaveBeenCalledWith(
@@ -219,7 +214,7 @@ describe('AC 11: Russian', () => {
         <RolesScreen />
       </LanguageProvider>,
     );
-    await pressReset('S2');
+    await pressUserAction('S2', 'reset-password');
     expect(await screen.findByText('У Student Sue пока нет имени пользователя. Сначала нужно войти и выбрать его.')).toBeTruthy();
     expect(confirm).not.toHaveBeenCalled();
   });

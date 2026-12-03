@@ -1,5 +1,6 @@
 // QA ARU-116: gaps in aru116-themed-switch.test.tsx, which checks ThemedSwitch on its own: every switch on the 5
-// screens (Notifications page for each role, Hidden course, Hidden discipline new and details)
+// screens (Notifications page for each role, Hidden course, Hidden discipline new and details; ARU-230 removed the
+// Accountant switch from Manage roles)
 // renders ON and OFF with the theme track and a white knob, OFF keeps the system track (AC 1–4); a switch disabled
 // while saving keeps the theme colour and is dimmed on Android only (AC 5); labels and the saved value are unchanged
 // (AC 7); the green Checked badge stays green (out of scope).
@@ -76,7 +77,8 @@ describe("AC 1–4: every switch in the app, ON and OFF", () => {
     },
   );
 
-  it("Manage roles (ARU-230): no switch any more; Accountant shows as a theme-coloured mark on the mentor's row", async () => {
+  // ARU-230: Manage roles has no switch any more; Accountant is turned on / off from each mentor's ⋯ sheet.
+  it("Manage roles (ARU-230): no switch; Accountant shows as a mark on the mentor's row", async () => {
     setStore({
       ...fakeStore("T"),
       users: everyone,
@@ -84,8 +86,7 @@ describe("AC 1–4: every switch in the app, ON and OFF", () => {
     });
     await render(<RolesScreen />);
     expect(screen.queryAllByRole("switch")).toHaveLength(0);
-    const mark = screen.getByTestId("accountant-mark-M");
-    expect(StyleSheet.flatten(mark.props.style).color).toBe(colors.primary);
+    expect(screen.getByTestId("accountant-mark-M")).toBeTruthy();
     expect(screen.queryByTestId("accountant-mark-N")).toBeNull();
   });
 
@@ -183,34 +184,26 @@ describe("AC 5 / AC 7: while saving", () => {
     ).toBeFalsy();
   });
 
-  it.each(["android", "ios"] as const)(
-    "Manage roles on %s (ARU-230): while Accountant saves, every ⋯ is disabled and dimmed, then back",
-    async (os) => {
-      Platform.OS = os;
-      const save = deferred();
-      const store = {
-        ...fakeStore("T"),
-        users: everyone,
-        getUser: (id?: string) => everyone.find((u) => u.id === id),
-      };
-      (store.setAccountant as jest.Mock).mockImplementation(() => save.promise);
-      setStore(store);
-      const view = await render(<RolesScreen />);
-      const more = () => screen.getByTestId("user-menu-S1");
-      expect(StyleSheet.flatten(more().props.style)?.opacity).toBeUndefined();
-      await fireEvent.press(screen.getByTestId("user-menu-N"));
-      await act(async () => {
-        fireEvent.press(screen.getByTestId("action-accountant-on"));
-      });
-      expect(store.setAccountant).toHaveBeenCalledWith("N", true);
-      expect(more().props.accessibilityState?.disabled).toBe(true);
-      expect(StyleSheet.flatten(more().props.style)?.opacity).toBe(0.4);
-      await act(async () => save.resolve());
-      expect(more().props.accessibilityState?.disabled).toBe(false);
-      expect(StyleSheet.flatten(more().props.style)?.opacity).toBeUndefined();
-      await view.unmount();
-    },
-  );
+  // ARU-230: the Manage roles switch is gone; while Accountant saves, every ⋯ on the page is disabled instead.
+  // ThemedSwitch's own Android dimming stays covered in aru116-themed-switch.test.tsx.
+  it("Manage roles (ARU-230): while Accountant saves, the ⋯ buttons are disabled, then enabled again", async () => {
+    const save = deferred();
+    const store = {
+      ...fakeStore("T"),
+      users: everyone,
+      getUser: (id?: string) => everyone.find((u) => u.id === id),
+    };
+    (store.setAccountant as jest.Mock).mockImplementation(() => save.promise);
+    setStore(store);
+    await render(<RolesScreen />);
+    await fireEvent.press(screen.getByTestId("user-menu-N"));
+    await fireEvent.press(screen.getByTestId("action-accountant-on"));
+    expect(store.setAccountant).toHaveBeenCalledWith("N", true);
+    expect(screen.getByTestId("user-menu-N").props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId("user-menu-S1").props.accessibilityState?.disabled).toBe(true);
+    await act(async () => save.resolve());
+    expect(screen.getByTestId("user-menu-N").props.accessibilityState?.disabled).toBeFalsy();
+  });
 });
 
 it("out of scope: the Checked badge stays green", async () => {

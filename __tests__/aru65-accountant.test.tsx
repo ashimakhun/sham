@@ -13,6 +13,7 @@ import type { Course, CourseBilling, User } from '@/lib/types';
 
 import { courseA, courseB, fakeStore, users } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
+import { closeUserMenu, menuKeys, openUserMenu, pressUserAction, queryUserMenu } from './helpers/rolesMenu';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -61,27 +62,23 @@ describe('helpers', () => {
   });
 });
 
-describe('AC1: Accountant on / off on Manage roles (in the ⋯ sheet since ARU-230)', () => {
-  const openMenu = (id: string) => fireEvent.press(screen.getByTestId(`user-menu-${id}`));
-  it('each mentor\'s sheet offers the opposite of their saved value; students and the teacher get none; it calls setAccountant', async () => {
+// ARU-230: the switch moved into each mentor's ⋯ sheet (Turn on / Turn off Accountant); the row shows « · Accountant».
+describe('AC1: Accountant on Manage roles', () => {
+  it('each mentor\'s ⋯ offers Accountant on or off; students and the teacher don\'t; tapping calls setAccountant', async () => {
     const store = forUser('T');
     setStore(store);
     await render(<RolesScreen />);
-    // The row shows the saved value as "· Accountant" (ARU-230 AC 3).
+    expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getByTestId('accountant-mark-M')).toBeTruthy();
     expect(screen.queryByTestId('accountant-mark-N')).toBeNull();
-    await openMenu('S1');
-    expect(screen.queryByTestId('action-accountant-on')).toBeNull();
-    expect(screen.queryByTestId('action-accountant-off')).toBeNull();
-    await fireEvent.press(screen.getByText('Cancel'));
-    expect(screen.queryByTestId('user-menu-T')).toBeNull();
-    await openMenu('N');
-    expect(screen.queryByTestId('action-accountant-off')).toBeNull();
-    await fireEvent.press(screen.getByTestId('action-accountant-on'));
+    await openUserMenu('S1');
+    expect(menuKeys()).not.toEqual(expect.arrayContaining(['accountant-on']));
+    expect(menuKeys()).not.toEqual(expect.arrayContaining(['accountant-off']));
+    await closeUserMenu();
+    expect(queryUserMenu('T')).toBeNull();
+    await pressUserAction('N', 'accountant-on');
     await waitFor(() => expect(store.setAccountant).toHaveBeenCalledWith('N', true));
-    await openMenu('M');
-    expect(screen.queryByTestId('action-accountant-on')).toBeNull();
-    await fireEvent.press(screen.getByTestId('action-accountant-off'));
+    await pressUserAction('M', 'accountant-off');
     await waitFor(() => expect(store.setAccountant).toHaveBeenLastCalledWith('M', false));
   });
 
@@ -91,9 +88,9 @@ describe('AC1: Accountant on / off on Manage roles (in the ⋯ sheet since ARU-2
     });
     setStore(forUser('T', { setAccountant }));
     await render(<RolesScreen />);
-    await openMenu('N');
-    await fireEvent.press(screen.getByTestId('action-accountant-on'));
+    await pressUserAction('N', 'accountant-on');
     expect(await screen.findByText('Only mentors can be accountants.')).toBeTruthy();
+    expect(screen.queryByTestId('accountant-mark-N')).toBeNull();
   });
 });
 
