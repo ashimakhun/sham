@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { Pressable, SectionList, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 
-import { Button, EmptyState, ErrorText, RoleBadge, styles } from '@/components/ui';
+import { listGroupItemStyle, listRowStyle } from '@/components/ListGroup';
+import { Button, EmptyState, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { isCourseCompleted } from '@/lib/courseCompletion';
 import { canManageListeners } from '@/lib/roles';
@@ -34,6 +35,11 @@ export default function AddListenersScreen() {
   const candidates = users
     .filter((u) => (u.role === 'student' || u.role === 'mentor') && u.id !== course.createdById && !inCourse.has(u.id))
     .sort((a, b) => a.name.localeCompare(b.name));
+  // ARU-233 AC 3: MENTORS then STUDENTS, each by name; an empty section is hidden.
+  const sections = [
+    { key: 'mentors', title: t('roles.sectionMentors'), data: candidates.filter((u) => u.role === 'mentor') },
+    { key: 'students', title: t('roles.sectionStudents'), data: candidates.filter((u) => u.role !== 'mentor') },
+  ].filter((sec) => sec.data.length > 0);
   // Someone may have been added by another user meanwhile: only send ids that are still candidates.
   const toAdd = selected.filter((uid) => candidates.some((c) => c.id === uid));
 
@@ -53,28 +59,43 @@ export default function AddListenersScreen() {
 
   return (
     <View style={styles.screen}>
-      <FlatList
+      <SectionList
         style={styles.screen}
-        contentContainerStyle={styles.content}
+        // ARU-233 AC 1: no gap between rows (a section is one block); the spacing sits on the section headers.
+        contentContainerStyle={{ padding: 16 }}
         contentInsetAdjustmentBehavior="automatic"
-        data={candidates}
+        sections={sections}
+        // Section headers count as items too: render a whole school's people at once (as Manage roles does).
+        initialNumToRender={60}
         keyExtractor={(u) => u.id}
+        stickySectionHeadersEnabled={false}
         ListHeaderComponent={
           <Text style={styles.muted} numberOfLines={2}>
             {t('listeners.addIntro', { title: course.title })}
           </Text>
         }
-        renderItem={({ item }) => {
+        renderSectionHeader={({ section }) => (
+          <Text
+            style={[styles.label, { marginTop: 20, marginBottom: 8 }]}
+            accessibilityRole="header"
+            testID={`add-listeners-group-${section.key}`}>
+            {section.title.toUpperCase()}
+          </Text>
+        )}
+        renderItem={({ item, index, section }) => {
           const isSelected = selected.includes(item.id);
+          // AC 4: the whole row is the checkbox; selected rows get the light theme background (no role badge).
           return (
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isSelected }}
+              accessibilityLabel={item.name}
+              testID={`candidate-${item.id}`}
               onPress={() => toggle(item.id)}
               style={[
-                styles.input,
-                { flexDirection: 'row', alignItems: 'center', gap: 10 },
-                isSelected && { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+                listGroupItemStyle(index, section.data.length),
+                listRowStyle,
+                isSelected && { backgroundColor: colors.primarySoft },
               ]}>
               <Text style={{ color: isSelected ? colors.primary : colors.muted, fontSize: 18 }}>
                 {isSelected ? '☑' : '☐'}
@@ -82,7 +103,6 @@ export default function AddListenersScreen() {
               <Text style={[styles.body, { flex: 1 }]} numberOfLines={2}>
                 {item.name}
               </Text>
-              <RoleBadge role={item.role} />
             </Pressable>
           );
         }}

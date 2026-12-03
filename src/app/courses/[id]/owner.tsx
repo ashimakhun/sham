@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { FlatList, Pressable, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable, SectionList, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 
-import { EmptyState, ErrorText, RoleBadge, styles } from '@/components/ui';
+import { listGroupItemStyle, listRowStyle } from '@/components/ListGroup';
+import { EmptyState, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { canChangeOwner } from '@/lib/roles';
 import { useStore } from '@/lib/store';
@@ -36,6 +38,11 @@ export default function ChangeOwnerScreen() {
   const candidates = users
     .filter((u) => (u.role === 'teacher' || u.role === 'mentor') && u.id !== course.createdById)
     .sort((a, b) => a.name.localeCompare(b.name));
+  // ARU-233 AC 6: TEACHER then MENTORS, each by name; an empty section is hidden.
+  const sections = [
+    { key: 'teacher', title: t('roles.sectionTeacher'), data: candidates.filter((u) => u.role === 'teacher') },
+    { key: 'mentors', title: t('roles.sectionMentors'), data: candidates.filter((u) => u.role !== 'teacher') },
+  ].filter((sec) => sec.data.length > 0);
 
   function pick(userId: string) {
     run(async () => {
@@ -46,12 +53,16 @@ export default function ChangeOwnerScreen() {
   }
 
   return (
-    <FlatList
+    <SectionList
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      // ARU-233 AC 1: no gap between rows (a section is one block); the spacing sits on the section headers.
+      contentContainerStyle={{ padding: 16 }}
       contentInsetAdjustmentBehavior="automatic"
-      data={candidates}
+      sections={sections}
+      // Section headers count as items too: render a whole school's people at once (as Manage roles does).
+      initialNumToRender={60}
       keyExtractor={(u) => u.id}
+      stickySectionHeadersEnabled={false}
       ListHeaderComponent={
         <View style={{ gap: 8 }}>
           <Text style={styles.muted} numberOfLines={2}>
@@ -60,30 +71,50 @@ export default function ChangeOwnerScreen() {
           <ErrorText error={error} />
         </View>
       }
-      renderItem={({ item }) => {
+      renderSectionHeader={({ section }) => (
+        <Text
+          style={[styles.label, { marginTop: 20, marginBottom: 8 }]}
+          accessibilityRole="header"
+          testID={`owner-group-${section.key}`}>
+          {section.title.toUpperCase()}
+        </Text>
+      )}
+      renderItem={({ item, index, section }) => {
         // A listener of this course can't become its owner (AC 6); also enforced by the database.
         const isListener = listenerIds.has(item.id);
         const disabled = isListener || busy;
+        // ARU-233 AC 7 / 8: the name (wraps to 2 lines) and a grey › that screen readers skip; a listener's row is
+        // dimmed with its note and can't be picked.
         return (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={item.name}
+            accessibilityLabel={isListener ? `${item.name}, ${t('courses.ownerListenerNote')}` : item.name}
             accessibilityState={{ disabled }}
             disabled={disabled}
+            testID={`owner-candidate-${item.id}`}
             onPress={() => pick(item.id)}
             style={({ pressed }) => [
-              styles.input,
-              { gap: 4 },
+              listGroupItemStyle(index, section.data.length),
+              listRowStyle,
               pressed && { backgroundColor: colors.primarySoft },
               disabled && { opacity: 0.5 },
             ]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Text style={[styles.body, { flex: 1 }]} numberOfLines={1}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.body} numberOfLines={2}>
                 {item.name}
               </Text>
-              <RoleBadge role={item.role} />
+              {isListener && <Text style={styles.muted}>{t('courses.ownerListenerNote')}</Text>}
             </View>
-            {isListener && <Text style={styles.muted}>{t('courses.ownerListenerNote')}</Text>}
+            {isListener ? null : (
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.muted}
+                style={{ marginRight: 8 }}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            )}
           </Pressable>
         );
       }}

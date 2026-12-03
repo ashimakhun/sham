@@ -1,8 +1,10 @@
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
-import { Button, Card, EmptyState, ErrorText, styles } from '@/components/ui';
+import { PersonRow } from '@/components/ListGroup';
+import { EmptyState, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
+import { font } from '@/lib/fonts';
 import { useStore } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import { useAction } from '@/lib/useAction';
@@ -10,6 +12,8 @@ import { useAction } from '@/lib/useAction';
 /**
  * ARU-162 AC 5: Profile → Blocked people. The people I've blocked, each with Unblock; unblocking shows their content
  * again. A person whose account is gone isn't listed (the database removes the block with the account).
+ * ARU-233 AC 11 / 12: the light list (one block), with Unblock as a short theme-colour text action on the right
+ * (44 pt touch area, "Unblock <name>"); every Unblock is disabled while one runs.
  */
 export default function BlockedPeopleScreen() {
   const { blockedUserIds, getUser, unblockUser } = useStore();
@@ -26,22 +30,37 @@ export default function BlockedPeopleScreen() {
       {people.length === 0 ? (
         <EmptyState title={t('block.none')} />
       ) : (
-        <Card style={{ gap: 0 }}>
+        <View>
           {people.map((u, i) => (
-            <View
+            <PersonRow
               key={u.id}
+              index={i}
+              count={people.length}
               testID={`blocked-${u.id}`}
-              style={[styles.row, { paddingVertical: 8, gap: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
-              <Text style={[styles.body, { flex: 1 }]}>{u.name}</Text>
-              <Button
-                title={t('block.unblock')}
-                variant="secondary"
-                disabled={busy}
-                onPress={() => run(() => unblockUser(u.id))}
-              />
-            </View>
+              name={u.name}
+              trailing={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('block.unblockLabel', { name: u.name })}
+                  accessibilityState={{ disabled: busy }}
+                  disabled={busy}
+                  testID={`unblock-${u.id}`}
+                  onPress={() => {
+                    run(() => unblockUser(u.id));
+                  }}
+                  style={({ pressed }) => ({
+                    minHeight: 44,
+                    minWidth: 44,
+                    paddingHorizontal: 8,
+                    justifyContent: 'center',
+                    opacity: busy ? 0.4 : pressed ? 0.6 : 1,
+                  })}>
+                  <Text style={{ fontSize: 15, ...font(500), color: colors.primary }}>{t('block.unblock')}</Text>
+                </Pressable>
+              }
+            />
           ))}
-        </Card>
+        </View>
       )}
       <ErrorText error={error} />
     </ScrollView>
