@@ -81,7 +81,7 @@ describe("AC 12: the text table", () => {
     ],
     "notes.onlyEditHint": [
       "Only the course's listeners, its owner and the teacher can write notes.",
-      "Писать заметки могут только слушатели курса, его куратор и преподаватель.",
+      "Писать заметки могут только слушатели курса, его преподаватель и учитель.",
     ],
     // ANALYSIS: CRITERION CHANGE (2026-11-10): the table's wording under new codes.
     "db.notes_add_role": [
