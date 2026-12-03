@@ -45,9 +45,9 @@ describe.each(chats)('AC9: $name', ({ screen: Screen, store }) => {
     setStore(store(jest.fn(async () => {})));
     await render(<Screen />);
     const s = sendStyle();
-    expect(s).toMatchObject({ width: 44, height: 44, borderRadius: 10, backgroundColor: colors.primary });
+    expect(s).toMatchObject({ width: 44, height: 44, borderRadius: 10, backgroundColor: colors.primaryFill });
     const [icon] = iconOf();
-    expect(icon.props.color).toBe('#fff');
+    expect(icon.props.color).toBe(colors.onPrimary);
     expect(icon.props.size).toBeGreaterThanOrEqual(22);
     expect(icon.props.size).toBeLessThanOrEqual(24);
     expect(screen.queryByText('Send', hidden)).toBeNull();

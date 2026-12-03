@@ -152,7 +152,7 @@ describe.each([
       width: 44,
       height: 44,
       borderRadius: 10,
-      backgroundColor: colors.primary,
+      backgroundColor: colors.primaryFill,
     });
     expect(s.flex).toBeUndefined();
     expect(s.flexGrow).toBeUndefined();

@@ -39,7 +39,7 @@ describe('Profile General chat badge (AC 1–AC 3)', () => {
     // Centred on the corner of the 24 pt glyph: the 24 pt badge spans -10..14 from the corner, like on the card.
     expect(s).toMatchObject({ position: 'absolute', top: -10, right: -10 });
     expect(s.left).toBeUndefined(); // anchored by `right`, so "99+" grows inwards over the icon
-    expect(s).toMatchObject({ height: 24, minWidth: 24, borderWidth: 2, borderColor: colors.card, backgroundColor: colors.primary });
+    expect(s).toMatchObject({ height: 24, minWidth: 24, borderWidth: 2, borderColor: colors.card, backgroundColor: colors.primaryFill });
   });
 
   it('same look as the course card badge (AC 2)', async () => {

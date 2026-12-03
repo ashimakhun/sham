@@ -51,7 +51,7 @@ const all = [later, passed, midnight, lastMinute, yesterday, tomorrow, none];
 const border = (id: string) => StyleSheet.flatten(screen.getByText(`Assignment ${id}`).parent!.parent!.props.style);
 const isRed = (id: string) => {
   const s = border(id);
-  return s.borderWidth === 1 && s.borderColor === colors.danger;
+  return s.borderWidth === 1 && s.borderColor === colors.dangerBorder;
 };
 
 beforeEach(() => {

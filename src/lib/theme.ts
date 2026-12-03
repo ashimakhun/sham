@@ -8,20 +8,34 @@ export const colors = {
   text: '#1B1E28',
   muted: '#6B7280',
   border: '#E5E7EB',
-  primary: '#4F46E5',
-  primarySoft: '#EEF2FF',
+  /** ARU-225: theme text and icons on white or on a soft fill (dark amber; yellow text would be unreadable). */
+  primary: '#7A5B00',
+  /** ARU-225: the yellow fill of filled controls (main button, unread counters, chat Send). */
+  primaryFill: '#FFD34D',
+  /** ARU-225: text and icons on `primaryFill`. Never white on yellow. */
+  onPrimary: '#1B1E28',
+  /** ARU-225: pale yellow soft fill (second button, own chat bubble, selected chips, "Scheduled" badge). */
+  primarySoft: '#FFF6D1',
+  /** ARU-225: deeper yellow for the switch ON track (and rating stars, see `star`). */
+  accent: '#F2B705',
+  /** ARU-225: the gold line of the sign-in candle logo. */
+  logo: '#C28F00',
   success: '#059669',
   successSoft: '#ECFDF5',
   warning: '#B45309',
   warningSoft: '#FFFBEB',
-  danger: '#DC2626',
-  dangerSoft: '#FEF2F2',
+  /** ARU-225: warning text and icons (brick). */
+  danger: '#A8401C',
+  /** ARU-225: peach soft fill behind warning text and icons. */
+  dangerSoft: '#FBE9DD',
+  /** ARU-225: thin warning borders (homework card due today / overdue, photo-deletion banner). */
+  dangerBorder: '#C8643C',
   /** Light grey behind muted badges (Hidden, Exempt). */
   mutedSoft: '#F3F4F6',
-  /** ARU-123: rating stars (filled, review stars and summaries) use the theme colour. */
-  star: '#4F46E5',
-  /** ARU-123: unselected stars in the rating form. */
-  starEmpty: '#C7D2FE',
+  /** ARU-123, ARU-225: rating stars (filled, review stars and summaries) use the deeper yellow. */
+  star: '#F2B705',
+  /** ARU-123, ARU-225: unselected stars in the rating form. */
+  starEmpty: '#E5E7EB',
 };
 
 export const roleLabel: Record<Role, string> = {
@@ -33,7 +47,7 @@ export const roleLabel: Record<Role, string> = {
 export const roleColor: Record<Role, string> = {
   teacher: '#7C3AED',
   mentor: '#0891B2',
-  student: '#4F46E5',
+  student: '#7A5B00',
 };
 
 /** A date in the app's language (ARU-109 AC 5): "12 May 2026" / "12 мая 2026", whatever the phone's locale. */

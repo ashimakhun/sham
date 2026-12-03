@@ -171,7 +171,7 @@ export function ChatView<M extends ChatMessage>({
 }
 
 /**
- * ARU-138: the composer's send button, a 44 × 44 indigo square (10 pt corners) with a white paper plane, the same in
+ * ARU-138: the composer's send button, a 44 × 44 yellow square (10 pt corners) with a dark paper plane (ARU-225), the same in
  * every language. While sending it shows "…" instead. The label stays "Send" / "Отправить" in every state, so screen
  * readers never read "…". Fixed size, so the row doesn't jump between states or stretch when the field grows.
  */
@@ -200,7 +200,7 @@ function SendButton({
           …
         </Text>
       ) : (
-        <Ionicons name="send" size={22} color="#fff" accessibilityElementsHidden importantForAccessibility="no" />
+        <Ionicons name="send" size={22} color={colors.onPrimary} accessibilityElementsHidden importantForAccessibility="no" />
       )}
     </Pressable>
   );
@@ -266,11 +266,11 @@ const chatStyles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendBusy: { color: '#fff', fontSize: 18, lineHeight: 22 },
+  sendBusy: { color: colors.onPrimary, fontSize: 18, lineHeight: 22 },
   bubble: {
     maxWidth: '85%',
     borderRadius: 14,

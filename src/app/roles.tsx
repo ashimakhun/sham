@@ -28,7 +28,7 @@ const SECTIONS: { role: Role; title: TextId }[] = [
 const ICON_SIZE = 36;
 const ICON_GAP = 8;
 const ICON_HIT_SLOP = 4;
-const DANGER_SOFT = '#FEF2F2'; // as the danger Button's background
+const DANGER_SOFT = colors.dangerSoft; // as the danger Button's background
 const iconCircle = {
   width: ICON_SIZE,
   height: ICON_SIZE,

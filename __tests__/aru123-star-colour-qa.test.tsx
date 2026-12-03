@@ -106,7 +106,7 @@ describe('AC5: code review of src', () => {
   });
 
   it('the star colour is the theme colour; the warning colours for the Waiting badge are unchanged', () => {
-    expect(colors.star).toBe(colors.primary);
+    expect(colors.star).toBe('#F2B705');
     expect(colors.warning).toBe('#B45309');
     expect(colors.warningSoft).toBe('#FFFBEB');
   });

@@ -109,7 +109,7 @@ it.each(["S1", "M", "T"] as const)(
 
 describe("regression: the shared Button", () => {
   it.each([
-    ["primary", "#fff"],
+    ["primary", colors.onPrimary],
     ["secondary", colors.primary],
     ["danger", colors.danger],
   ] as const)(

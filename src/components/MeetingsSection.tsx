@@ -65,7 +65,7 @@ const ICON_HIT_SLOP = { top: 7, bottom: 7, left: 7, right: 7 };
 const TONE = {
   primary: { fg: colors.primary, bg: colors.primarySoft },
   success: { fg: colors.success, bg: colors.successSoft },
-  danger: { fg: colors.danger, bg: '#FEF2F2' },
+  danger: { fg: colors.danger, bg: colors.dangerSoft },
 } as const;
 
 /** ARU-88: a compact action pill in a meeting tile's footer. Red (`danger`) for Cancel meeting and attendance Undo.

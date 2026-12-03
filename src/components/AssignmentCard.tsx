@@ -45,12 +45,12 @@ export function needsAttention(assignment: Pick<HomeworkAssignment, 'dueAt'>, no
 }
 
 /** The thin red border of a card that needs attention, as on the "Payment due" course card (ARU-66). */
-const attentionBorder = { borderWidth: 1, borderColor: colors.danger };
+const attentionBorder = { borderWidth: 1, borderColor: colors.dangerBorder };
 
 export function OverdueBadge() {
   const { t } = useI18n();
   return (
-    <View style={[styles.badge, { backgroundColor: '#FEF2F2' }]}>
+    <View style={[styles.badge, { backgroundColor: colors.dangerSoft }]}>
       <Text style={[styles.badgeText, { color: colors.danger }]}>{t('homework.overdue')}</Text>
     </View>
   );
