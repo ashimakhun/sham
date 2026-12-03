@@ -45,9 +45,15 @@ export function ListenersList({ course }: { course: Course }) {
   // AC 12: the row whose change is running (its ⋯ turns into a spinner).
   const [workingId, setWorkingId] = useState<string>();
   // The row whose sheet is open, as it was when the sheet opened (a live update meanwhile doesn't change the items).
-  const [menuFor, setMenuFor] = useState<{ userId: string; name: string; mentor: boolean; checker: boolean } | null>(
-    null,
-  );
+  // `name` is what the row shows ("Unknown user" for an account that can't be loaded); `confirmName` is the name in
+  // today's removal confirmation ("this listener" for that account).
+  const [menuFor, setMenuFor] = useState<{
+    userId: string;
+    name: string;
+    confirmName: string;
+    mentor: boolean;
+    checker: boolean;
+  } | null>(null);
 
   const canManage = canManageListeners(currentUser?.role);
   const canRemove = canRemoveListeners(currentUser, course);
@@ -116,7 +122,7 @@ export function ListenersList({ course }: { course: Course }) {
         key: 'remove-listener',
         label: t('listeners.removeFromCourse'),
         destructive: true,
-        onPress: () => confirmRemove(m.userId, m.name),
+        onPress: () => confirmRemove(m.userId, m.confirmName),
       });
     }
     return actions;
@@ -167,12 +173,14 @@ export function ListenersList({ course }: { course: Course }) {
                   ) : (
                     <MoreButton
                       testID={`listener-menu-${member.userId}`}
-                      accessibilityLabel={t('roles.moreActionsLabel', { name: user?.name ?? t('listeners.thisListener') })}
+                      // AC 15: named as its row is ("Unknown user" for an account that can't be loaded).
+                      accessibilityLabel={t('roles.moreActionsLabel', { name })}
                       disabled={busy}
                       onPress={() =>
                         setMenuFor({
                           userId: member.userId,
-                          name: user?.name ?? t('listeners.thisListener'),
+                          name,
+                          confirmName: user?.name ?? t('listeners.thisListener'),
                           mentor: user?.role === 'mentor',
                           checker: checks(member.userId),
                         })
