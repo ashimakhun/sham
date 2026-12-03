@@ -103,14 +103,16 @@ describe("Russian (AC 1 / AC 7 with the catalog)", () => {
     });
     await render(inApp(<CourseDetailScreen />));
     await flush();
-    expect(
-      within(line("C")).getByText(/Домашнее задание отправили:/),
-    ).toBeTruthy();
-    expect(within(line("C")).getByText("5 из 8")).toBeTruthy();
-    expect(within(line("K")).getByText("0 из 8")).toBeTruthy();
-    expect(within(line("C")).queryByText(/Homework sent|of 8/)).toBeNull();
-    expect(line("C").props.accessibilityLabel).toBe(
-      "Домашнее задание отправили 5 из 8 слушателей",
+    // ARU-234 AC 12 / AC 15: "сдали 5 из 8" in the awaiting block and under the date in history.
+    expect(within(line("C")).getByText("сдали 5 из 8")).toBeTruthy();
+    expect(within(line("K")).getByText("сдали 0 из 8")).toBeTruthy();
+    expect(within(line("C")).queryByText(/sent|of 8|No deadline/)).toBeNull();
+    // ARU-234 AC 13: the awaiting block is read as one element with the title.
+    expect(line("C").props.accessibilityLabel).toMatch(
+      /^Домашнее задание «Essay on fractions», срок сдачи .+, отправили 5 из 8$/,
+    );
+    expect(line("K").props.accessibilityLabel).toBe(
+      "Домашнее задание отправили 0 из 8 слушателей",
     );
   });
 
@@ -170,11 +172,18 @@ describe("Russian (AC 1 / AC 7 with the catalog)", () => {
 
 describe("AC 2: counts as given", () => {
   it('a course without listeners shows "0 of 0", read as "0 of 0 listeners"', async () => {
-    set("T", "en", { "a-C": { sent: 0, listeners: 0 } }, { courseMembers: [] });
+    set(
+      "T",
+      "en",
+      { "a-C": { sent: 0, listeners: 0 }, "a-K": { sent: 0, listeners: 0 } },
+      { courseMembers: [] },
+    );
     await render(inApp(<CourseDetailScreen />));
     await flush();
-    expect(within(line("C")).getByText("0 of 0")).toBeTruthy();
-    expect(line("C").props.accessibilityLabel).toBe(
+    expect(within(line("C")).getByText("sent 0 of 0")).toBeTruthy();
+    expect(line("C").props.accessibilityLabel).toMatch(/, sent 0 of 0$/);
+    expect(within(line("K")).getByText("sent 0 of 0")).toBeTruthy();
+    expect(line("K").props.accessibilityLabel).toBe(
       "Homework sent by 0 of 0 listeners",
     );
   });
@@ -185,27 +194,27 @@ describe("AC 5 / AC 6: the line follows the store while the page is open", () =>
     set("M", "en", { "a-C": { sent: 5, listeners: 8 } });
     const view = await render(inApp(<CourseDetailScreen />));
     await flush();
-    expect(within(line("C")).getByText("5 of 8")).toBeTruthy();
+    expect(within(line("C")).getByText("sent 5 of 8")).toBeTruthy();
 
     set("M", "en", { "a-C": { sent: 6, listeners: 8 } });
     await view.rerender(inApp(<CourseDetailScreen />));
-    expect(within(line("C")).getByText("6 of 8")).toBeTruthy();
+    expect(within(line("C")).getByText("sent 6 of 8")).toBeTruthy();
 
     set("M", "en", { "a-C": { sent: 6, listeners: 9 } });
     await view.rerender(inApp(<CourseDetailScreen />));
-    expect(within(line("C")).getByText("6 of 9")).toBeTruthy();
+    expect(within(line("C")).getByText("sent 6 of 9")).toBeTruthy();
 
     set("M", "en", {});
     await view.rerender(inApp(<CourseDetailScreen />));
     expect(screen.queryByTestId("homework-sent-C")).toBeNull();
-    expect(screen.queryByText(/Homework sent/)).toBeNull();
+    expect(screen.queryByText(/^sent \d/)).toBeNull();
     // The tile and its homework line are still there.
     expect(screen.getByTestId("meeting-C")).toBeTruthy();
     expect(screen.getByTestId("assignment-C")).toBeTruthy();
 
     set("M", "en", { "a-C": { sent: 7, listeners: 9 } });
     await view.rerender(inApp(<CourseDetailScreen />));
-    expect(within(line("C")).getByText("7 of 9")).toBeTruthy();
+    expect(within(line("C")).getByText("sent 7 of 9")).toBeTruthy();
   });
 });
 
@@ -216,7 +225,7 @@ describe("AC 3 / AC 7: an info line, the same for everyone", () => {
       set(who, "en", { "a-C": { sent: 5, listeners: 8 } });
       await render(inApp(<CourseDetailScreen />));
       await flush();
-      expect(within(line("C")).getByText("5 of 8")).toBeTruthy();
+      expect(within(line("C")).getByText("sent 5 of 8")).toBeTruthy();
       // Only counts: no names of who sent.
       for (const u of Object.values(users))
         expect(within(line("C")).queryByText(new RegExp(u.name))).toBeNull();
@@ -230,10 +239,7 @@ describe("AC 3 / AC 7: an info line, the same for everyone", () => {
     await render(inApp(<CourseDetailScreen />));
     await flush();
     const el = line("C");
-    const texts = [
-      within(el).getByText(/Homework sent:/),
-      within(el).getByText("5 of 8"),
-    ];
+    const texts = [within(el).getByText("sent 5 of 8")];
     for (const t of texts)
       expect(StyleSheet.flatten(t.props.style)?.textTransform).toBeUndefined();
     expect(el.props.onPress).toBeUndefined();

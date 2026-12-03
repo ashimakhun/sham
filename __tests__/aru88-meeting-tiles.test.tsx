@@ -44,10 +44,17 @@ type Node = { props: Record<string, unknown>; children?: (Node | string)[] | nul
 const texts = (n: Node | string): string[] =>
   typeof n === 'string' ? [n] : (n.children ?? []).flatMap((c) => texts(c as Node | string));
 /** The footer's items in order: each pill's label (buttons and links) or its text (the "You attended" chip). */
-const footerItems = (id: string) =>
-  (screen.getByTestId(`actions-${id}`) as unknown as Node).children!.map((c) =>
-    typeof c === 'string' ? c : ((c.props.accessibilityLabel as string) ?? texts(c).join('')),
+// ARU-234 AC 14: ✓ / ✕ sit in a right-hand group (`actions-right-<id>`); its pills are listed in place, after the left ones.
+const footerItems = (id: string): string[] =>
+  (screen.getByTestId(`actions-${id}`) as unknown as Node).children!.flatMap((c) =>
+    typeof c === 'string'
+      ? [c]
+      : c.props.testID === `actions-right-${id}`
+        ? c.children!.map((r) => (typeof r === 'string' ? r : ((r.props.accessibilityLabel as string) ?? texts(r).join(''))))
+        : [(c.props.accessibilityLabel as string) ?? texts(c).join('')],
   );
+const rightItems = (id: string) =>
+  within(screen.getByTestId(`actions-right-${id}`)).getAllByRole('button').map((b) => b.props.accessibilityLabel);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -77,7 +84,7 @@ describe('tiles (AC 1, AC 2, AC 4, AC 8)', () => {
     await render(<CourseDetailScreen />);
     for (const id of ['P', 'F', 'C', 'K', 'X'])
       expect(tileStyle(id)).toMatchObject({
-        backgroundColor: colors.bg,
+        backgroundColor: colors.card, // ARU-234 AC 1: white tiles
         borderRadius: 12,
         borderWidth: 1,
         borderColor: colors.border,
@@ -87,30 +94,32 @@ describe('tiles (AC 1, AC 2, AC 4, AC 8)', () => {
     expect(tileStyle('P').borderLeftColor).toBe(colors.success);
     expect(tileStyle('F').borderLeftColor).toBe(colors.primary);
     expect(tileStyle('C').borderLeftColor).toBe(colors.primary); // ARU-126 AC 3: the theme colour (was amber)
-    expect(tileStyle('K').borderLeftColor).toBe(colors.border);
-    expect(tileStyle('X').borderLeftColor).toBe(colors.border);
+    // ARU-234 AC 15: history bars follow the status: green for completed, grey for canceled.
+    expect(tileStyle('K').borderLeftColor).toBe(colors.success);
+    expect(tileStyle('X').borderLeftColor).toBe('#9CA3AF');
     expect(meetingAccent).toEqual({ inProgress: colors.success, upcoming: colors.primary, awaitingCheck: colors.primary, history: colors.border });
     // History tiles are inside MEETING HISTORY (same tile there).
     expect(within(screen.getByTestId('meeting-history')).getByTestId('meeting-K')).toBeTruthy();
   });
 
-  it('ARU-129 AC 4: the date and time is the title (14 / 600) with the badge, no date line, Rescheduled on its own grey line', async () => {
+  it('ARU-129 AC 4 / ARU-234 AC 2–3: the date and time is the title (15 pt, regular), read with its status, no badge, Rescheduled on its own grey line', async () => {
     const R = { ...F, rescheduledAt: at(-2) };
     setStore(fakeStore('S1', { courseMembers: members, meetings: [P, R] }));
     await render(<CourseDetailScreen />);
     const tile = screen.getByTestId('meeting-F') as unknown as Node;
     const when = formatDateTime(F.startsAt);
-    expect(texts(tile).slice(0, 3)).toEqual([when, 'Scheduled', 'Rescheduled']);
+    expect(texts(tile).slice(0, 2)).toEqual([when, 'Rescheduled']);
     // The date and time appears once: the title, no separate date line; the old topic isn't shown.
     expect(inMeeting('F').getAllByText(new RegExp(when.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toHaveLength(1);
     expect(inMeeting('F').queryByText('Future')).toBeNull();
     const title = inMeeting('F').getByText(when);
     // A long localized date wraps instead of being cut.
     expect(title.props.numberOfLines).toBeUndefined();
-    expect(flat(title.props.style)).toMatchObject({ fontSize: 14, ...font(600), color: colors.text });
+    expect(flat(title.props.style)).toMatchObject({ fontSize: 15, ...font(300), color: colors.text });
+    expect(title.props.accessibilityLabel).toBe(`${when}, Scheduled`);
     const rescheduled = inMeeting('F').getByText('Rescheduled');
     expect(flat(rescheduled.props.style).color).toBe(colors.muted);
-    expect(flat(inMeeting('F').getByTestId('status-badge').props.style).flexShrink).toBe(0);
+    expect(inMeeting('F').queryByTestId('status-badge')).toBeNull();
     // Not rescheduled: no Rescheduled line.
     expect(inMeeting('P').queryByText('Rescheduled')).toBeNull();
   });
@@ -118,9 +127,9 @@ describe('tiles (AC 1, AC 2, AC 4, AC 8)', () => {
   it('a started meeting shows In progress; it is still Scheduled in the data', async () => {
     setStore(fakeStore('S1', { courseMembers: members, meetings: [P, F] }));
     await render(<CourseDetailScreen />);
-    expect(inMeeting('P').getByText('In progress')).toBeTruthy();
+    expect(inMeeting('P').getByLabelText(/, In progress$/)).toBeTruthy();
     expect(inMeeting('P').queryByText('Scheduled')).toBeNull();
-    expect(inMeeting('F').getByText('Scheduled')).toBeTruthy();
+    expect(inMeeting('F').getByLabelText(/, Scheduled$/)).toBeTruthy();
     expect(P.status).toBe('scheduled');
   });
 
@@ -130,11 +139,11 @@ describe('tiles (AC 1, AC 2, AC 4, AC 8)', () => {
       const soon = meeting({ id: 'SO', startsAt: new Date(Date.now() + 30 * 1000).toISOString() });
       setStore(fakeStore('S1', { courseMembers: members, meetings: [soon] }));
       await render(<CourseDetailScreen />);
-      expect(inMeeting('SO').getByText('Scheduled')).toBeTruthy();
+      expect(inMeeting('SO').getByLabelText(/, Scheduled$/)).toBeTruthy();
       await act(async () => {
         jest.advanceTimersByTime(90 * 1000);
       });
-      expect(inMeeting('SO').getByText('In progress')).toBeTruthy();
+      expect(inMeeting('SO').getByLabelText(/, In progress$/)).toBeTruthy();
       expect(tileStyle('SO').borderLeftColor).toBe(colors.success);
     } finally {
       jest.useRealTimers();
@@ -146,7 +155,7 @@ describe('group headings (AC 5)', () => {
   it('uppercase muted labels with counts, headers for screen readers, extra space above each group', async () => {
     setStore(fakeStore('S1', { courseMembers: members, meetings: [P, F, meeting({ id: 'F2', startsAt: at(8) }), C, X] }));
     await render(<CourseDetailScreen />);
-    expect(headings()).toEqual(['IN PROGRESS (1)', 'UPCOMING (2)', 'AWAITING HOMEWORK CHECK (1)', 'MEETING HISTORY (1)']);
+    expect(headings()).toEqual(['IN PROGRESS (1)', 'UPCOMING (2)', 'HOMEWORK CHECK (1)', 'MEETING HISTORY (1)']);
     const h = screen.getByText('UPCOMING (2)');
     expect(flat(h.props.style)).toMatchObject({ fontSize: 13, color: colors.muted });
     const group = h.parent as unknown as { props: { style: unknown } };
@@ -163,6 +172,9 @@ describe('footer (AC 6, AC 7, AC 9)', () => {
     const footer = screen.getByTestId('actions-P');
     expect(flat(footer.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', gap: 8, borderTopWidth: 1, borderTopColor: colors.border });
     expect(footerItems('P')).toEqual(['Edit meeting', 'Attended 0 of 1', 'Mark completed', 'Cancel meeting']);
+    // ARU-234 AC 14: ✓ then ✕ together at the right end.
+    expect(rightItems('P')).toEqual(['Mark completed', 'Cancel meeting']);
+    expect(flat(screen.getByTestId('actions-right-P').props.style).marginLeft).toBe('auto');
     const pill = screen.getByRole('button', { name: 'Edit meeting' });
     expect(flat(pill.props.style)).toMatchObject({ backgroundColor: colors.primarySoft, borderRadius: 999, width: 30 });
     expect(within(pill).getByTestId('icon-create-outline').props.color).toBe(colors.primary);
@@ -178,6 +190,7 @@ describe('footer (AC 6, AC 7, AC 9)', () => {
     setStore(fakeStore('M', { courseMembers: members, meetings: [F] }));
     await render(<CourseDetailScreen />);
     expect(footerItems('F')).toEqual(['Edit meeting', 'Cancel meeting']);
+    expect(rightItems('F')).toEqual(['Cancel meeting']);
     expect(flat(screen.getByRole('button', { name: 'Cancel meeting' }).props.style).backgroundColor).toBe(colors.dangerSoft);
   });
 

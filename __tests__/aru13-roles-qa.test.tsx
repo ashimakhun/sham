@@ -38,7 +38,7 @@ it('AC3/AC7: a student who is a course listener is promoted the same way (member
   await waitFor(() => expect(setUserRole).toHaveBeenCalledWith('S1', 'mentor'));
   expect(confirm).toHaveBeenCalledWith(
     'Make mentor',
-    "Make Student Sam a mentor? They will be able to see and check all students' homework and photos in every course.",
+    'Make Student Sam a mentor? They will be able to create their own courses and check homework in them, and in courses where the owner picks them as a checker.',
     'Make mentor',
   );
   expect(store.removeListener).not.toHaveBeenCalled();

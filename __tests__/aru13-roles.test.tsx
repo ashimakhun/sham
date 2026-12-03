@@ -107,7 +107,7 @@ describe('Roles list', () => {
 });
 
 describe('Switching roles', () => {
-  it('AC3: "Make mentor" asks with the access warning, then sets the role', async () => {
+  it('AC3: "Make mentor" asks with what a mentor can do, then sets the role', async () => {
     confirm.mockResolvedValue(true);
     const setUserRole = jest.fn(async () => {});
     setStore(fakeStore('T', { setUserRole }));
@@ -116,7 +116,7 @@ describe('Switching roles', () => {
     await waitFor(() => expect(setUserRole).toHaveBeenCalledWith('S2', 'mentor'));
     expect(confirm).toHaveBeenCalledWith(
       'Make mentor',
-      "Make Student Sue a mentor? They will be able to see and check all students' homework and photos in every course.",
+      'Make Student Sue a mentor? They will be able to create their own courses and check homework in them, and in courses where the owner picks them as a checker.',
       'Make mentor',
     );
   });

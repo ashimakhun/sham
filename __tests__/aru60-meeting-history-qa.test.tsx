@@ -56,7 +56,7 @@ it('edge a11y: group headings and MEETING HISTORY are headers; the actions are b
   await render(<CourseDetailScreen />);
   const headers = screen.getAllByRole('header').map((h) => [h.props.children].flat().join(''));
   // ARU-88: group headings are uppercase with their count.
-  expect(headers).toEqual(expect.arrayContaining(['UPCOMING (1)', 'AWAITING HOMEWORK CHECK (1)', 'MEETING HISTORY (1)']));
+  expect(headers).toEqual(expect.arrayContaining(['UPCOMING (1)', 'HOMEWORK CHECK (1)', 'MEETING HISTORY (1)']));
   expect(screen.getByRole('button', { name: 'Mark homework checked' })).toBeTruthy();
   // ARU-126 AC 8: Undo check is removed.
   expect(screen.queryByRole('button', { name: 'Undo check' })).toBeNull();
@@ -76,6 +76,6 @@ it('AC7: a live undo moves the meeting back from history to Awaiting homework ch
   setStore(fakeStore('S1', { courseMembers: members, meetings: [C] }));
   await view.rerender(<CourseDetailScreen />);
   expect(screen.queryByTestId('meeting-history')).toBeNull();
-  expect(screen.getByText('AWAITING HOMEWORK CHECK (1)')).toBeTruthy();
+  expect(screen.getByText('HOMEWORK CHECK (1)')).toBeTruthy();
   expect(screen.queryByText(/Homework checked by/)).toBeNull();
 });

@@ -14,8 +14,10 @@ import {
   type MeetingBadgeInfo,
   groupMeetings,
   hasStarted,
+  historyAccent,
   isLink,
   isOpenForAttendance,
+  linkSite,
   meetingAccent,
   meetingBadge,
   type MeetingGroup,
@@ -37,25 +39,14 @@ import { useAction } from '@/lib/useAction';
 import { useNow } from '@/lib/useNow';
 import { font } from '@/lib/fonts';
 
-/** ARU-109: `meetingBadge` gives the English label; the badge shows the catalog text for it. */
+/** ARU-109: `meetingBadge` gives the English label; the catalog text for it. ARU-234 AC 3: no badge is drawn any more;
+ *  the text is read with the date. */
 const BADGE_TEXT: Record<MeetingBadgeInfo['label'], TextId> = {
   'In progress': 'meetings.badgeInProgress',
   Scheduled: 'meetings.badgeScheduled',
   Completed: 'meetings.badgeCompleted',
   Canceled: 'meetings.badgeCanceled',
 };
-
-/** ARU-88: the meeting's display state; a started Scheduled meeting reads "In progress" (see `meetingBadge`). Read
- *  by screen readers as plain text. */
-export function MeetingBadge({ meeting, now }: { meeting: Pick<Meeting, 'status' | 'startsAt'>; now: number }) {
-  const { t } = useI18n();
-  const { label, bg, fg } = meetingBadge(meeting, now);
-  return (
-    <View testID="status-badge" style={[styles.badge, { backgroundColor: bg, flexShrink: 0 }]}>
-      <Text style={[styles.badgeText, { color: fg }]}>{t(BADGE_TEXT[label])}</Text>
-    </View>
-  );
-}
 
 /** Pills are about 30 pt tall; the vertical hit slop makes the tap target at least 44 pt (ARU-88 AC 6). */
 const PILL_HIT_SLOP = { top: 8, bottom: 8, left: 4, right: 4 };
@@ -263,7 +254,8 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
           [
             { group: 'inProgress', heading: t('meetings.groupInProgress'), items: inProgress },
             { group: 'upcoming', heading: t('meetings.groupUpcoming'), items: upcoming },
-            { group: 'awaitingCheck', heading: t('meetings.groupAwaitingCheck'), items: awaitingCheck },
+            // ARU-234 AC 4: "Homework check".
+            { group: 'awaitingCheck', heading: t('meetings.groupHomeworkCheck'), items: awaitingCheck },
           ] as const
         )
           .filter((g) => g.items.length > 0)
@@ -331,9 +323,10 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
         ? meetingAttendance(m.id, course.id, courseMembers, attendance)
         : null;
 
-    // ARU-88 AC 6: the footer's pills, in the order they had before; the red ones (attendance Undo, Mark canceled /
-    // Cancel meeting) always come last.
-    const footer = [
+    // ARU-234 AC 14: the status actions (✓ Mark homework checked, ✓ Mark completed, ✕ Cancel meeting) sit together at
+    // the right end of the footer; every other pill stays on the left in its old order (the attendance Undo too, until
+    // ARU-235).
+    const footerLeft = [
       ...(canEdit
         ? [
             <ActionPill
@@ -396,6 +389,20 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
             />,
           ]
         : []),
+      ...(attended
+        ? [
+            <ActionPill
+              key="undo"
+              title={t('meetings.undo')}
+              label={t('meetings.undoAttendance')}
+              tone="danger"
+              disabled={busy}
+              onPress={() => undoAttended(m)}
+            />,
+          ]
+        : []),
+    ];
+    const footerRight = [
       ...(canMarkChecked
         ? [
             <ActionPill
@@ -420,18 +427,6 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
             onPress={() => changeStatus(m, a.status)}
           />
         )),
-      ...(attended
-        ? [
-            <ActionPill
-              key="undo"
-              title={t('meetings.undo')}
-              label={t('meetings.undoAttendance')}
-              tone="danger"
-              disabled={busy}
-              onPress={() => undoAttended(m)}
-            />,
-          ]
-        : []),
       ...actions
         .filter((a) => a.status === 'canceled')
         .map((a) => (
@@ -445,97 +440,154 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
           />
         )),
     ];
+    const hasFooter = footerLeft.length + footerRight.length > 0;
 
-    // ARU-130: "Homework sent: 5 of 8" on completed meetings with homework: under Due on awaiting tiles, under the
-    // title on history tiles. Hidden when the count didn't load (AC 6), so a wrong number is never shown. Plain text
-    // (AC 7): one accessible element with its own label and no button or link role.
+    // ARU-130 / ARU-234: the sent count ("sent 5 of 8"); hidden when it didn't load (ARU-130 AC 6), so a wrong number
+    // is never shown.
     const sent = m.status === 'completed' && assignment ? assignmentSentCounts[assignment.id] : undefined;
-    const sentLabel = sent ? t('meetings.homeworkSentLabel', { sent: sent.sent, count: sent.listeners }) : '';
-    const sentText = sent ? (
-      <>
-        <Ionicons name="document-text-outline" size={14} color={colors.muted} />
-        <Text style={styles.muted}>
-          {t('meetings.homeworkSent')}{' '}
-          <Text style={{ ...font(500), color: colors.text }}>
-            {t('meetings.homeworkSentOf', { sent: sent.sent, listeners: sent.listeners })}
-          </Text>
-        </Text>
-      </>
-    ) : null;
-    // ARU-193 AC 1 / ARU-224 AC 5: for the teacher, the course's owner and its homework checkers the line is a link
-    // to the Homework sent screen, with the same label. For everyone else it stays exactly the plain text above.
-    const sentLine = !sent ? null : seesHomeworkSent ? (
+    const openHomeworkSent = () =>
+      router.push({
+        pathname: '/courses/[id]/meetings/[meetingId]/homework-sent',
+        params: { id: course.id, meetingId: m.id },
+      });
+    // ARU-234 AC 15: in history, "sent n of m" under the date; for the teacher, the owner and the course's checkers it
+    // is a link to Homework sent with a ›, for everyone else plain text.
+    const historySent = !sent ? null : seesHomeworkSent ? (
       <Pressable
         testID={`homework-sent-${m.id}`}
         accessibilityRole="link"
-        accessibilityLabel={sentLabel}
+        accessibilityLabel={t('meetings.homeworkSentLabel', { sent: sent.sent, count: sent.listeners })}
         hitSlop={8}
-        onPress={() =>
-          router.push({
-            pathname: '/courses/[id]/meetings/[meetingId]/homework-sent',
-            params: { id: course.id, meetingId: m.id },
-          })
-        }
+        onPress={openHomeworkSent}
         style={({ pressed }) => [tile.sent, pressed && { opacity: 0.6 }]}>
-        {sentText}
+        <Text style={styles.muted}>{t('meetings.sentShort', { sent: sent.sent, listeners: sent.listeners })}</Text>
         <Ionicons name="chevron-forward" size={14} color={colors.muted} />
       </Pressable>
     ) : (
-      <View testID={`homework-sent-${m.id}`} accessible accessibilityLabel={sentLabel} style={tile.sent}>
-        {sentText}
+      <View
+        testID={`homework-sent-${m.id}`}
+        accessible
+        accessibilityLabel={t('meetings.homeworkSentLabel', { sent: sent.sent, count: sent.listeners })}
+        style={tile.sent}>
+        <Text style={styles.muted}>{t('meetings.sentShort', { sent: sent.sent, listeners: sent.listeners })}</Text>
       </View>
     );
 
-    // ARU-88 AC 1/2: its own tile, with a left bar in the group's colour. Not `accessible` as a whole, so screen
-    // readers still reach each action (ARU-27).
+    // ARU-234 AC 10–13: the homework in one grey inset block: the deadline (or "No deadline") and "sent 5 of 8", no
+    // title. Read as one element with the title. For the teacher, the owner and the checkers the whole block opens
+    // Homework sent (also when the count didn't load: that screen loads its own data), with a › on the right.
+    const homeworkBlock = (() => {
+      if (!assignment || group === 'history') return null;
+      const when = assignment.dueAt ? formatDateTime(assignment.dueAt) : t('meetings.noDeadlineShort');
+      const spokenWhen = assignment.dueAt ? when : when.toLowerCase();
+      const label = sent
+        ? t('meetings.homeworkBlockLabel', { title: assignment.title, when: spokenWhen, sent: sent.sent, listeners: sent.listeners })
+        : t('meetings.homeworkBlockLabelNoCount', { title: assignment.title, when: spokenWhen });
+      const content = (
+        <>
+          <View style={tile.blockText}>
+            <View style={tile.sent}>
+              <Ionicons name="time-outline" size={14} color={colors.muted} />
+              <Text style={styles.muted} testID={`assignment-due-${m.id}`}>
+                {when}
+              </Text>
+            </View>
+            {sent ? (
+              <Text style={[styles.muted, { ...font(500), color: colors.text }]}>
+                {t('meetings.sentShort', { sent: sent.sent, listeners: sent.listeners })}
+              </Text>
+            ) : null}
+          </View>
+          {seesHomeworkSent ? <Ionicons name="chevron-forward" size={20} color={colors.muted} /> : null}
+        </>
+      );
+      // `homework-sent-<id>` is on the block only while the count is shown (as the old line was).
+      const blockID = sent ? `homework-sent-${m.id}` : undefined;
+      return (
+        <View testID={`assignment-${m.id}`}>
+          {seesHomeworkSent ? (
+            <Pressable
+              testID={blockID}
+              accessibilityRole="link"
+              accessibilityLabel={label}
+              onPress={openHomeworkSent}
+              style={({ pressed }) => [tile.block, pressed && { opacity: 0.6 }]}>
+              {content}
+            </Pressable>
+          ) : (
+            <View testID={blockID} accessible accessibilityLabel={label} style={tile.block}>
+              {content}
+            </View>
+          )}
+        </View>
+      );
+    })();
+
+    // ARU-234 AC 5–9: a link shows as a small "🔗 site" pill on the date row, only on meetings that haven't happened
+    // yet or are in progress (none on completed ones, ARU-149 in history; the stored location is untouched). A room or
+    // an address stays plain muted text under the date.
+    const location = m.location?.trim();
+    const link = location && isLink(location) ? location : undefined;
+    const showLinkPill = !!link && m.status === 'scheduled' && group !== 'history';
+    const site = link ? (linkSite(link) ?? t('meetings.linkFallback')) : '';
+    const linkPill = showLinkPill ? (
+      <Pressable
+        testID={`meeting-link-${m.id}`}
+        accessibilityRole="link"
+        accessibilityLabel={t('meetings.openLinkLabel', { site })}
+        hitSlop={PILL_HIT_SLOP}
+        onPress={() => Linking.openURL(link!).catch(() => {})}
+        style={({ pressed }) => [tile.pill, tile.iconTextPill, pressed && { opacity: 0.7 }]}>
+        <Ionicons name="link-outline" size={15} color={colors.primary} />
+        <Text style={{ fontSize: 13, ...font(500), color: colors.primary }}>{site}</Text>
+      </Pressable>
+    ) : null;
+    const statusText = t(BADGE_TEXT[meetingBadge(m, now).label]);
+    const when = formatDateTime(m.startsAt);
+    const accent = group === 'history' ? historyAccent(m.status) : meetingAccent[group];
+
+    // ARU-88 AC 1/2: its own tile, with a left bar in the group's colour (ARU-234: white, no status badge). Not
+    // `accessible` as a whole, so screen readers still reach each action (ARU-27).
     return (
-      <View key={m.id} testID={`meeting-${m.id}`} style={[tile.tile, { borderLeftColor: meetingAccent[group] }]}>
-        {/* ARU-129 AC 4: the date and time is the title (no topic), with the badge on the right that never gets
-            squeezed off; a long localized date wraps. "Rescheduled" has its own small grey line. */}
-        <View style={[styles.row, { alignItems: 'flex-start' }]}>
-          <Text style={tile.title}>{formatDateTime(m.startsAt)}</Text>
-          <MeetingBadge meeting={m} now={now} />
+      <View key={m.id} testID={`meeting-${m.id}`} style={[tile.tile, { borderLeftColor: accent }]}>
+        {/* ARU-129 AC 4: the date and time is the title. ARU-234 AC 2 / AC 3 / AC 6: regular weight, grey when canceled,
+            read with its status; the link pill on the right, moving under the date when they don't fit. */}
+        <View style={tile.dateRow}>
+          <Text
+            style={[tile.title, m.status === 'canceled' && { color: colors.muted }]}
+            accessibilityLabel={`${when}, ${statusText}`}
+            testID={`meeting-date-${m.id}`}>
+            {when}
+          </Text>
+          {linkPill}
         </View>
         {m.rescheduledAt ? (
           <Text style={tile.rescheduled} testID={`rescheduled-${m.id}`}>
             {t('meetings.rescheduled')}
           </Text>
         ) : null}
-        {group === 'history' ? sentLine : null}
-        {/* ARU-149: a history tile shows no meeting link (the stored location is untouched); plain text stays. */}
-        {m.location && !(group === 'history' && isLink(m.location)) ? (
-          isLink(m.location) ? (
-            <Text
-              accessibilityRole="link"
-              numberOfLines={2}
-              style={[styles.body, { color: colors.primary, textDecorationLine: 'underline' }]}
-              onPress={() => Linking.openURL(m.location!.trim()).catch(() => {})}>
-              {m.location}
-            </Text>
-          ) : (
-            <Text style={styles.muted} numberOfLines={2}>
-              {m.location}
-            </Text>
-          )
+        {group === 'history' ? historySent : null}
+        {location && !link ? (
+          <Text style={styles.muted} numberOfLines={2}>
+            {location}
+          </Text>
         ) : null}
-        {/* ARU-126 AC 1 / AC 7: "Homework: <title>", then Due on its own line; history tiles show neither. */}
-        {assignment && group !== 'history' ? (
-          <View testID={`assignment-${m.id}`}>
-            <Text style={[styles.muted, { ...font(500), color: colors.text }]} numberOfLines={2}>
-              {t('meetings.homeworkLine', { title: assignment.title })}
-            </Text>
-            <Text style={styles.muted} numberOfLines={1} testID={`assignment-due-${m.id}`}>
-              {assignment.dueAt
-                ? t('meetings.due', { when: formatDateTime(assignment.dueAt) })
-                : t('meetings.noDeadline')}
-            </Text>
-          </View>
-        ) : null}
-        {group !== 'history' ? sentLine : null}
+        {homeworkBlock}
         {/* AC 6: no divider and no footer when the meeting has no actions. "Saving…" replaces the footer. */}
-        {footer.length > 0 && (
+        {hasFooter && (
           <View testID={`actions-${m.id}`} style={tile.footer}>
-            {changing === m.id ? <Text style={styles.muted}>{t('common.saving')}</Text> : footer}
+            {changing === m.id ? (
+              <Text style={styles.muted}>{t('common.saving')}</Text>
+            ) : (
+              <>
+                {footerLeft}
+                {footerRight.length > 0 ? (
+                  <View testID={`actions-right-${m.id}`} style={tile.footerRight}>
+                    {footerRight}
+                  </View>
+                ) : null}
+              </>
+            )}
           </View>
         )}
       </View>
@@ -545,11 +597,34 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
 
 const tile = StyleSheet.create({
   list: { gap: 10 },
-  // ARU-130: the grey document icon and the "Homework sent" text on one line.
+  // An icon and its text on one line.
   sent: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  // AC 1: rounded, light background, 1 pt outline; AC 2: a 4 pt left bar (its colour is set per tile).
-  tile: {
+  // ARU-234 AC 10: the homework's grey inset block; its texts wrap rather than get cut (large text size).
+  block: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
     backgroundColor: colors.bg,
+  },
+  blockText: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 2 },
+  // ARU-234 AC 5 / AC 6: the date on the left, the link pill on the right; the pill wraps under the date when needed.
+  dateRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: 8,
+    rowGap: 4,
+  },
+  // AC 1: rounded, white (ARU-234), 1 pt outline; AC 2: a 4 pt left bar (its colour is set per tile).
+  tile: {
+    backgroundColor: colors.card,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
@@ -557,7 +632,8 @@ const tile = StyleSheet.create({
     padding: 12,
     gap: 4,
   },
-  title: { flex: 1, fontSize: 14, ...font(600), color: colors.text },
+  // ARU-234 AC 2: regular weight (the app's body weight, Inter 300: there is no 400 face), 15 pt.
+  title: { flexShrink: 1, fontSize: 15, ...font(300), color: colors.text },
   rescheduled: { fontSize: 12, color: colors.muted },
   // AC 6: a thin divider above the actions, which wrap in rows with 8 pt gaps.
   footer: {
@@ -570,6 +646,8 @@ const tile = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  // ARU-234 AC 14: ✓ / ✕ together at the right end of the (last) row.
+  footerRight: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
   pill: {
     minHeight: 30,
     borderRadius: 999,
