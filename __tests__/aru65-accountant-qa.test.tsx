@@ -1,7 +1,7 @@
 // QA ARU-65: gaps in aru65-accountant.test.tsx: screen-reader increment / decrement on the day steppers (clamped to
 // 1–28), selecting with a custom period, Cancel sends nothing, a failed select keeps the editor and its days, a
 // declined mentor with the flag gets no section, the Hidden badge and long titles in Select courses, the Manage roles
-// switch reflecting each mentor's saved value, and the teacher getting no Unselect on any row.
+// Accountant mark and ⋯ item (ARU-230) reflecting each mentor's saved value, and the teacher getting no Unselect on any row.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import ProfileScreen from '@/app/(tabs)/profile';
@@ -12,6 +12,7 @@ import type { Course, CourseBilling, User } from '@/lib/types';
 
 import { courseA, courseB, fakeStore, users } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
+import { closeUserMenu } from './helpers/rolesMenu';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -128,10 +129,17 @@ it('AC 6: the teacher gets Change period on every payments page and Unselect on 
   }
 });
 
-it('AC 1: each mentor\'s switch shows their saved value', async () => {
+it('AC 1 (ARU-230): each mentor\'s row and ⋯ sheet show their saved Accountant value', async () => {
   const everyone = Object.values({ ...users, M: accountantM });
   setStore({ ...fakeStore('T'), users: everyone, getUser: (id?: string) => everyone.find((u) => u.id === id) });
   await render(<RolesScreen />);
-  expect(screen.getByLabelText(`Accountant, ${users.M.name}`).props.value).toBe(true);
-  expect(screen.getByLabelText(`Accountant, ${users.N.name}`).props.value).toBe(false);
+  expect(screen.getByTestId('accountant-mark-M')).toBeTruthy();
+  expect(screen.queryByTestId('accountant-mark-N')).toBeNull();
+  await fireEvent.press(screen.getByTestId('user-menu-M'));
+  expect(screen.getByTestId('action-accountant-off')).toBeTruthy();
+  expect(screen.queryByTestId('action-accountant-on')).toBeNull();
+  await closeUserMenu();
+  await fireEvent.press(screen.getByTestId('user-menu-N'));
+  expect(screen.getByTestId('action-accountant-on')).toBeTruthy();
+  expect(screen.queryByTestId('action-accountant-off')).toBeNull();
 });

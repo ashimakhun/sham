@@ -1,5 +1,5 @@
 // ARU-22: the "Make mentor" / "Make student" buttons on Manage roles have side padding, so the label sits inside
-// the tinted background instead of touching or running past its edges.
+// the tinted background instead of touching or running past its edges. ARU-230 replaced them with one ⋯ button.
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
@@ -12,32 +12,23 @@ jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
 jest.mock('@/lib/confirm', () => ({ confirmDestructive: jest.fn() }));
 
-const sidePadding = (el: { props: { style?: unknown } }) => {
-  const s = StyleSheet.flatten(el.props.style as never) as Record<string, number | undefined>;
-  return {
-    left: s.paddingLeft ?? s.paddingHorizontal ?? s.padding ?? 0,
-    right: s.paddingRight ?? s.paddingHorizontal ?? s.padding ?? 0,
-  };
-};
-
 beforeEach(() => jest.clearAllMocks());
 
-it.each([
-  ['S1', 'Make mentor'],
-  ['M2', 'Make student'],
-])('the %s row button "%s" has horizontal padding of at least 12 on both sides', async (id, title) => {
+// ARU-230: the row buttons moved into the ⋯ sheet. What ARU-22 protected still holds for the ⋯ button: it keeps
+// its touch area and never shrinks; the name column takes the leftover width instead.
+it.each(['S1', 'M2'])('the %s row ⋯ button keeps a touch area of at least 44 × 44', async (id) => {
   setStore(fakeStore('T'));
   await render(<RolesScreen />);
-  const button = within(screen.getByTestId(`user-${id}`)).getByRole('button', { name: title });
-  const { left, right } = sidePadding(button);
-  expect(left).toBeGreaterThanOrEqual(12);
-  expect(right).toBeGreaterThanOrEqual(12);
+  const button = within(screen.getByTestId(`user-${id}`)).getByTestId(`user-menu-${id}`);
+  const s = StyleSheet.flatten(button.props.style) as Record<string, number | undefined>;
+  expect(s.minWidth ?? s.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(s.minHeight ?? s.height ?? 0).toBeGreaterThanOrEqual(44);
 });
 
-it('the row button does not shrink: the name column takes the leftover width instead', async () => {
+it('the row ⋯ button does not shrink: the name column takes the leftover width instead', async () => {
   setStore(fakeStore('T'));
   await render(<RolesScreen />);
-  const button = within(screen.getByTestId('user-S1')).getByRole('button', { name: 'Make mentor' });
+  const button = within(screen.getByTestId('user-S1')).getByTestId('user-menu-S1');
   const s = StyleSheet.flatten(button.props.style) as { flexShrink?: number };
   expect(s.flexShrink ?? 0).toBe(0);
 });
