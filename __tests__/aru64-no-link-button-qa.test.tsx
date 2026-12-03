@@ -67,7 +67,7 @@ describe('AC 1 / AC 5: Share material', () => {
     await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), 'Week 1');
     await fireEvent.changeText(screen.getByLabelText('Content'), LINKED);
     await fireEvent.changeText(screen.getByPlaceholderText('https://…'), 'https://attached.io');
-    await fireEvent.press(screen.getByRole('button', { name: 'Share with class' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     await waitFor(() =>
       expect(store.addMaterial).toHaveBeenCalledWith({ title: 'Week 1', body: LINKED, link: 'https://attached.io' }),
     );

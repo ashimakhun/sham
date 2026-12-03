@@ -14,7 +14,7 @@ import { params, setStore } from './helpers/mocks';
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
 
-const SHARE = '+ Share material';
+const SHARE = '+ New post';
 const KB_TITLE = 'No books or files yet';
 // ARU-30 replaced the placeholder hint with the teacher/mentor upload hint.
 const KB_HINT = 'Upload a PDF for your class.';
@@ -119,7 +119,7 @@ describe('Share material with the Markdown editor (AC 5–6)', () => {
     expect(screen.getByText('Content')).toBeTruthy();
     await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), 'Lesson');
     await fireEvent.changeText(screen.getByLabelText('Content'), '**Read** chapter 2');
-    await fireEvent.press(screen.getByRole('button', { name: 'Share with class' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     expect(store.addMaterial).toHaveBeenCalledWith({ title: 'Lesson', body: '**Read** chapter 2', link: '' });
   });
 

@@ -69,7 +69,7 @@ it('AC1: the order ignores letter case ("anna" before "Boris" before "Mentor Max
 it('AC10: sharing my first material while another author is selected keeps that chip; mine shows under All and my chip', async () => {
   setStore(fakeStore('M2', { materials: [t1, m1] }));
   const view = await render(<MaterialsScreen />);
-  expect(screen.getByRole('button', { name: '+ Share material' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '+ New post' })).toBeTruthy();
   await pick('Teacher Tess');
   // Back from the Share screen: the store now has M2's new material (the tab stayed mounted).
   setStore(fakeStore('M2', { materials: [t1, m1, mat('mo1', 'M2', '2026-10-29T10:00:00.000Z')] }));
@@ -108,10 +108,10 @@ it('data: tapping chips makes no network call (no refresh, no store action)', as
   expect(store.addMaterial).not.toHaveBeenCalled();
 });
 
-it('roles: a student gets the chip row but no "+ Share material"; filtering works', async () => {
+it('roles: a student gets the chip row but no "+ New post"; filtering works', async () => {
   setStore(fakeStore('S1', { materials: [t1, m1] }));
   await render(<MaterialsScreen />);
-  expect(screen.queryByRole('button', { name: '+ Share material' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '+ New post' })).toBeNull();
   await pick('Mentor Max');
   expect(titles()).toEqual(['Material m1']);
   await openList();
@@ -121,6 +121,6 @@ it('roles: a student gets the chip row but no "+ Share material"; filtering work
 it('AC9 (teacher): with no materials the Share button stays and there is no chip row', async () => {
   setStore(fakeStore('T', { materials: [] }));
   await render(<MaterialsScreen />);
-  expect(screen.getByRole('button', { name: '+ Share material' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '+ New post' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
 });

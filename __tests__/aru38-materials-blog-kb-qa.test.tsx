@@ -20,7 +20,7 @@ jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 
-const SHARE = '+ Share material';
+const SHARE = '+ New post';
 const mat = (id: string, teacherId: string, over: Partial<Material> = {}): Material => ({
   id,
   teacherId,
@@ -73,7 +73,7 @@ describe('Share material (AC 5, offline edge case)', () => {
     await render(<NewMaterialScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), title);
     await fireEvent.changeText(screen.getByLabelText('Content'), body);
-    expect(screen.getByRole('button', { name: 'Share with class' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
   });
 
   it('a failed share shows the error and keeps Title, Content and Link', async () => {
@@ -83,7 +83,7 @@ describe('Share material (AC 5, offline edge case)', () => {
     await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), 'Lesson');
     await fireEvent.changeText(screen.getByLabelText('Content'), '- one\n- two');
     await fireEvent.changeText(screen.getByPlaceholderText('https://…'), 'https://a.b');
-    await fireEvent.press(screen.getByRole('button', { name: 'Share with class' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     expect(await screen.findByText('Network request failed')).toBeTruthy();
     expect(screen.getByLabelText('Content').props.value).toBe('- one\n- two');
     expect(screen.getByDisplayValue('Lesson')).toBeTruthy();

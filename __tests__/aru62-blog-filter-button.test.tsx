@@ -179,14 +179,14 @@ describe('AC6/AC9/AC10: long names, accessibility, layout', () => {
     setStore(fakeStore('T', { materials: all }));
     const view = await render(<MaterialsScreen />);
     let order = screen.getAllByRole('button');
-    const share = screen.getByRole('button', { name: '+ Share material' });
+    const share = screen.getByRole('button', { name: '+ New post' });
     expect(order.indexOf(share)).toBeLessThan(order.indexOf(filterButton()));
     expect(order.indexOf(filterButton())).toBeLessThan(order.indexOf(screen.getByRole('button', { name: 'Material t2' })));
     await view.unmount();
     setStore(fakeStore('S1', { materials: all }));
     await render(<MaterialsScreen />);
     order = screen.getAllByRole('button');
-    expect(screen.queryByRole('button', { name: '+ Share material' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ New post' })).toBeNull();
     expect(order.indexOf(filterButton())).toBeLessThan(order.indexOf(screen.getByRole('button', { name: 'Material t2' })));
   });
 });
