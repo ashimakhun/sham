@@ -138,9 +138,10 @@ describe('AC 1: the line on the tile', () => {
     await showCourse(who);
     const line = screen.getByTestId('homework-sent-C');
     expect(line.props.accessibilityRole).toBe('link');
-    expect(line.props.accessibilityLabel).toBe('Homework sent by 5 of 8 listeners');
-    expect(within(line).getByText(/^Homework sent:/)).toBeTruthy();
-    expect(within(line).getByText('5 of 8')).toBeTruthy();
+    // ARU-234 AC 13: the awaiting tile's homework block keeps the count in its label (read with the title and deadline).
+    expect(line.props.accessibilityLabel).toMatch(/^Homework «Essay on fractions», due .+, sent 5 of 8$/);
+    expect(within(line).getByText('sent 5 of 8')).toBeTruthy();
+    expect(within(line).getByTestId('icon-chevron-forward')).toBeTruthy();
     fireEvent.press(line);
     expect(expoRouter.router.push).toHaveBeenCalledWith({
       pathname: '/courses/[id]/meetings/[meetingId]/homework-sent',
@@ -161,7 +162,7 @@ describe('AC 1: the line on the tile', () => {
     await showCourse(who);
     const line = screen.getByTestId('homework-sent-C');
     expect(line.props.accessible).toBe(true);
-    expect(line.props.accessibilityLabel).toBe('Homework sent by 5 of 8 listeners');
+    expect(line.props.accessibilityLabel).toMatch(/^Homework «Essay on fractions», due .+, sent 5 of 8$/);
     expect(line.props.accessibilityRole).toBeUndefined();
     expect(line.props.onPress).toBeUndefined();
     expect(within(line).queryByTestId('icon-chevron-forward')).toBeNull();

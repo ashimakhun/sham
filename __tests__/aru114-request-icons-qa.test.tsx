@@ -12,6 +12,7 @@ import type { AccessRequest } from '@/lib/types';
 
 import { fakeStore } from './helpers/fakeStore';
 import { setStore } from './helpers/mocks';
+import { closeUserMenu } from './helpers/rolesMenu';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -116,7 +117,7 @@ it('AC 5: while a reject runs, the Declined row\'s Accept is disabled too and a 
   await act(async () => finish());
 });
 
-it('AC 9: section order, user-row buttons and the Accountant switch are unchanged', async () => {
+it('AC 9: section order is unchanged; ARU-230: user-row actions (and Accountant) are in each row\'s ⋯ sheet', async () => {
   setStore(fakeStore('T', { accessRequests: [pending, rejected] }));
   await render(<RolesScreen />);
   const order = ['REQUESTS', 'TEACHER', 'MENTORS', 'STUDENTS', 'DECLINED'].map((t) =>
@@ -124,9 +125,13 @@ it('AC 9: section order, user-row buttons and the Accountant switch are unchange
   );
   expect(order.every((i) => i >= 0)).toBe(true);
   expect(order).toEqual([...order].sort((a, b) => a - b));
-  expect(screen.getAllByRole('button', { name: 'Make mentor' }).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('button', { name: 'Make student' }).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('switch').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('switch')).toBeNull();
+  await fireEvent.press(screen.getByTestId('user-menu-S1'));
+  expect(screen.getByTestId('action-make-mentor')).toBeTruthy();
+  await closeUserMenu();
+  await fireEvent.press(screen.getByTestId('user-menu-N'));
+  expect(screen.getByTestId('action-make-student')).toBeTruthy();
+  expect(screen.getByTestId('action-accountant-on')).toBeTruthy();
 });
 
 it('AC 9: search still filters requests by name, and empty Requests / Declined sections stay hidden', async () => {

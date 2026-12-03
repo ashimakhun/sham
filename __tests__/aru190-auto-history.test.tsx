@@ -109,9 +109,9 @@ describe('course page (ARU-190)', () => {
       const fresh = meeting({ id: 'FR', startsAt: ago(2 * HOUR, Date.now()), statusChangedAt: ago(HOUR, Date.now()) });
       setStore(fakeStore(who, { courseMembers: members, meetings: [auto, fresh], assignments: [] }));
       await render(<CourseDetailScreen />);
-      expect(headings()).toEqual(['AWAITING HOMEWORK CHECK (1)', 'MEETING HISTORY (1)']);
+      expect(headings()).toEqual(['HOMEWORK CHECK (1)', 'MEETING HISTORY (1)']);
       expect(history().getByTestId('meeting-AU')).toBeTruthy();
-      expect(within(screen.getByTestId('meeting-AU')).getByText('Completed')).toBeTruthy();
+      expect(within(screen.getByTestId('meeting-AU')).getByLabelText(/, Completed$/)).toBeTruthy();
       expect(within(screen.getByTestId('meeting-AU')).queryByText(/Homework sent/)).toBeNull();
     },
   );
@@ -132,7 +132,7 @@ describe('course page (ARU-190)', () => {
     expect(headings()).toEqual(['MEETING HISTORY (1)']);
     setStore(fakeStore('T', { courseMembers: members, meetings: [auto], assignments: [asg('AU')] }));
     await view.rerender(<CourseDetailScreen />);
-    expect(headings()).toEqual(['AWAITING HOMEWORK CHECK (1)']);
+    expect(headings()).toEqual(['HOMEWORK CHECK (1)']);
     expect(screen.queryByTestId('meeting-history')).toBeNull();
     expect(
       within(screen.getByTestId('meeting-AU')).getByRole('button', { name: 'Mark homework checked' }),
@@ -145,7 +145,7 @@ describe('course page (ARU-190)', () => {
       const m = meeting({ id: 'TK', statusChangedAt: ago(AUTO_HISTORY_MS - 30 * 1000, Date.now()) });
       setStore(fakeStore('S1', { courseMembers: members, meetings: [m], assignments: [] }));
       await render(<CourseDetailScreen />);
-      expect(headings()).toEqual(['AWAITING HOMEWORK CHECK (1)']);
+      expect(headings()).toEqual(['HOMEWORK CHECK (1)']);
       await act(async () => {
         jest.advanceTimersByTime(90 * 1000);
       });
