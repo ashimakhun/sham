@@ -19,6 +19,17 @@ jest.mock('@/lib/confirm', () => ({ confirmDestructive: jest.fn() }));
 type Style = Record<string, unknown>;
 const flat = (el: { props: { style?: unknown } }) => (StyleSheet.flatten(el.props.style as never) ?? {}) as Style;
 
+// The nearest ancestor of `node` that sets a flex value (the row's name column).
+const flexColumn = (node: { parent?: unknown; props: { style?: unknown } } | null) => {
+  let n = node as { parent?: unknown; props: { style?: unknown } } | null;
+  while (n) {
+    const s = (StyleSheet.flatten(n.props.style as never) ?? {}) as { flex?: number };
+    if (s.flex !== undefined) return s.flex;
+    n = (n.parent ?? null) as typeof n;
+  }
+  return undefined;
+};
+
 beforeEach(() => jest.clearAllMocks());
 
 describe('shared Button', () => {
@@ -44,15 +55,16 @@ describe('shared Button', () => {
 });
 
 describe('Manage roles rows', () => {
-  it('every Make mentor / Make student button has side padding and does not shrink', async () => {
+  it('ARU-230: every student and mentor row has one ⋯ with a 44 × 44 touch area (no row buttons any more)', async () => {
     setStore(fakeStore('T'));
     await render(<RolesScreen />);
-    const buttons = screen.getAllByRole('button', { name: /^Make (mentor|student)$/ });
-    expect(buttons.length).toBe(6); // S1, S2, S3 → Make mentor; M, N, M2 → Make student
-    for (const b of buttons) {
+    expect(screen.queryAllByRole('button', { name: /^Make (mentor|student)$/ })).toHaveLength(0);
+    const menus = screen.getAllByTestId(/^user-menu-/);
+    expect(menus.length).toBe(6); // S1, S2, S3, M, N, M2
+    for (const b of menus) {
       const s = flat(b);
-      expect(s.paddingHorizontal).toBe(16);
-      expect((s.flexShrink as number | undefined) ?? 0).toBe(0);
+      expect(s.minWidth as number).toBeGreaterThanOrEqual(44);
+      expect(s.minHeight as number).toBeGreaterThanOrEqual(44);
     }
   });
 
@@ -63,9 +75,8 @@ describe('Manage roles rows', () => {
     const row = screen.getByTestId('user-S1');
     const name = within(row).getByText(long.name);
     expect(name.props.numberOfLines).toBe(2);
-    const column = name.parent as { props: { style?: unknown } } | undefined;
-    expect(column && flat(column).flex).toBe(1);
-    expect(within(row).getByRole('button', { name: 'Make mentor' })).toBeTruthy();
+    expect(flexColumn(name)).toBe(1); // the name column of ARU-230's PersonRow
+    expect(within(row).getByTestId('user-menu-S1')).toBeTruthy();
   });
 
   it('regression: the teacher row still has no button', async () => {

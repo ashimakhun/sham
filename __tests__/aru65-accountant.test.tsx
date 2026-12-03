@@ -61,28 +61,38 @@ describe('helpers', () => {
   });
 });
 
-describe('AC1: Accountant switch on Manage roles', () => {
-  it('each mentor has a switch; students and the teacher don\'t; toggling calls setAccountant', async () => {
+describe('AC1: Accountant on / off on Manage roles (in the ⋯ sheet since ARU-230)', () => {
+  const openMenu = (id: string) => fireEvent.press(screen.getByTestId(`user-menu-${id}`));
+  it('each mentor\'s sheet offers the opposite of their saved value; students and the teacher get none; it calls setAccountant', async () => {
     const store = forUser('T');
     setStore(store);
     await render(<RolesScreen />);
-    expect(screen.getByLabelText('Accountant, Mentor Max').props.value).toBe(true);
-    expect(screen.getByLabelText('Accountant, Mentor Nina').props.value).toBe(false);
-    expect(screen.queryByLabelText('Accountant, Student Sam')).toBeNull();
-    expect(screen.queryByLabelText('Accountant, Teacher Tess')).toBeNull();
-    await fireEvent(screen.getByLabelText('Accountant, Mentor Nina'), 'valueChange', true);
+    // The row shows the saved value as "· Accountant" (ARU-230 AC 3).
+    expect(screen.getByTestId('accountant-mark-M')).toBeTruthy();
+    expect(screen.queryByTestId('accountant-mark-N')).toBeNull();
+    await openMenu('S1');
+    expect(screen.queryByTestId('action-accountant-on')).toBeNull();
+    expect(screen.queryByTestId('action-accountant-off')).toBeNull();
+    await fireEvent.press(screen.getByText('Cancel'));
+    expect(screen.queryByTestId('user-menu-T')).toBeNull();
+    await openMenu('N');
+    expect(screen.queryByTestId('action-accountant-off')).toBeNull();
+    await fireEvent.press(screen.getByTestId('action-accountant-on'));
     await waitFor(() => expect(store.setAccountant).toHaveBeenCalledWith('N', true));
-    await fireEvent(screen.getByLabelText('Accountant, Mentor Max'), 'valueChange', false);
+    await openMenu('M');
+    expect(screen.queryByTestId('action-accountant-on')).toBeNull();
+    await fireEvent.press(screen.getByTestId('action-accountant-off'));
     await waitFor(() => expect(store.setAccountant).toHaveBeenLastCalledWith('M', false));
   });
 
-  it('a refused switch shows the error', async () => {
+  it('a refused change shows the error', async () => {
     const setAccountant = jest.fn(async () => {
       throw new Error('Only mentors can be accountants.');
     });
     setStore(forUser('T', { setAccountant }));
     await render(<RolesScreen />);
-    await fireEvent(screen.getByLabelText('Accountant, Mentor Nina'), 'valueChange', true);
+    await openMenu('N');
+    await fireEvent.press(screen.getByTestId('action-accountant-on'));
     expect(await screen.findByText('Only mentors can be accountants.')).toBeTruthy();
   });
 });

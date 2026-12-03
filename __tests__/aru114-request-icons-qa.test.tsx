@@ -1,7 +1,7 @@
 // QA ARU-114: gaps in aru114-request-icons.test.tsx: the glyphs and their colours and sizes (AC 1), the Declined badge
 // sits under the date, is red text and not a button (AC 2, AC 6), the icons stay out of the text column for long names
 // (edge case), the Declined Accept's touch height (AC 7), confirming the X while busy, a failed reject shows the error
-// and keeps the row (AC 8), the rest of the page is unchanged (AC 9: section order, user-row buttons, search, hidden
+// and keeps the row (AC 8), the rest of the page is unchanged (AC 9: section order, user-row ⋯ since ARU-230, search, hidden
 // empty sections), and mentors / students still can't manage roles.
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Alert, StyleSheet } from 'react-native';
@@ -116,7 +116,7 @@ it('AC 5: while a reject runs, the Declined row\'s Accept is disabled too and a 
   await act(async () => finish());
 });
 
-it('AC 9: section order, user-row buttons and the Accountant switch are unchanged', async () => {
+it('AC 9: section order is unchanged; user rows have one ⋯ each since ARU-230 (no row buttons or switch)', async () => {
   setStore(fakeStore('T', { accessRequests: [pending, rejected] }));
   await render(<RolesScreen />);
   const order = ['REQUESTS', 'TEACHER', 'MENTORS', 'STUDENTS', 'DECLINED'].map((t) =>
@@ -124,9 +124,11 @@ it('AC 9: section order, user-row buttons and the Accountant switch are unchange
   );
   expect(order.every((i) => i >= 0)).toBe(true);
   expect(order).toEqual([...order].sort((a, b) => a - b));
-  expect(screen.getAllByRole('button', { name: 'Make mentor' }).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('button', { name: 'Make student' }).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole('switch').length).toBeGreaterThan(0);
+  expect(screen.getAllByTestId(/^user-menu-/).length).toBeGreaterThan(0);
+  expect(screen.queryAllByRole('switch')).toHaveLength(0);
+  // ARU-114's request icons stay in the Requests and Declined rows.
+  expect(screen.getByTestId('accept-request-P')).toBeTruthy();
+  expect(screen.getByTestId('reject-request-P')).toBeTruthy();
 });
 
 it('AC 9: search still filters requests by name, and empty Requests / Declined sections stay hidden', async () => {

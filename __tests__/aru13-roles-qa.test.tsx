@@ -1,6 +1,6 @@
 // ARU-13 QA additions (revised TEST DESIGN): AC 5 with several owned courses, AC 3 for a student who is a
 // course listener, and the search box with mixed case. DB side: supabase/tests/aru13_roles_qa.test.sql.
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import RolesScreen from '@/app/roles';
 import { confirmDestructive } from '@/lib/confirm';
@@ -13,7 +13,11 @@ jest.mock('@/lib/store', () => require('./helpers/mocks').store);
 jest.mock('@/lib/confirm', () => ({ confirmDestructive: jest.fn() }));
 
 const confirm = confirmDestructive as jest.Mock;
-const row = (id: string) => screen.getByTestId(`user-${id}`);
+// ARU-230: each person's actions are in the ⋯ sheet (user-menu-<id> → action-<key>).
+const act = async (id: string, key: string) => {
+  await fireEvent.press(screen.getByTestId(`user-menu-${id}`));
+  await fireEvent.press(screen.getByTestId(`action-${key}`));
+};
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -22,7 +26,7 @@ it('AC5: a mentor owning several courses is refused with the count and the title
   const courses = [courseB, courseA, { ...courseA, id: 'Z', title: 'Zoology', createdById: 'N' }];
   setStore(fakeStore('T', { courses, setUserRole }));
   await render(<RolesScreen />);
-  await fireEvent.press(within(row('N')).getByRole('button', { name: 'Make student' }));
+  await act('N', 'make-student');
   expect(await screen.findByText('Mentor Nina owns 2 course(s): Biology, Zoology. Reassign them first')).toBeTruthy();
   expect(confirm).not.toHaveBeenCalled();
   expect(setUserRole).not.toHaveBeenCalled();
@@ -34,7 +38,7 @@ it('AC3/AC7: a student who is a course listener is promoted the same way (member
   const store = fakeStore('T', { courseMembers: [member('A', 'S1')], setUserRole });
   setStore(store);
   await render(<RolesScreen />);
-  await fireEvent.press(within(row('S1')).getByRole('button', { name: 'Make mentor' }));
+  await act('S1', 'make-mentor');
   await waitFor(() => expect(setUserRole).toHaveBeenCalledWith('S1', 'mentor'));
   expect(confirm).toHaveBeenCalledWith(
     'Make mentor',
@@ -48,7 +52,7 @@ it('AC2: search with mixed case and a middle substring keeps sections in order',
   setStore(fakeStore('T'));
   await render(<RolesScreen />);
   await fireEvent.changeText(screen.getByLabelText('Search users'), 'TUDEN');
-  const shown = screen.queryAllByTestId(/^user-/).map((r) => r.props.testID.slice(5));
+  const shown = screen.queryAllByTestId(/^user-(?!menu-)/).map((r) => r.props.testID.slice(5));
   expect(shown).toEqual(['S3', 'S1', 'S2']);
   expect(screen.queryByText('MENTORS')).toBeNull();
   expect(screen.queryByText('TEACHER')).toBeNull();

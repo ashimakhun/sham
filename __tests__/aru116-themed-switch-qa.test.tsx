@@ -1,5 +1,5 @@
 // QA ARU-116: gaps in aru116-themed-switch.test.tsx, which checks ThemedSwitch on its own: every switch on the 5
-// screens (Notifications page for each role, Accountant on Manage roles, Hidden course, Hidden discipline new and details)
+// screens (Notifications page for each role, Hidden course, Hidden discipline new and details)
 // renders ON and OFF with the theme track and a white knob, OFF keeps the system track (AC 1–4); a switch disabled
 // while saving keeps the theme colour and is dimmed on Android only (AC 5); labels and the saved value are unchanged
 // (AC 7); the green Checked badge stays green (out of scope).
@@ -76,18 +76,17 @@ describe("AC 1–4: every switch in the app, ON and OFF", () => {
     },
   );
 
-  it("Manage roles: the Accountant switch, on for one mentor and off for the others", async () => {
+  it("Manage roles (ARU-230): no switch any more; Accountant shows as a theme-coloured mark on the mentor's row", async () => {
     setStore({
       ...fakeStore("T"),
       users: everyone,
       getUser: (id?: string) => everyone.find((u) => u.id === id),
     });
     await render(<RolesScreen />);
-    const on = screen.getByRole("switch", { name: "Accountant, Mentor Max" });
-    const off = screen.getByRole("switch", { name: "Accountant, Mentor Nina" });
-    expect(on.props.value).toBe(true);
-    expect(off.props.value).toBe(false);
-    screen.getAllByRole("switch").forEach(expectThemed);
+    expect(screen.queryAllByRole("switch")).toHaveLength(0);
+    const mark = screen.getByTestId("accountant-mark-M");
+    expect(StyleSheet.flatten(mark.props.style).color).toBe(colors.primary);
+    expect(screen.queryByTestId("accountant-mark-N")).toBeNull();
   });
 
   it("New course: Hidden course, off and then on", async () => {
@@ -184,55 +183,34 @@ describe("AC 5 / AC 7: while saving", () => {
     ).toBeFalsy();
   });
 
-  it("Manage roles on Android: the Accountant switch is dimmed while saving and back to full opacity after", async () => {
-    Platform.OS = "android";
-    const save = deferred();
-    const store = {
-      ...fakeStore("T"),
-      users: everyone,
-      getUser: (id?: string) => everyone.find((u) => u.id === id),
-    };
-    (store.setAccountant as jest.Mock).mockImplementation(() => save.promise);
-    setStore(store);
-    const view = await render(<RolesScreen />);
-    const sw = () => screen.getByLabelText("Accountant, Mentor Nina");
-    expect(StyleSheet.flatten(sw().props.style)?.opacity).toBeUndefined();
-    // AC 1 / AC 3 on Android: the theme track and a white knob are both set, so the knob isn't tinted.
-    expect(sw().props.trackColorForTrue).toBe(colors.accent);
-    expect(sw().props.thumbTintColor).toBe("#FFFFFF");
-    // Toggle without awaiting the save (it stays pending until save.resolve()).
-    await act(async () => {
-      sw().props.onChange({ nativeEvent: { value: true } });
-    });
-    expect(sw().props.disabled ?? sw().props.enabled === false).toBe(true);
-    expect(StyleSheet.flatten(sw().props.style)?.opacity).toBe(0.5);
-    expect(store.setAccountant).toHaveBeenCalledWith("N", true);
-    await act(async () => save.resolve());
-    expect(StyleSheet.flatten(sw().props.style)?.opacity).toBeUndefined();
-    await view.unmount(); // while still on Android, so the next test starts clean
-  });
-
-  it("Manage roles on iOS: no extra dimming while saving (the system dims it)", async () => {
-    Platform.OS = "ios";
-    const save = deferred();
-    const store = {
-      ...fakeStore("T"),
-      users: everyone,
-      getUser: (id?: string) => everyone.find((u) => u.id === id),
-    };
-    (store.setAccountant as jest.Mock).mockImplementation(() => save.promise);
-    setStore(store);
-    await render(<RolesScreen />);
-    const sw = () => screen.getByLabelText("Accountant, Mentor Nina");
-    // Toggle without awaiting the save (it stays pending until save.resolve()).
-    await act(async () => {
-      sw().props.onChange({ nativeEvent: { value: true } });
-    });
-    expect(sw().props.disabled).toBe(true);
-    expect(StyleSheet.flatten(sw().props.style)?.opacity).toBeUndefined();
-    expectThemed(sw());
-    await act(async () => save.resolve());
-  });
+  it.each(["android", "ios"] as const)(
+    "Manage roles on %s (ARU-230): while Accountant saves, every ⋯ is disabled and dimmed, then back",
+    async (os) => {
+      Platform.OS = os;
+      const save = deferred();
+      const store = {
+        ...fakeStore("T"),
+        users: everyone,
+        getUser: (id?: string) => everyone.find((u) => u.id === id),
+      };
+      (store.setAccountant as jest.Mock).mockImplementation(() => save.promise);
+      setStore(store);
+      const view = await render(<RolesScreen />);
+      const more = () => screen.getByTestId("user-menu-S1");
+      expect(StyleSheet.flatten(more().props.style)?.opacity).toBeUndefined();
+      await fireEvent.press(screen.getByTestId("user-menu-N"));
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("action-accountant-on"));
+      });
+      expect(store.setAccountant).toHaveBeenCalledWith("N", true);
+      expect(more().props.accessibilityState?.disabled).toBe(true);
+      expect(StyleSheet.flatten(more().props.style)?.opacity).toBe(0.4);
+      await act(async () => save.resolve());
+      expect(more().props.accessibilityState?.disabled).toBe(false);
+      expect(StyleSheet.flatten(more().props.style)?.opacity).toBeUndefined();
+      await view.unmount();
+    },
+  );
 });
 
 it("out of scope: the Checked badge stays green", async () => {

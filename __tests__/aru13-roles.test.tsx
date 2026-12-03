@@ -17,7 +17,13 @@ jest.mock('@/lib/confirm', () => ({ confirmDestructive: jest.fn() }));
 
 const confirm = confirmDestructive as jest.Mock;
 const row = (id: string) => screen.getByTestId(`user-${id}`);
-const shownNames = () => screen.queryAllByTestId(/^user-/).map((r) => r.props.testID.slice(5));
+const shownNames = () => screen.queryAllByTestId(/^user-(?!menu-)/).map((r) => r.props.testID.slice(5));
+// ARU-230: each person's actions are in the ⋯ sheet (user-menu-<id> → action-<key>).
+const menu = (id: string) => screen.getByTestId(`user-menu-${id}`);
+const act = async (id: string, key: string) => {
+  await fireEvent.press(menu(id));
+  await fireEvent.press(screen.getByTestId(`action-${key}`));
+};
 const headings = () => screen.queryAllByText(/^(TEACHER|MENTORS|STUDENTS)$/).map((h) => h.props.children);
 
 beforeEach(() => {
@@ -53,13 +59,13 @@ describe('Manage roles button', () => {
 });
 
 describe('Roles list', () => {
-  it('AC2: three sections, each sorted by name, with role badges', async () => {
+  it('AC2: three sections, each sorted by name; no role badges since ARU-230 (the section gives the role)', async () => {
     setStore(fakeStore('T'));
     await render(<RolesScreen />);
     expect(headings()).toEqual(['TEACHER', 'MENTORS', 'STUDENTS']);
     expect(shownNames()).toEqual(['T', 'M', 'M2', 'N', 'S3', 'S1', 'S2']); // Max, Mo, Nina; Abby, Sam, Sue
-    expect(within(row('M2')).getByText('Mentor')).toBeTruthy();
-    expect(within(row('S1')).getByText('Student')).toBeTruthy();
+    expect(within(row('M2')).queryByText('Mentor')).toBeNull();
+    expect(within(row('S1')).queryByText('Student')).toBeNull();
   });
 
   it('AC2: search ignores case, matches any part of the name and hides empty sections', async () => {
@@ -80,11 +86,12 @@ describe('Roles list', () => {
     expect(screen.getByText("No users match 'zzz'")).toBeTruthy();
   });
 
-  it('AC6: the teacher row has a Teacher badge and no action; nothing offers "Make teacher"', async () => {
+  it('AC6: the teacher row has no badge (ARU-230) and no action; nothing offers "Make teacher"', async () => {
     setStore(fakeStore('T'));
     await render(<RolesScreen />);
-    expect(within(row('T')).getByText('Teacher')).toBeTruthy();
+    expect(within(row('T')).queryByText('Teacher')).toBeNull();
     expect(within(row('T')).queryByRole('button')).toBeNull();
+    expect(screen.queryByTestId('user-menu-T')).toBeNull();
     expect(screen.queryByText(/Make teacher/)).toBeNull();
   });
 });
@@ -95,7 +102,7 @@ describe('Switching roles', () => {
     const setUserRole = jest.fn(async () => {});
     setStore(fakeStore('T', { setUserRole }));
     await render(<RolesScreen />);
-    await fireEvent.press(within(row('S2')).getByRole('button', { name: 'Make mentor' }));
+    await act('S2', 'make-mentor');
     await waitFor(() => expect(setUserRole).toHaveBeenCalledWith('S2', 'mentor'));
     expect(confirm).toHaveBeenCalledWith(
       'Make mentor',
@@ -109,7 +116,7 @@ describe('Switching roles', () => {
     const setUserRole = jest.fn(async () => {});
     setStore(fakeStore('T', { setUserRole }));
     await render(<RolesScreen />);
-    await fireEvent.press(within(row('S2')).getByRole('button', { name: 'Make mentor' }));
+    await act('S2', 'make-mentor');
     await waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(setUserRole).not.toHaveBeenCalled();
   });
@@ -119,7 +126,7 @@ describe('Switching roles', () => {
     const setUserRole = jest.fn(async () => {});
     setStore(fakeStore('T', { setUserRole }));
     await render(<RolesScreen />);
-    await fireEvent.press(within(row('M2')).getByRole('button', { name: 'Make student' }));
+    await act('M2', 'make-student');
     await waitFor(() => expect(setUserRole).toHaveBeenCalledWith('M2', 'student'));
     expect(confirm).toHaveBeenCalledWith('Make student', expect.stringContaining('Make Mentor Mo a student?'), 'Make student');
   });
@@ -127,19 +134,20 @@ describe('Switching roles', () => {
   it('AC3/AC4: the user shows in the new section after the store refetches', async () => {
     setStore(fakeStore('T'));
     const { rerender } = await render(<RolesScreen />);
-    expect(within(row('S2')).getByRole('button', { name: 'Make mentor' })).toBeTruthy();
+    expect(shownNames()).toEqual(['T', 'M', 'M2', 'N', 'S3', 'S1', 'S2']);
     const base = fakeStore('T');
     setStore({ ...base, users: base.users.map((u) => (u.id === 'S2' ? { ...u, role: 'mentor' as const } : u)) });
     await rerender(<RolesScreen />);
     expect(shownNames()).toEqual(['T', 'M', 'M2', 'N', 'S2', 'S3', 'S1']);
-    expect(within(row('S2')).getByRole('button', { name: 'Make student' })).toBeTruthy();
+    await fireEvent.press(menu('S2'));
+    expect(screen.getByTestId('action-make-student')).toBeTruthy();
   });
 
   it('AC5: a mentor who owns courses is refused with names of the courses, without asking', async () => {
     const setUserRole = jest.fn(async () => {});
     setStore(fakeStore('T', { setUserRole }));
     await render(<RolesScreen />);
-    await fireEvent.press(within(row('M')).getByRole('button', { name: 'Make student' }));
+    await act('M', 'make-student');
     expect(await screen.findByText('Mentor Max owns 1 course(s): Algebra. Reassign them first')).toBeTruthy();
     expect(confirm).not.toHaveBeenCalled();
     expect(setUserRole).not.toHaveBeenCalled();
@@ -152,9 +160,9 @@ describe('Switching roles', () => {
     });
     setStore(fakeStore('T', { setUserRole }));
     await render(<RolesScreen />);
-    await fireEvent.press(within(row('M2')).getByRole('button', { name: 'Make student' }));
+    await act('M2', 'make-student');
     expect(await screen.findByText('Mentor Mo owns 1 course(s): Chemistry. Reassign them first')).toBeTruthy();
-    expect(within(row('M2')).getByRole('button', { name: 'Make student' })).toBeEnabled();
+    expect(menu('M2')).toBeEnabled();
     expect(shownNames()).toEqual(['T', 'M', 'M2', 'N', 'S3', 'S1', 'S2']);
   });
 
@@ -164,11 +172,11 @@ describe('Switching roles', () => {
     const setUserRole = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     setStore(fakeStore('T', { setUserRole }));
     await render(<RolesScreen />);
-    await fireEvent.press(within(row('S2')).getByRole('button', { name: 'Make mentor' }));
+    await act('S2', 'make-mentor');
     await waitFor(() => expect(setUserRole).toHaveBeenCalled());
-    expect(within(row('S1')).getByRole('button', { name: 'Make mentor' })).toBeDisabled();
+    expect(menu('S1')).toBeDisabled();
     finish();
-    await waitFor(() => expect(within(row('S1')).getByRole('button', { name: 'Make mentor' })).toBeEnabled());
+    await waitFor(() => expect(menu('S1')).toBeEnabled());
   });
 
   it('pull-to-refresh reloads the list', async () => {

@@ -128,10 +128,15 @@ it('AC 6: the teacher gets Change period on every payments page and Unselect on 
   }
 });
 
-it('AC 1: each mentor\'s switch shows their saved value', async () => {
+it('AC 1: each mentor\'s row shows their saved value (ARU-230: "· Accountant" mark, and the matching sheet item)', async () => {
   const everyone = Object.values({ ...users, M: accountantM });
   setStore({ ...fakeStore('T'), users: everyone, getUser: (id?: string) => everyone.find((u) => u.id === id) });
   await render(<RolesScreen />);
-  expect(screen.getByLabelText(`Accountant, ${users.M.name}`).props.value).toBe(true);
-  expect(screen.getByLabelText(`Accountant, ${users.N.name}`).props.value).toBe(false);
+  expect(screen.getByTestId('accountant-mark-M')).toBeTruthy();
+  expect(screen.queryByTestId('accountant-mark-N')).toBeNull();
+  await fireEvent.press(screen.getByTestId('user-menu-M'));
+  expect(screen.getByTestId('action-accountant-off')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Cancel'));
+  await fireEvent.press(screen.getByTestId('user-menu-N'));
+  expect(screen.getByTestId('action-accountant-on')).toBeTruthy();
 });

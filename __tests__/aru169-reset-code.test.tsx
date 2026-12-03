@@ -17,7 +17,13 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 
 const confirm = confirmAction as jest.Mock;
 const row = (id: string) => screen.getByTestId(`user-${id}`);
-const shownNames = () => screen.queryAllByTestId(/^user-/).map((r) => r.props.testID.slice(5));
+const shownNames = () => screen.queryAllByTestId(/^user-(?!menu-)/).map((r) => r.props.testID.slice(5));
+// ARU-230: Reset password is in each person's ⋯ sheet (user-menu-<id> → action-reset-password).
+const resetMenu = (id: string) => screen.getByTestId(`user-menu-${id}`);
+const pressReset = async (id: string) => {
+  await fireEvent.press(resetMenu(id));
+  await fireEvent.press(screen.getByTestId('action-reset-password'));
+};
 const memberUsernames = { T: 'tess', M: 'max', S1: 'sam' };
 const CODE = { code: 'ABCD-EFGH-JKMN-PQRS', expiresAt: '2026-05-13T09:05:00Z' };
 
@@ -58,14 +64,18 @@ describe('AC 1: usernames on Manage roles', () => {
   });
 });
 
-describe('AC 2: Reset password button', () => {
-  it('mentor and student rows have it; the teacher row has none', async () => {
+describe('AC 2: Reset password (in the ⋯ sheet since ARU-230)', () => {
+  it('mentor and student sheets have it; the teacher row has no ⋯', async () => {
     teacher();
     await render(<RolesScreen />);
     for (const id of ['M', 'N', 'M2', 'S1', 'S2', 'S3']) {
-      expect(within(row(id)).getByRole('button', { name: `Reset password for ${users(id)}` })).toBeTruthy();
+      expect(resetMenu(id).props.accessibilityLabel).toBe(`More actions for ${users(id)}`);
+      await fireEvent.press(resetMenu(id));
+      expect(screen.getByTestId('action-reset-password')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Cancel'));
     }
     expect(within(row('T')).queryByText('Reset password')).toBeNull();
+    expect(screen.queryByTestId('user-menu-T')).toBeNull();
   });
 
   it('request rows have none', async () => {
@@ -82,7 +92,7 @@ describe('AC 3–4: confirmation and the Reset code sheet', () => {
     const store = teacher();
     confirm.mockResolvedValue(false);
     await render(<RolesScreen />);
-    await fireEvent.press(screen.getByTestId('reset-password-S1'));
+    await pressReset('S1');
     expect(confirm).toHaveBeenCalledWith(
       'Reset password',
       'Make a reset code for Student Sam? It lets them set a new password within 24 hours. Any earlier reset code for them stops working.',
@@ -96,7 +106,7 @@ describe('AC 3–4: confirmation and the Reset code sheet', () => {
     const store = teacher();
     confirm.mockResolvedValue(true);
     await render(<RolesScreen />);
-    await fireEvent.press(screen.getByTestId('reset-password-S1'));
+    await pressReset('S1');
     expect(store.makeResetCode).toHaveBeenCalledWith('S1');
     const sheet = await screen.findByTestId('reset-code-sheet');
     expect(within(sheet).getByText('Reset code')).toBeTruthy();
@@ -123,7 +133,7 @@ describe('AC 3–4: confirmation and the Reset code sheet', () => {
   it('edge: an account without a username is told so, without a confirmation or a code', async () => {
     const store = teacher();
     await render(<RolesScreen />);
-    await fireEvent.press(screen.getByTestId('reset-password-S2'));
+    await pressReset('S2');
     expect(
       await screen.findByText('Student Sue has no username yet. They need to sign in and choose one first.'),
     ).toBeTruthy();
@@ -135,8 +145,9 @@ describe('AC 3–4: confirmation and the Reset code sheet', () => {
     teacher({ makeResetCode: jest.fn(async () => Promise.reject(new Error('Network request failed'))) });
     confirm.mockResolvedValue(true);
     await render(<RolesScreen />);
+    await fireEvent.press(resetMenu('M'));
     await act(async () => {
-      fireEvent.press(screen.getByTestId('reset-password-M'));
+      fireEvent.press(screen.getByTestId('action-reset-password'));
     });
     expect(await screen.findByText('Network request failed')).toBeTruthy();
     expect(screen.queryByTestId('reset-code-sheet')).toBeNull();

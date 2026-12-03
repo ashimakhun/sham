@@ -597,9 +597,9 @@ describe("AC 2: confirmations in Russian on iOS, both buttons included; Cancel /
     as("T", "ru");
     await render(inApp(<RolesScreen />));
     await flush();
-    await fireEvent.press(
-      screen.getAllByRole("button", { name: "Сделать ментором" })[0],
-    );
+    // ARU-230: the action is in the first student's ⋯ sheet (students by name: Abby Student first).
+    await fireEvent.press(screen.getByTestId("user-menu-S3"));
+    await fireEvent.press(screen.getByTestId("action-make-mentor"));
     const a = lastAlert();
     allRussian(a);
     expect(a.buttons).toEqual(["Отмена", "Сделать ментором"]);
@@ -610,9 +610,9 @@ describe("AC 2: confirmations in Russian on iOS, both buttons included; Cancel /
     as("T", "ru", { courses: [] });
     await render(inApp(<RolesScreen />));
     await flush();
-    await fireEvent.press(
-      screen.getAllByRole("button", { name: "Сделать студентом" })[0],
-    );
+    // ARU-230: the action is in the first mentor's ⋯ sheet (mentors by name: Mentor Max first).
+    await fireEvent.press(screen.getByTestId("user-menu-M"));
+    await fireEvent.press(screen.getByTestId("action-make-student"));
     const a = lastAlert();
     allRussian(a);
     expect(a.buttons[0]).toBe("Отмена");
@@ -624,9 +624,9 @@ describe("AC 2: confirmations in Russian on iOS, both buttons included; Cancel /
     await render(inApp(<RolesScreen />));
     await flush();
     // Mentors sorted by name: Mentor Max (owns Algebra) first.
-    await fireEvent.press(
-      screen.getAllByRole("button", { name: "Сделать студентом" })[0],
-    );
+    // ARU-230: the action is in the first mentor's ⋯ sheet (mentors by name: Mentor Max first).
+    await fireEvent.press(screen.getByTestId("user-menu-M"));
+    await fireEvent.press(screen.getByTestId("action-make-student"));
     expect(alert).not.toHaveBeenCalled();
     const shown = rendered().filter((s) => s.includes(courseA.title));
     expect(shown.length).toBeGreaterThan(0);
