@@ -1,5 +1,5 @@
 -- ARU-238: database errors with the old Russian role words raise `<code>_v2` instead (same SQL code, same English
--- message, same checks). Rules under test: supabase/migrations/0092_ru_db_error_role_words.sql.
+-- message, same checks). Rules under test: supabase/migrations/0093_ru_db_error_role_words.sql.
 -- Fixture: teacher T; mentors M (owns A), N (owns B), M2; students S1, S2, S3; P a pending mentor.
 select t.seed();
 insert into auth.users (id, email, raw_user_meta_data) values

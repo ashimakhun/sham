@@ -462,7 +462,7 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    the restrictive workspace policy and guard of 0059 and are not in the realtime publication. Changes no existing
    row and deletes nothing. **Redeploy the Edge Function `new-material-notifications` after running it**, see
    [Comments and likes](#comments-and-likes-aru-227); no new secret or Vault value).
-   After `0091` (ARU-227) run `0092_ru_db_error_role_words.sql` (ARU-238: 36 functions are redefined from their
+   After `0092` (ARU-232) run `0093_ru_db_error_role_words.sql` (ARU-238: 36 functions are redefined from their
    latest bodies with only the error hint changed, so 38 error codes become `<code>_v2`, whose Russian texts say
    «преподаватель» for the course owner and «учитель» for the teacher. The checks, SQL error codes and English
    messages are unchanged, and the old codes stay in the catalogs for older app versions. Changes no table, policy,
