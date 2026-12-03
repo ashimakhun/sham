@@ -79,6 +79,9 @@ insert into storage.objects (bucket_id, name, owner, metadata)
 insert into homework_pdfs (homework_id, path, name) values (t.x('XHP'), t.x('XS') || '/' || t.x('XHP') || '/file.pdf', 'X.pdf');
 -- ARU-193: a reminder for W2's homework (the guard sets its workspace from the course).
 insert into homework_reminders (assignment_id, course_id, sent_by) values (t.x('XA'), t.x('XC'), t.x('XM'));
+-- ARU-223: a W2 checker row (data presence only: inserted raw, so XS's student role isn't checked here; the guard
+-- sets its workspace from the course).
+insert into course_homework_checkers (course_id, user_id, added_by) values (t.x('XC'), t.x('XS'), t.x('XM'));
 insert into meeting_attendance (meeting_id, user_id) values (t.x('XMT'), t.x('XS'));
 insert into meeting_listener_notes (id, meeting_id, course_id, author_id, body, is_public)
   values (t.x('XN'), t.x('XMT'), t.x('XC'), t.x('XS'), 'X note', true);
@@ -114,8 +117,8 @@ insert into material_files (id, author_id, name, storage_path, size_bytes, cours
   values (t.x('AF'), t.id('M'), 'A pdf', t.id('M') || '/' || t.x('AF') || '.pdf', 100, t.id('A'), true);
 
 -- Every W2 row was set to W2 by the guard (no row defaults to the oldest workspace).
-select t.eq((select count(*) from information_schema.columns c where c.table_schema = 'public' and c.column_name = 'workspace_id'), 28::bigint,
-  'data: 28 workspace-scoped tables (23 + profiles; content_reports since ARU-158; push_devices and notification_settings since ARU-166; telegram_links dropped by ARU-171; homework_files since ARU-191; homework_reminders since ARU-193; homework_pdfs since ARU-192)');
+select t.eq((select count(*) from information_schema.columns c where c.table_schema = 'public' and c.column_name = 'workspace_id'), 29::bigint,
+  'data: 29 workspace-scoped tables (23 + profiles; content_reports since ARU-158; push_devices and notification_settings since ARU-166; telegram_links dropped by ARU-171; homework_files since ARU-191; homework_reminders since ARU-193; homework_pdfs since ARU-192; course_homework_checkers since ARU-223)');
 do $$
 declare r record; n bigint; missing text := '';
 begin

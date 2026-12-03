@@ -147,15 +147,20 @@ select t.login('T');
 select t.throws($$insert into homework (student_id, course_id, title, assignment_id) values ('00000000-0000-0000-0000-0000000000a1',
   '00000000-0000-0000-0000-0000000000d1', 'Teacher', '00000000-0000-0000-0000-00000000a321')$$, '42501', 'AC12 teacher rejected');
 
--- AC 11: checking linked homework works as before; the checker can't move it to another assignment.
+-- AC 11: checking linked homework works as before; the checker can't move it to another assignment. Since ARU-223
+-- only the course's owner (N since the owner change above), its checkers and the teacher check; the former owner M
+-- doesn't.
 select t.login('M');
 select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b1', checked_at = now()
-  where id = '00000000-0000-0000-0000-00000000e321'$$), 1::bigint, 'AC11 a mentor checks linked homework');
+  where id = '00000000-0000-0000-0000-00000000e321'$$), 0::bigint, 'ARU-223 AC8: the former owner M no longer checks A''s homework');
+select t.login('N');
+select t.eq(t.affected($$update homework set status = 'checked', checked_by = '00000000-0000-0000-0000-0000000000b2', checked_at = now()
+  where id = '00000000-0000-0000-0000-00000000e321'$$), 1::bigint, 'AC11 the course owner checks linked homework');
 select t.throws($$update homework set assignment_id = null where id = '00000000-0000-0000-0000-00000000e321'$$, '42501',
   'AC11 assignment_id is not updatable');
 
--- Removing a listener still deletes their homework, linked rows included.
-select t.login('M');
+-- Removing a listener still deletes their homework, linked rows included (by the owner N: ARU-223 AC 9).
+select t.login('N');
 select t.lives($$select remove_listener('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b3')$$,
   'remove M2 from A');
 reset role;

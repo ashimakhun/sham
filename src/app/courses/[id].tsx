@@ -73,8 +73,9 @@ export default function CourseDetailScreen() {
     );
   }
 
-  // ARU-103 AC 1 / AC 2: the pencil for the teacher and mentors (a course owner is always one of them).
-  const canEdit = canChangeOwner(currentUser?.role) || canChangeCourseDiscipline(currentUser, course);
+  // ARU-103 AC 1 / AC 2: the pencil for those who can change something on Edit course. ARU-223 AC 8: since only the
+  // owner and the teacher change the owner, that's the owner and the teacher (as for Description and Discipline).
+  const canEdit = canChangeOwner(currentUser, course) || canChangeCourseDiscipline(currentUser, course);
 
   // ARU-80: no homework list here any more (it lives on the Homework tab, with a course filter on Checked).
   return (

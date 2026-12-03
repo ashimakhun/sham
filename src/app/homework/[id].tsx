@@ -20,8 +20,17 @@ import type { HomeworkPdf, HomeworkPhoto } from '@/lib/types';
 
 export default function HomeworkDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { visibleHomework, currentUser, getUser, getCourse, checkHomework, assignments, meetings, getPhotoUrl } =
-    useStore();
+  const {
+    visibleHomework,
+    currentUser,
+    getUser,
+    getCourse,
+    checkHomework,
+    assignments,
+    meetings,
+    getPhotoUrl,
+    homeworkCheckers,
+  } = useStore();
   const [comment, setComment] = useState('');
   // ARU-191: the photo open in the full-screen preview (its path), if any.
   const [previewPath, setPreviewPath] = useState<string | null>(null);
@@ -33,7 +42,8 @@ export default function HomeworkDetailScreen() {
 
   const student = getUser(item.studentId);
   const checker = getUser(item.checkedById);
-  const canCheck = canCheckHomework(currentUser, item);
+  // ARU-223 AC 4: the course's owner, its checkers or the teacher.
+  const canCheck = canCheckHomework(currentUser, item, getCourse(item.courseId), homeworkCheckers);
   // The assignment it was sent for (ARU-32); none for homework sent before assignments existed.
   const assignment = assignments.find((a) => a.id === item.assignmentId);
   const meeting = meetings.find((m) => m.id === assignment?.meetingId);

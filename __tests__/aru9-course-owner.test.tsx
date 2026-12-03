@@ -38,7 +38,7 @@ describe('Owner label', () => {
 });
 
 describe('Change owner action (ARU-103: pencil → Edit course → Change owner)', () => {
-  it.each(['M', 'N', 'M2', 'T'] as const)('AC3: %s (owner, unrelated mentor, listener-mentor, teacher) sees it', async (who) => {
+  it.each(['M', 'T'] as const)('AC3: %s (owner, teacher) sees it', async (who) => {
     setStore(fakeStore(who, { courseMembers: members }));
     const view = await render(<CourseDetailScreen />);
     await fireEvent.press(button('Edit course'));
@@ -46,6 +46,16 @@ describe('Change owner action (ARU-103: pencil → Edit course → Change owner)
     await view.rerender(<EditCourseScreen />);
     await fireEvent.press(button('Change owner'));
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/courses/[id]/owner', params: { id: 'A' } });
+  });
+
+  // ARU-223 AC 9: only the course's owner or the teacher changes the owner.
+  it.each(['N', 'M2'] as const)('ARU-223 AC 9: %s (unrelated mentor, listener-mentor) has no pencil and gets "Not allowed"', async (who) => {
+    setStore(fakeStore(who, { courseMembers: members }));
+    const view = await render(<CourseDetailScreen />);
+    expect(screen.queryByRole('button', { name: 'Edit course' })).toBeNull();
+    await view.rerender(<ChangeOwnerScreen />);
+    expect(screen.getByText('Not allowed')).toBeTruthy();
+    expect(screen.getByText("Only the course's owner or the teacher can change its owner.")).toBeTruthy();
   });
 
   it('AC3: a student does not see it', async () => {
