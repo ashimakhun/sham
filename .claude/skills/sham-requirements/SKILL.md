@@ -22,9 +22,18 @@ Rate every Idea issue that has no difficulty label yet, using the code in the re
 Apply it as **one** label from the `difficulty` label group: `easy`, `medium` or `hard` (IDs: easy `cb233dc9-0080-46d7-a7aa-12b7b18b0502`, medium `8b6a299c-ab9a-444c-aa33-74c40408197f`, hard `7a490a95-dd3b-41c4-9b18-0e5577d8b599`). Linear and its API show these as the plain names `easy` / `medium` / `hard` with parent `difficulty`: **that is the correct format**. There are no labels named `difficulty/easy` etc.; never create such labels and never report a plain `easy` / `medium` / `hard` label as a wrong format. The group is single select: to change a rating, `removeLabels` the old one and `addLabels` the new one in the same save. A difficulty label a human set is an override: never change it.
 
 ## Combining similar issues (step 0)
-Before choosing, load the `sham-merge-issues` skill with the Skill tool and follow it. It merges Idea issues that describe the same or overlapping work into one and marks the rest Duplicate (at most 3 merges per run; merges don't count as the run's one requirements issue). Then continue below; Duplicate issues are no longer candidates.
+Before choosing, load the `sham-merge-issues` skill with the Skill tool and follow it, once per run, at the start. It merges Idea issues that describe the same or overlapping work into one and marks the rest Duplicate (at most 3 merges per run). Then continue below; Duplicate issues are no longer candidates.
 
-## Choosing the issue for this run
+## Work through the whole backlog in one run
+A run does not stop after one issue. Once launched, it finishes every eligible Idea issue, one at a time, in priority order:
+1. Choose the next issue ("Choosing the next issue" below).
+2. Write it up completely ("Writing the requirements" below) until it is in **Requirements ready** or **Needs Clarification** and its `agent:working` label is removed.
+3. Go back to step 1 and choose again from a **fresh** list, because finishing one issue can unblock others and new ideas or analysis revisions may have arrived meanwhile.
+4. Stop only when no eligible issue is left; then post the run summary.
+
+Never work on two issues at once: lock, finish and unlock one before choosing the next. Each issue counts once per run: if an issue fails part-way (a tool error, a lock you couldn't take), remove `agent:working` from it, note it in the summary, and move on without retrying it in this run. Skip any issue another run has locked (`agent:working`).
+
+## Choosing the next issue
 1. Using the Linear connector, list Sham issues with status **Idea**. Skip any with the `agent:working` label.
 2. Rate every unrated Idea issue (difficulty label only; do not rewrite them yet). This keeps the whole backlog sorted for you and for later runs.
 3. Fetch each candidate's relations (blocks / blocked by, related, parent / sub-issues).
@@ -35,8 +44,9 @@ Before choosing, load the `sham-merge-issues` skill with the Skill tool and foll
    c. then issues that **block** other open issues first, the more they unblock the higher;
    d. then issues that are sub-issues of, or related to, an issue already in Requirements ready or later (keeps one area moving together);
    e. then oldest first.
-6. Take the first one. If none is left, stop and report "nothing to do".
-7. In the run summary, list the merges made (from step 0), then the top 3 candidates in order with one line each on why, so the choice is visible.
+6. Take the first one. If none is left: if this run already finished issues, stop and post the run summary; if it finished none, stop and report "nothing to do".
+7. Ratings: on later passes, only rate issues that are still unrated (new ones that arrived during the run).
+8. In the run summary, list the merges made (from step 0), then every issue finished in this run in the order taken, each with its result (Requirements ready / Needs Clarification / failed) and one line on why it came at that point, so the order is visible.
 
 ## Writing the requirements
 1. Add the label `agent:working` before doing anything else.
@@ -51,11 +61,11 @@ Before choosing, load the `sham-merge-issues` skill with the Skill tool and foll
    - **Out of scope**.
 4. If writing it reveals a dependency on another issue that isn't linked, add the blocks / blocked-by relation in Linear and mention it in a comment.
 5. If writing it shows the difficulty rating was wrong, update the label (unless a human set it) and say so in the comment.
-6. If the idea is too vague to write testable criteria, post a comment with specific questions, move it to **Needs Clarification**, remove `agent:working`, and stop.
-7. Otherwise post a short comment summarising the criteria and the difficulty, move the issue to **Requirements ready**, and remove `agent:working`.
+6. If the idea is too vague to write testable criteria, post a comment with specific questions, move it to **Needs Clarification**, remove `agent:working`, and go on to the next issue.
+7. Otherwise post a short comment summarising the criteria and the difficulty, move the issue to **Requirements ready**, remove `agent:working`, and go on to the next issue.
 
 ## Rules
 - Never write code or change the repo.
-- Write requirements for one issue per run (rating and merging others per `sham-merge-issues` is fine).
+- Write requirements for every eligible issue in one run, strictly one after another (see "Work through the whole backlog in one run").
 - Do not invent features beyond the idea; put extras under Out of scope.
 - In a text table, never reword an existing `db.*` error text. An error code is a permanent ID and keeps one message for good (the ARU-111 test enforces it). When an error needs new wording, give it a **new** key (for example `db.notes_add_role` instead of rewording `db.listener_notes_add_role`), list it as new, and leave the old key unchanged.
