@@ -1,4 +1,5 @@
-// ARU-139: in Russian the course owner is «Куратор» everywhere; English keeps «Owner». Only catalog texts change.
+// ARU-139: in Russian the course owner had its own word (since ARU-237 «Преподаватель», was «Куратор»); English keeps
+// «Owner». Only catalog texts change.
 import en from '@/i18n/en.json';
 import { translate } from '@/i18n';
 import ru from '@/i18n/ru.json';
@@ -6,20 +7,20 @@ import ru from '@/i18n/ru.json';
 const RU = ru as Record<string, string>;
 const EN = en as Record<string, string>;
 
-describe('ARU-139: «Куратор» in the Russian catalog', () => {
+describe('ARU-139: «Преподаватель» in the Russian catalog', () => {
   it('AC6: no «владелец» / «владеет» left in ru.json', () => {
     for (const [key, text] of Object.entries(RU)) expect(`${key}: ${text}`).not.toMatch(/[Вв]ладе/);
   });
 
   it('AC1/AC2: short labels and the change-owner screen', () => {
-    expect(translate('ru', 'courses.ownerPrefix')).toBe('Куратор:');
-    expect(translate('ru', 'homework.tabOwner')).toBe('Куратор');
-    expect(translate('ru', 'courses.ownerLabel')).toBe('Куратор');
-    expect(translate('ru', 'chat.owner')).toBe('Куратор');
-    expect(translate('ru', 'courses.ownerA11y', { name: 'Анна' })).toBe('Куратор, Анна');
-    expect(translate('ru', 'courses.changeOwner')).toBe('Сменить куратора');
+    expect(translate('ru', 'courses.ownerPrefix')).toBe('Преподаватель:');
+    expect(translate('ru', 'homework.tabOwner')).toBe('Преподаватель');
+    expect(translate('ru', 'courses.ownerLabel')).toBe('Преподаватель');
+    expect(translate('ru', 'chat.owner')).toBe('Преподаватель');
+    expect(translate('ru', 'courses.ownerA11y', { name: 'Анна' })).toBe('Преподаватель, Анна');
+    expect(translate('ru', 'courses.changeOwner')).toBe('Сменить преподавателя');
     expect(translate('ru', 'courses.ownerIntro', { title: 'Алгебра' })).toBe(
-      'Выберите нового куратора курса «Алгебра». Куратор сменится сразу после нажатия на имя.',
+      'Выберите нового преподавателя курса «Алгебра». Преподаватель сменится сразу после нажатия на имя.',
     );
   });
 
@@ -30,7 +31,7 @@ describe('ARU-139: «Куратор» in the Russian catalog', () => {
     [21, 'курса'],
   ])('AC5: the Roles page warning for %i course(s)', (count, word) => {
     expect(translate('ru', 'roles.ownsCourses', { name: 'Анна', count, titles: 'Алгебра' })).toBe(
-      `Анна — куратор ${count} ${word}: Алгебра. Сначала смените куратора`,
+      `Анна — преподаватель ${count} ${word}: Алгебра. Сначала смените преподавателя`,
     );
   });
 

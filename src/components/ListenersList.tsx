@@ -1,11 +1,12 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 
-import { Button, Card, ErrorText, RoleBadge, styles, ThemedSwitch } from '@/components/ui';
+import { ActionMenu, MoreButton, type MenuAction } from '@/components/ContentMenu';
+import { PersonRow } from '@/components/ListGroup';
+import { Button, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { confirmDestructive } from '@/lib/confirm';
 import { isCourseCompleted } from '@/lib/courseCompletion';
@@ -22,9 +23,12 @@ export function canSeeListeners(user: User | null | undefined, courseId: string,
 }
 
 /**
- * ARU-97: the listeners of a course, with X to remove and "+ Add listeners" for teachers and mentors.
- * ARU-223: X only for the course's owner and the teacher (AC 9); they also get a "Checks homework" switch on each
- * mentor listener (AC 1). The owner, the teacher and the course's checkers see which listeners check homework (AC 2).
+ * ARU-97: the listeners of a course, with "+ Add listeners" for teachers and mentors.
+ * ARU-223: removing and picking checkers are for the course's owner and the teacher; the owner, the teacher and the
+ * course's checkers see which listeners check homework.
+ * ARU-231: the light list (ARU-230): MENTORS first, then STUDENTS (an unknown account last), each one block sorted by
+ * name; no role badge, switch or ✕. The owner and the teacher get one ⋯ per row with Make / Stop homework checker
+ * (mentors) and Remove from course.
  */
 export function ListenersList({ course }: { course: Course }) {
   const {
@@ -38,23 +42,44 @@ export function ListenersList({ course }: { course: Course }) {
   } = useStore();
   const { t } = useI18n();
   const { busy, error, run } = useAction();
-  const [removingId, setRemovingId] = useState<string>();
-  // The switch's value while its save is on the way; it goes back if the save fails (offline edge case).
-  const [pendingChecker, setPendingChecker] = useState<Record<string, boolean>>({});
+  // AC 12: the row whose change is running (its ⋯ turns into a spinner).
+  const [workingId, setWorkingId] = useState<string>();
+  // The row whose sheet is open, as it was when the sheet opened (a live update meanwhile doesn't change the items).
+  // `name` is what the row shows ("Unknown user" for an account that can't be loaded); `confirmName` is the name in
+  // today's removal confirmation ("this listener" for that account).
+  const [menuFor, setMenuFor] = useState<{
+    userId: string;
+    name: string;
+    confirmName: string;
+    mentor: boolean;
+    checker: boolean;
+  } | null>(null);
 
   const canManage = canManageListeners(currentUser?.role);
   const canRemove = canRemoveListeners(currentUser, course);
   const canPick = canPickHomeworkCheckers(currentUser, course);
+  const hasMenu = canRemove || canPick;
   const seesCheckers = canPick || isHomeworkChecker(currentUser, course.id, homeworkCheckers);
   const checks = (userId: string) => homeworkCheckers.some((c) => c.courseId === course.id && c.userId === userId);
+  const byName = (a: { user?: User }, b: { user?: User }) => (a.user?.name ?? '').localeCompare(b.user?.name ?? '');
   const listeners = courseMembers
     .filter((m) => m.courseId === course.id)
-    .map((m) => ({ member: m, user: getUser(m.userId) }))
-    .sort((a, b) => (a.user?.name ?? '').localeCompare(b.user?.name ?? ''));
+    .map((m) => ({ member: m, user: getUser(m.userId) }));
+  // AC 1 / AC 4: mentors, then students (any other role too), then accounts that can't be loaded.
+  const mentors = listeners.filter((l) => l.user?.role === 'mentor').sort(byName);
+  const students = [
+    ...listeners.filter((l) => l.user && l.user.role !== 'mentor').sort(byName),
+    ...listeners.filter((l) => !l.user),
+  ];
+  const groups = [
+    { key: 'mentors', title: t('roles.sectionMentors'), rows: mentors },
+    { key: 'students', title: t('roles.sectionStudents'), rows: students },
+  ].filter((g) => g.rows.length > 0);
 
   function confirmRemove(userId: string, name: string) {
+    // AC 11 / 12: inside run(), so every ⋯ stays disabled while the confirmation is open.
     run(async () => {
-      setRemovingId(userId);
+      setWorkingId(userId);
       try {
         const n = await countListenerHomework(course.id, userId);
         // ARU-109: one sentence per case, so the Russian homework count agrees with its verb.
@@ -65,84 +90,111 @@ export function ListenersList({ course }: { course: Course }) {
         const confirmed = await confirmDestructive(t('listeners.removeTitle'), message, t('listeners.remove'));
         if (confirmed) await removeListener(course.id, userId);
       } finally {
-        setRemovingId(undefined);
+        setWorkingId(undefined);
       }
     });
   }
 
-  function toggleChecker(userId: string, value: boolean) {
-    setPendingChecker((p) => ({ ...p, [userId]: value }));
+  // AC 10: at once, without a confirmation, as the switch did; a failure shows under the list and changes nothing.
+  function setChecker(userId: string, value: boolean) {
     run(async () => {
+      setWorkingId(userId);
       try {
         await setHomeworkChecker(course.id, userId, value);
       } finally {
-        setPendingChecker((p) => {
-          const next = { ...p };
-          delete next[userId];
-          return next;
-        });
+        setWorkingId(undefined);
       }
     });
   }
 
+  // AC 9: the sheet's items, in order (Cancel is added by the sheet).
+  function menuActions(m: NonNullable<typeof menuFor>): MenuAction[] {
+    const actions: MenuAction[] = [];
+    if (m.mentor && canPick) {
+      actions.push(
+        m.checker
+          ? { key: 'stop-checker', label: t('listeners.stopChecker'), onPress: () => setChecker(m.userId, false) }
+          : { key: 'make-checker', label: t('listeners.makeChecker'), onPress: () => setChecker(m.userId, true) },
+      );
+    }
+    if (canRemove) {
+      actions.push({
+        key: 'remove-listener',
+        label: t('listeners.removeFromCourse'),
+        destructive: true,
+        onPress: () => confirmRemove(m.userId, m.confirmName),
+      });
+    }
+    return actions;
+  }
+
   return (
-    <Card style={{ gap: 12 }}>
+    <View style={{ gap: 8 }}>
       <Text style={styles.label}>{t('listeners.heading', { n: listeners.length })}</Text>
-      {listeners.length === 0 ? (
-        <Text style={styles.muted}>{t('listeners.none')}</Text>
-      ) : (
-        listeners.map(({ member, user }) => (
-          <View key={member.userId} style={[styles.row, { alignItems: 'flex-start' }]}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={styles.body} numberOfLines={2}>
-                {user?.name ?? t('listeners.unknownUser')}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                {user && <RoleBadge role={user.role} />}
-                <Text style={styles.muted}>{t('listeners.added', { date: formatDate(member.addedAt) })}</Text>
-              </View>
-              {/* ARU-223 AC 2: the mark, for those who may know who checks (not on rows that show the switch). */}
-              {seesCheckers && !(canPick && user?.role === 'mentor') && checks(member.userId) ? (
-                <Text style={[styles.muted, { color: colors.primary }]} testID={`checker-mark-${member.userId}`}>
-                  {t('listeners.checksHomework')}
-                </Text>
-              ) : null}
-              {/* ARU-223 AC 1: the switch on mentor listeners' rows, for the owner and the teacher. */}
-              {canPick && user?.role === 'mentor' ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text style={[styles.muted, { flexShrink: 1 }]}>{t('listeners.checksHomework')}</Text>
-                  <ThemedSwitch
-                    testID={`checker-switch-${member.userId}`}
-                    accessibilityLabel={t('listeners.checksHomeworkA11y', { name: user.name })}
-                    value={pendingChecker[member.userId] ?? checks(member.userId)}
-                    disabled={pendingChecker[member.userId] !== undefined}
-                    onValueChange={(v) => toggleChecker(member.userId, v)}
-                  />
-                </View>
-              ) : null}
-            </View>
-            {canRemove && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={user ? t('listeners.removeA11y', { name: user.name }) : t('listeners.removeThisA11y')}
-                accessibilityState={{ disabled: busy, busy: removingId === member.userId }}
-                disabled={busy}
-                hitSlop={10}
-                testID={`remove-listener-${member.userId}`}
-                style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}
-                onPress={() => confirmRemove(member.userId, user?.name ?? t('listeners.thisListener'))}>
-                {removingId === member.userId ? (
-                  <ActivityIndicator size="small" color={colors.danger} />
-                ) : (
-                  <Ionicons name="close" size={22} color={colors.danger} style={{ opacity: busy ? 0.4 : 1 }} />
-                )}
-              </Pressable>
-            )}
-          </View>
-        ))
-      )}
+      {listeners.length === 0 ? <Text style={styles.muted}>{t('listeners.none')}</Text> : null}
+      {groups.map((g) => (
+        <View key={g.key} style={{ marginTop: 8 }}>
+          <Text
+            style={[styles.label, { marginBottom: 8 }]}
+            accessibilityRole="header"
+            testID={`listeners-group-${g.key}`}>
+            {g.title.toUpperCase()}
+          </Text>
+          {g.rows.map(({ member, user }, index) => {
+            const name = user?.name ?? t('listeners.unknownUser');
+            const added = t('listeners.added', { date: formatDate(member.addedAt) });
+            // AC 7: the mark, for those who may know who checks.
+            const checker = seesCheckers && checks(member.userId);
+            return (
+              <PersonRow
+                key={member.userId}
+                index={index}
+                count={g.rows.length}
+                testID={`listener-${member.userId}`}
+                name={name}
+                accessibilityLabel={[name, added, checker ? t('listeners.checksHomework') : null].filter(Boolean).join(', ')}
+                secondLine={
+                  <>
+                    <Text style={styles.muted}>{added}</Text>
+                    {checker ? (
+                      <Text style={[styles.muted, { color: colors.primary }]} testID={`checker-mark-${member.userId}`}>
+                        {t('listeners.checksHomework')}
+                      </Text>
+                    ) : null}
+                  </>
+                }
+                trailing={
+                  !hasMenu ? null : workingId === member.userId ? (
+                    <View
+                      testID={`listener-busy-${member.userId}`}
+                      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                      <ActivityIndicator size="small" color={colors.muted} />
+                    </View>
+                  ) : (
+                    <MoreButton
+                      testID={`listener-menu-${member.userId}`}
+                      // AC 15: named as its row is ("Unknown user" for an account that can't be loaded).
+                      accessibilityLabel={t('roles.moreActionsLabel', { name })}
+                      disabled={busy}
+                      onPress={() =>
+                        setMenuFor({
+                          userId: member.userId,
+                          name,
+                          confirmName: user?.name ?? t('listeners.thisListener'),
+                          mentor: user?.role === 'mentor',
+                          checker: checks(member.userId),
+                        })
+                      }
+                    />
+                  )
+                }
+              />
+            );
+          })}
+        </View>
+      ))}
       <ErrorText error={error} />
-      {/* ARU-197 AC 7: no new listeners in a completed course; removing (the X above) works as before. */}
+      {/* ARU-197 AC 7: no new listeners in a completed course; the ⋯ actions work as before. */}
       {canManage && !isCourseCompleted(course) && (
         <Button
           title={t('listeners.addMore')}
@@ -150,6 +202,13 @@ export function ListenersList({ course }: { course: Course }) {
           onPress={() => router.push({ pathname: '/courses/[id]/listeners', params: { id: course.id } })}
         />
       )}
-    </Card>
+      {/* AC 9–13: an item closes the sheet first, then runs (so the removal confirmation isn't a second modal). */}
+      <ActionMenu
+        visible={!!menuFor}
+        title={menuFor?.name}
+        actions={menuFor ? menuActions(menuFor) : []}
+        onClose={() => setMenuFor(null)}
+      />
+    </View>
   );
 }

@@ -144,7 +144,7 @@ describe('AC 12: Russian', () => {
     await fireEvent.press(radios[1]);
     await fireEvent.press(screen.getByRole('button', { name: 'Отправить жалобу' }));
     expect(store.reportContent).toHaveBeenCalledWith(expect.objectContaining({ reason: 'spam' }));
-    expect(alert).toHaveBeenCalledWith('Спасибо, преподаватель рассмотрит вашу жалобу.', undefined);
+    expect(alert).toHaveBeenCalledWith('Спасибо, учитель рассмотрит вашу жалобу.', undefined);
     alert.mockRestore();
   });
 

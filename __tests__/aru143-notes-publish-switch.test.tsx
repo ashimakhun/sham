@@ -81,7 +81,7 @@ describe('AC 1: the switch in the editor', () => {
     expect(screen.getByText('Опубликовать')).toBeTruthy();
     expect(screen.getByText('Эти заметки увидите только вы.')).toBeTruthy();
     await fireEvent(publish(), 'valueChange', true);
-    expect(screen.getByText('Эти заметки увидят все участники курса и преподаватель.')).toBeTruthy();
+    expect(screen.getByText('Эти заметки увидят все участники курса и учитель.')).toBeTruthy();
   });
 });
 

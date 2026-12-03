@@ -416,9 +416,9 @@ describe("AC 2 / AC 4: native confirmations in Russian, with counts and Cancel",
     });
     await render(inApp(<MembersScreen />));
     await flush();
-    await fireEvent.press(
-      screen.getByRole("button", { name: new RegExp(`${users.S1.name}`) }),
-    );
+    // ARU-231: Remove from course is in the row's ⋯ sheet.
+    await fireEvent.press(screen.getByTestId("listener-menu-S1"));
+    await fireEvent.press(screen.getByTestId("action-remove-listener"));
     await flush();
     expect(alert).toHaveBeenCalled();
     const text = allText(alert.mock.calls[0]);

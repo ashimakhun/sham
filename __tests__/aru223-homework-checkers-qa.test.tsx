@@ -1,6 +1,6 @@
 // QA ARU-223 (homework checkers, part 1): gaps in aru223-homework-checkers.test.tsx.
-// - Listeners page: who sees the switch or the "Checks homework" mark (AC 1, AC 2), on a teacher-owned course too,
-//   the switch's accessible name, Russian texts.
+// - Listeners page: who gets the checker actions or sees the "Checks homework" mark (AC 1, AC 2), on a teacher-owned
+//   course too, the accessible name, Russian texts (ARU-231 turned the switch into the ⋯ sheet).
 // - Edit course / Change owner refusals in Russian (AC 8).
 // - Homework details: losing checker access on the next update shows "not found"; own homework is never checkable.
 // - The real store (AC 10): a change in course_homework_checkers reloads homework; a failed checkers fetch keeps
@@ -58,16 +58,17 @@ beforeEach(() => {
   params.id = "A";
 });
 
-describe("AC 1 / AC 2: switch and mark on the Listeners page", () => {
-  it("the owner sees the switch (not the mark) on a checker's row; its accessible name names the mentor", async () => {
+// ARU-231 replaced the switch with the ⋯ sheet (Make / Stop homework checker); the intent of each test is kept.
+describe("AC 1 / AC 2: checker actions and mark on the Listeners page", () => {
+  it("the owner gets a ⋯ named after the mentor and sees the mark on a checker's row", async () => {
     setStore(fakeStore("M", opts));
     await render(<ListenersScreen />);
-    expect(screen.queryByTestId("checker-mark-M2")).toBeNull();
-    expect(screen.getByLabelText("Mentor Mo checks homework")).toBeTruthy();
-    expect(screen.getByLabelText("Mentor Nina checks homework")).toBeTruthy();
+    expect(screen.getByTestId("checker-mark-M2")).toBeTruthy();
+    expect(screen.getByLabelText("More actions for Mentor Mo")).toBeTruthy();
+    expect(screen.getByLabelText("More actions for Mentor Nina")).toBeTruthy();
   });
 
-  it("a checker sees the mark on every checker's row, their own included, and no switch", async () => {
+  it("a checker sees the mark on every checker's row, their own included, and no ⋯", async () => {
     setStore(
       fakeStore("M2", {
         ...opts,
@@ -77,7 +78,7 @@ describe("AC 1 / AC 2: switch and mark on the Listeners page", () => {
     await render(<ListenersScreen />);
     expect(screen.getByTestId("checker-mark-M2")).toBeTruthy();
     expect(screen.getByTestId("checker-mark-N")).toBeTruthy();
-    expect(screen.queryByTestId(/^checker-switch-/)).toBeNull();
+    expect(screen.queryByTestId(/^listener-menu-/)).toBeNull();
   });
 
   it("a checker of another course sees no mark on this one", async () => {
@@ -92,7 +93,7 @@ describe("AC 1 / AC 2: switch and mark on the Listeners page", () => {
     expect(screen.queryByText("Checks homework")).toBeNull();
   });
 
-  it("a checker row of another course doesn't turn this course's switch on", async () => {
+  it("a checker row of another course doesn't make a mentor this course's checker", async () => {
     setStore(
       fakeStore("M", {
         ...opts,
@@ -100,22 +101,27 @@ describe("AC 1 / AC 2: switch and mark on the Listeners page", () => {
       }),
     );
     await render(<ListenersScreen />);
-    expect(screen.getByTestId("checker-switch-N").props.value).toBe(false);
-    expect(screen.getByTestId("checker-switch-M2").props.value).toBe(false);
+    for (const id of ["N", "M2"]) {
+      await fireEvent.press(screen.getByTestId(`listener-menu-${id}`));
+      expect(screen.getByTestId("action-make-checker")).toBeTruthy();
+      expect(screen.queryByTestId("action-stop-checker")).toBeNull();
+      await fireEvent.press(screen.getByTestId("action-menu-backdrop"));
+    }
   });
 
-  it("edge: the teacher owns the course: the teacher gets the switches, a mentor gets none", async () => {
+  it("edge: the teacher owns the course: the teacher gets the ⋯, a mentor gets none", async () => {
     const tc: Course = { ...courseA, createdById: "T" };
     setStore(fakeStore("T", { ...opts, courses: [tc] }));
     const view = await render(<ListenersScreen />);
-    expect(screen.getByTestId("checker-switch-N")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("listener-menu-N"));
+    expect(screen.getByTestId("action-make-checker")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("action-menu-backdrop"));
     setStore(fakeStore("M", { ...opts, courses: [tc] }));
     await view.rerender(<ListenersScreen />);
-    expect(screen.queryByTestId(/^checker-switch-/)).toBeNull();
-    expect(screen.queryByTestId("remove-listener-S1")).toBeNull();
+    expect(screen.queryByTestId(/^listener-menu-/)).toBeNull();
   });
 
-  it("a switch whose save is on the way is disabled, so a double tap sends one save", async () => {
+  it("while a checker save is on the way every ⋯ is disabled, so a double tap sends one save", async () => {
     let finish: () => void = () => {};
     const store = fakeStore("M", {
       ...opts,
@@ -123,27 +129,27 @@ describe("AC 1 / AC 2: switch and mark on the Listeners page", () => {
     });
     setStore(store);
     await render(<ListenersScreen />);
-    await fireEvent(
-      screen.getByTestId("checker-switch-N"),
-      "valueChange",
-      true,
-    );
-    expect(screen.getByTestId("checker-switch-N").props.value).toBe(true);
-    expect(screen.getByTestId("checker-switch-N").props.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId("listener-menu-N"));
+    await fireEvent.press(screen.getByTestId("action-make-checker"));
+    expect(await screen.findByTestId("listener-busy-N")).toBeTruthy();
+    expect(screen.getByTestId("listener-menu-M2").props.accessibilityState).toEqual({ disabled: true });
+    await fireEvent.press(screen.getByTestId("listener-menu-M2"));
+    expect(screen.queryByTestId("action-menu")).toBeNull();
     await act(async () => finish());
     expect(store.setHomeworkChecker).toHaveBeenCalledTimes(1);
   });
 
-  it("Russian: the switch, its accessible name and the mark", async () => {
+  it("Russian: the ⋯'s accessible name, the sheet item and the mark", async () => {
     setStore(ru("M", opts));
     const view = await render(
       <LanguageProvider>
         <ListenersScreen />
       </LanguageProvider>,
     );
-    expect(
-      screen.getByLabelText("Mentor Mo проверяет домашние задания"),
-    ).toBeTruthy();
+    expect(screen.getByLabelText("Другие действия: Mentor Mo")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("listener-menu-M2"));
+    expect(screen.getByText("Снять с проверки")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("action-menu-backdrop"));
     setStore(ru("M2", opts));
     await view.rerender(
       <LanguageProvider>
@@ -165,7 +171,7 @@ describe("AC 8: refusals in Russian", () => {
     expect(screen.getByText("Нет доступа")).toBeTruthy();
     expect(
       screen.getByText(
-        "Изменять курс могут только его куратор или преподаватель.",
+        "Изменять курс могут только его преподаватель или учитель.",
       ),
     ).toBeTruthy();
     await view.rerender(
@@ -175,7 +181,7 @@ describe("AC 8: refusals in Russian", () => {
     );
     expect(
       screen.getByText(
-        "Сменить куратора курса могут только его куратор или преподаватель.",
+        "Сменить преподавателя курса могут только его преподаватель или учитель.",
       ),
     ).toBeTruthy();
   });

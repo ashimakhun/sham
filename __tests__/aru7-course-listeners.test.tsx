@@ -21,6 +21,11 @@ jest.mock('@/lib/confirm', () => ({ confirmDestructive: jest.fn() }));
 const confirm = confirmDestructive as jest.Mock;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const names = (els: { props: Record<string, unknown> }[]) => els.map((e) => e.props.children);
+// ARU-231: Remove from course is in the row's ⋯ sheet.
+const removeVia = async (userId: string) => {
+  await fireEvent.press(screen.getByTestId(`listener-menu-${userId}`));
+  await fireEvent.press(screen.getByTestId('action-remove-listener'));
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -95,7 +100,7 @@ describe('Add listeners screen', () => {
   });
 });
 
-// ARU-97: the list, remove (X, labelled "Remove <name>") and Add moved to the Listeners page (ListenersList).
+// ARU-97: the list, remove and Add moved to the Listeners page (ListenersList); ARU-231 put Remove in the row's ⋯.
 describe('Listeners list', () => {
   const members = [member('A', 'S1', '2026-10-05T10:00:00.000Z'), member('A', 'N', '2026-10-06T10:00:00.000Z'), member('B', 'S2')];
 
@@ -104,8 +109,10 @@ describe('Listeners list', () => {
     await render(<ListenersList course={courseA} />);
     expect(screen.getByText('LISTENERS (2)')).toBeTruthy();
     expect(names(screen.getAllByText(/^(Mentor Nina|Student Sam|Student Sue)$/))).toEqual(['Mentor Nina', 'Student Sam']);
-    expect(screen.getByText('Mentor')).toBeTruthy();
-    expect(screen.getByText('Student')).toBeTruthy();
+    // ARU-231: the role shows as the MENTORS / STUDENTS group, not a badge.
+    expect(screen.getByTestId('listeners-group-mentors')).toHaveTextContent('MENTORS');
+    expect(screen.getByTestId('listeners-group-students')).toHaveTextContent('STUDENTS');
+    expect(screen.queryByText('Mentor')).toBeNull();
     expect(screen.getByText(`Added ${formatDate('2026-10-05T10:00:00.000Z')}`)).toBeTruthy();
     expect(screen.getByText(`Added ${formatDate('2026-10-06T10:00:00.000Z')}`)).toBeTruthy();
   });
@@ -123,8 +130,7 @@ describe('Listeners list', () => {
     setStore(store);
     confirm.mockResolvedValue(true);
     await render(<ListenersList course={courseA} />);
-    const rows = screen.getAllByRole('button', { name: /^Remove / });
-    await fireEvent.press(rows[1]); // sorted: Mentor Nina, Student Sam
+    await removeVia('S1');
     await waitFor(() => expect(store.removeListener).toHaveBeenCalledWith('A', 'S1'));
     expect(store.countListenerHomework).toHaveBeenCalledWith('A', 'S1');
     expect(confirm).toHaveBeenCalledWith(
@@ -139,7 +145,7 @@ describe('Listeners list', () => {
     setStore(store);
     confirm.mockResolvedValue(true);
     await render(<ListenersList course={courseA} />);
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Remove / })[0]);
+    await removeVia('N');
     await waitFor(() => expect(store.removeListener).toHaveBeenCalledWith('A', 'N'));
     expect(confirm).toHaveBeenCalledWith('Remove listener', 'Remove Mentor Nina from Algebra?', 'Remove');
   });
@@ -149,7 +155,7 @@ describe('Listeners list', () => {
     setStore(store);
     confirm.mockResolvedValue(false);
     await render(<ListenersList course={courseA} />);
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Remove / })[1]);
+    await removeVia('S1');
     await waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(store.removeListener).not.toHaveBeenCalled();
   });
@@ -159,7 +165,7 @@ describe('Listeners list', () => {
     setStore(fakeStore('M', { courseMembers: members, removeListener }));
     confirm.mockResolvedValue(true);
     await render(<ListenersList course={courseA} />);
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Remove / })[1]);
+    await removeVia('S1');
     expect(await screen.findByText('Only a teacher or mentor can do this.')).toBeTruthy();
     expect(screen.getByText('Student Sam')).toBeTruthy();
   });
@@ -167,14 +173,14 @@ describe('Listeners list', () => {
   it('AC7 / ARU-223 AC 4: a mentor who is only a listener (N in A) can still add, but not remove', async () => {
     setStore(fakeStore('N', { courseMembers: members }));
     await render(<ListenersList course={courseA} />);
-    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+    expect(screen.queryByTestId(/^listener-menu-/)).toBeNull();
     expect(button('+ Add listeners')).toBeTruthy();
   });
 
   it('ARU-223 AC 4: a mentor who neither owns nor listens (M2) can add, but not remove', async () => {
     setStore(fakeStore('M2', { courseMembers: members }));
     await render(<ListenersList course={courseA} />);
-    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+    expect(screen.queryByTestId(/^listener-menu-/)).toBeNull();
     expect(button('+ Add listeners')).toBeTruthy();
   });
 
@@ -182,7 +188,7 @@ describe('Listeners list', () => {
     setStore(fakeStore('S1', { courseMembers: members }));
     await render(<ListenersList course={courseA} />);
     expect(screen.getByText('LISTENERS (2)')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+    expect(screen.queryByTestId(/^listener-menu-/)).toBeNull();
     expect(screen.queryByRole('button', { name: '+ Add listeners' })).toBeNull();
   });
 

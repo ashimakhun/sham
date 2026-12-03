@@ -1,3 +1,5 @@
+// ARU-237 reversed ARU-139's word: the course owner is now «Преподаватель» and the teacher «Учитель»; the app-text
+// expectations below follow that, the database-error ones (db.*, ARU-238) keep the old words.
 // QA ARU-139: gaps in aru139-kurator.test.ts, which only calls translate(). Here the real screens are rendered in
 // Russian and scanned for any form of «владелец» / «владеет» (AC 1, AC 6): the course card, Edit course (label, screen
 // reader text, Change owner row), Change owner (intro with the course title; the refusal hint for a student, AC 2),
@@ -99,28 +101,28 @@ beforeEach(() => {
 });
 
 describe("ARU-139 QA: rendered screens in Russian", () => {
-  it("AC 1: the course card reads «Куратор: Mentor Max», with no old word", async () => {
+  it("AC 1: the course card reads «Преподаватель: Mentor Max», with no old word", async () => {
     as("S1", "ru", { courses: [courseA], courseMembers: [member("A", "S1")] });
     await render(inApp(<CoursesScreen />));
     await flush();
-    // The card line is «Куратор:» + space + the name, in separate text pieces.
+    // The card line is «Преподаватель:» + space + the name, in separate text pieces.
     expect(
       joined()
         .replace(/ ?\| ?/g, " ")
         .replace(/\s+/g, " "),
-    ).toContain("Куратор: Mentor Max");
+    ).toContain("Преподаватель: Mentor Max");
     expect(joined()).not.toMatch(OLD);
   });
 
-  it("AC 1 / AC 2: Edit course shows «Куратор», reads «Куратор, Mentor Max», and the row says «Сменить куратора»", async () => {
+  it("AC 1 / AC 2: Edit course shows «Преподаватель», reads «Преподаватель, Mentor Max», and the row says «Сменить преподавателя»", async () => {
     params.id = "A";
     as("T", "ru", { courses: [courseA] });
     await render(inApp(<EditCourseScreen />));
     await flush();
-    expect(screen.getByText("Куратор")).toBeTruthy();
-    expect(screen.getByLabelText("Куратор, Mentor Max")).toBeTruthy();
+    expect(screen.getByText("Преподаватель")).toBeTruthy();
+    expect(screen.getByLabelText("Преподаватель, Mentor Max")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Сменить куратора" }),
+      screen.getByRole("button", { name: "Сменить преподавателя" }),
     ).toBeTruthy();
     expect(joined()).not.toMatch(OLD);
   });
@@ -132,26 +134,26 @@ describe("ARU-139 QA: rendered screens in Russian", () => {
     await flush();
     expect(
       screen.getByText(
-        "Выберите нового куратора курса «Algebra». Куратор сменится сразу после нажатия на имя.",
+        "Выберите нового преподавателя курса «Algebra». Преподаватель сменится сразу после нажатия на имя.",
       ),
     ).toBeTruthy();
     expect(joined()).not.toMatch(/[{}]|ладе/);
   });
 
-  it("AC 2 / AC 3: a student on Change owner gets the refusal hint with «куратора»", async () => {
+  it("AC 2 / AC 3: a student on Change owner gets the refusal hint with «преподавателя»", async () => {
     params.id = "A";
     as("S1", "ru", { courses: [courseA], courseMembers: [member("A", "S1")] });
     await render(inApp(<ChangeOwnerScreen />));
     await flush();
     expect(
       screen.getByText(
-        "Сменить куратора курса могут только преподаватель или ментор.",
+        "Сменить преподавателя курса могут только учитель или ментор.",
       ),
     ).toBeTruthy();
     expect(joined()).not.toMatch(OLD);
   });
 
-  it("AC 1: in the course chat the owner's message carries «Куратор», a listener's does not", async () => {
+  it("AC 1: in the course chat the owner's message carries «Преподаватель», a listener's does not", async () => {
     params.id = "A";
     as("S1", "ru", {
       courses: [courseA],
@@ -163,11 +165,11 @@ describe("ARU-139 QA: rendered screens in Russian", () => {
     expect(screen.getByText("From the owner")).toBeTruthy();
     expect(screen.getByText("From a listener")).toBeTruthy();
     // Exactly one tag: on the owner's message.
-    expect(screen.getAllByText("Куратор")).toHaveLength(1);
+    expect(screen.getAllByText("Преподаватель")).toHaveLength(1);
     expect(joined()).not.toMatch(OLD);
   });
 
-  it("AC 1: the mentor's Homework switch reads «Куратор»", async () => {
+  it("AC 1: the mentor's Homework switch reads «Преподаватель»", async () => {
     as("M", "ru", {
       courses: [
         courseA,
@@ -178,7 +180,7 @@ describe("ARU-139 QA: rendered screens in Russian", () => {
     });
     await render(inApp(<HomeworkScreen />));
     await flush();
-    expect(screen.getAllByText(/^Куратор/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Преподаватель/).length).toBeGreaterThan(0);
     expect(joined()).not.toMatch(OLD);
   });
 
@@ -188,7 +190,7 @@ describe("ARU-139 QA: rendered screens in Russian", () => {
     [5, "курсов"],
     [21, "курса"],
   ])(
-    "AC 5: Roles → Make student for a mentor owning %i course(s) says «куратор %i %s» and «Сначала смените куратора»",
+    "AC 5: Roles → Make student for a mentor owning %i course(s) says «преподаватель %i %s» and «Сначала смените преподавателя»",
     async (n, word) => {
       as("T", "ru", { courses: [courseA, ...extra(n)] });
       await render(inApp(<RolesScreen />));
@@ -199,8 +201,8 @@ describe("ARU-139 QA: rendered screens in Russian", () => {
       await fireEvent.press(screen.getByRole("button", { name: "Сделать студентом" }));
       await flush();
       const text = joined();
-      expect(text).toContain(`Mentor Max — куратор ${n} ${word}: Algebra`);
-      expect(text).toContain("Сначала смените куратора");
+      expect(text).toContain(`Mentor Max — преподаватель ${n} ${word}: Algebra`);
+      expect(text).toContain("Сначала смените преподавателя");
       expect(text).not.toMatch(OLD);
     },
   );
