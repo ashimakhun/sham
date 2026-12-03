@@ -19,12 +19,22 @@ It also reviews **requirements bugs**: issues the QA agent filed with labels `Bu
 
 If the team has no **Ready for Dev** status, stop and report that it must be added in Linear first.
 
+## 0. Run loop: finish every issue, one by one
+A run doesn't stop after one issue. Once launched, it works through **all** eligible issues in Requirements ready, one at a time, until none is left:
+1. Choose the next issue with section 1. If none is left, the run ends (see below).
+2. Review it fully (sections 2–4, or 5 for a requirements bug), post the comments, move it, and remove `agent:working`. Only then start the next one: never hold the lock on two issues at once.
+3. Go back to step 1. Re-list Requirements ready each time, because other agents may have added, moved or locked issues meanwhile, and pull `main` again before reading code for the next issue.
+4. Never pick the same issue twice in one run. An issue this run sent back to Idea or Needs Clarification waits for its next round in a later run, even if it returns to Requirements ready while this run is still going.
+5. If something fails on one issue (a tool error you can't get past, a missing status), remove its `agent:working`, note the problem in the run summary, and go on with the next issue. Stop the whole run only for a missing Ready for Dev status or if Linear can't be reached.
+
+The run ends when step 1 finds nothing left. If the run reviewed no issue at all, end quietly with "nothing to do". Otherwise give one run summary listing **each** issue reviewed with its verdict and blocker count, plus any stories skipped as blocked with their open blockers.
+
 ## 1. Choose the issue
 1. Using the Linear connector, list Sham issues in **Requirements ready** without the `agent:working` label.
 2. Take **requirements bugs first** (label `Bug`): severity blocker → major → minor, then oldest. Handle them with section 5 instead of sections 3–4.
 3. Otherwise, **first drop every story that is blocked**: it has a `blocked by` relation to an issue that isn't resolved yet (resolved = Done, Canceled or Duplicate). Check this before sorting, so a blocked story never comes up first. A blocked story waits in Requirements ready; it's picked up in a later run once all its blockers are resolved. (Requirements bugs in step 2 are never skipped for this.)
 4. Sort the remaining stories: by difficulty label (easy → medium → hard, unrated last), then issues that block the most other open issues, then oldest.
-5. Take the first. If none is left, stop and report "nothing to do" (and, if stories were skipped as blocked, list them with their open blockers in the run summary).
+5. Take the first. If none is left, this run's loop ends (section 0): report "nothing to do" if nothing was reviewed in this run, and list any stories skipped as blocked with their open blockers in the run summary.
 6. Add `agent:working` before anything else.
 
 ## 2. Gather context
@@ -74,7 +84,7 @@ Count earlier comments on this issue that start with `ANALYSIS: CHANGES NEEDED`.
 1. Post a comment starting `ANALYSIS: NEEDS A DECISION`, with specific questions (offer options where possible) and the blockers found so far.
 2. Move the issue to **Needs Clarification**.
 
-Finally remove `agent:working`. In the run summary, give the issue, the verdict, and the blocker count.
+Finally remove `agent:working`. Record the issue, the verdict, and the blocker count for the run summary, then go back to section 1 for the next issue (section 0).
 
 ## 5. Requirements bugs
 A requirements bug says the story's criteria didn't cover a case, were ambiguous, or asked for the wrong thing. The bug `blocks` its story, which waits in In Dev. Read the bug, its evidence, the story (description, `ANALYSIS:` and `TEST DESIGN` comments, earlier `ANALYSIS: CRITERION CHANGE` comments) and the code. Never edit the story's description, and never move a bug to Idea.
@@ -98,11 +108,11 @@ comment `ANALYSIS: NOT A BUG` explaining the correct reading of the criterion an
 **D. It needs a product decision** (which role may do X, a business rule):
 comment `ANALYSIS: NEEDS A DECISION` with specific questions and options, move the bug to **Needs Clarification**.
 
-Then remove `agent:working`.
+Then remove `agent:working`, record the bug and the decision for the run summary, and go back to section 1 for the next issue (section 0).
 
 ## Rules
 - Never write code, tests or change the repo in this skill.
 - Never change a story's status, except moving it to Ready for QA when you cancel its last open bug (5C).
 - Never edit an issue description, title or difficulty label set by a person.
-- One issue per run.
+- One issue at a time, but every eligible issue in one run (section 0): finish and unlock each issue before taking the next.
 - Judge against the code as it is on `main`, not against stories that aren't built yet (but do flag conflicts with them).
