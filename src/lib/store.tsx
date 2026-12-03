@@ -65,6 +65,7 @@ import type {
   MaterialFileEdit,
   Meeting,
   MaterialComment,
+  MaterialCommentLike,
   MaterialLike,
   CourseFeedback,
   MeetingAttendance,
@@ -121,6 +122,12 @@ export type Store = {
   /** ARU-226: comments on Blog posts, oldest first, without those by people I've blocked. Not live: reloaded with
    *  everything else, and by refreshMaterialComments() when a post opens. */
   materialComments: MaterialComment[];
+  /** ARU-227: likes on Blog comments, newest first. Not live: loaded and reloaded with the comments. */
+  materialCommentLikes: MaterialCommentLike[];
+  /** ARU-227 AC 2: likes someone else's comment as the current user. Liking again is a no-op. */
+  likeComment: (commentId: string) => Promise<void>;
+  /** ARU-227 AC 2: removes the current user's like. Removing a like that is already gone is a no-op. */
+  unlikeComment: (commentId: string) => Promise<void>;
   /** ARU-226 AC 2: adds my comment to a Blog post. The database trims it and refuses blank, too long or listed words. */
   addMaterialComment: (materialId: string, body: string) => Promise<void>;
   /** ARU-226 AC 4: changes the text of my own comment. A comment deleted meanwhile is an error; the list is reloaded. */
@@ -550,6 +557,7 @@ type MaterialCommentRow = {
   created_at: string;
   updated_at: string;
 };
+type MaterialCommentLikeRow = { comment_id: string; user_id: string; created_at: string };
 type FeedbackRow = {
   id: string;
   course_id: string;
@@ -608,6 +616,8 @@ const NOTIFICATION_KINDS: NotificationKind[] = [
   'chat_message',
   'general_chat',
   'new_material',
+  // ARU-227 (0091): a new comment on my post and a like on my comment.
+  'comments',
   'meeting_notes',
   'new_account',
 ];
@@ -785,6 +795,12 @@ const toMaterialComment = (r: MaterialCommentRow): MaterialComment => ({
   body: r.body,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
+});
+
+const toMaterialCommentLike = (r: MaterialCommentLikeRow): MaterialCommentLike => ({
+  commentId: r.comment_id,
+  userId: r.user_id,
+  createdAt: r.created_at,
 });
 
 const toFeedback = (r: FeedbackRow): CourseFeedback => ({
@@ -1124,6 +1140,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [materialLikes, setMaterialLikes] = useState<MaterialLike[]>([]);
   // ARU-226: comments on Blog posts, oldest first.
   const [materialComments, setMaterialComments] = useState<MaterialComment[]>([]);
+  // ARU-227: likes on Blog comments, newest first.
+  const [materialCommentLikes, setMaterialCommentLikes] = useState<MaterialCommentLike[]>([]);
   const [courseFeedback, setCourseFeedback] = useState<CourseFeedback[]>([]);
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [courseBilling, setCourseBilling] = useState<CourseBilling[]>([]);
@@ -1230,6 +1248,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setAssignmentSentCounts({});
         setMaterialLikes([]);
         setMaterialComments([]);
+        setMaterialCommentLikes([]);
         setCourseFeedback([]);
         setCourseBilling([]);
         setPhotoDeletionStart(null);
@@ -1281,6 +1300,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return ((res.data as MaterialCommentRow[] | null) ?? []).map(toMaterialComment);
   }, []);
 
+  // ARU-227: likes on Blog comments, newest first. Null on an error (offline, or before 0091 runs).
+  const fetchCommentLikes = useCallback(async (): Promise<MaterialCommentLike[] | null> => {
+    const res = await Promise.resolve(
+      supabase
+        .from('material_comment_likes')
+        .select('comment_id, user_id, created_at')
+        .order('created_at', { ascending: false }),
+    ).catch(() => null);
+    if (!res || res.error) return null;
+    return ((res.data as MaterialCommentLikeRow[] | null) ?? []).map(toMaterialCommentLike);
+  }, []);
+
   // ARU-158 AC 6: open reports and those resolved in the last 30 days (RLS: the teacher's workspace only). Null on error.
   const fetchReports = useCallback(async (): Promise<ContentReport[] | null> => {
     const since = new Date(Date.now() - RESOLVED_REPORT_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -1302,7 +1333,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       // RLS returns nothing but the own profile to an account that isn't approved (ARU-43), so these all succeed
       // (empty) for it and the app shows the waiting screen.
-      const [profileRows, hw, mats, crs, members, mtgs, asgs, att, files, likes, fb, discs, listenerNotes, own, agreements, hwFiles, hwPdfs, comments, checkers] = await Promise.all([
+      const [profileRows, hw, mats, crs, members, mtgs, asgs, att, files, likes, fb, discs, listenerNotes, own, agreements, hwFiles, hwPdfs, comments, checkers, commentLikes] = await Promise.all([
         // '*' so the app keeps working if the access_status column (0021) isn't there yet.
         supabase.from('profiles').select('*').order('full_name'),
         supabase.from('homework').select('*').order('created_at', { ascending: false }),
@@ -1344,6 +1375,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // ARU-223: the homework checkers of my courses (RLS). A failure (offline, or before 0088) gives null here and
         // keeps what was known.
         Promise.resolve(supabase.from('course_homework_checkers').select('course_id, user_id')).catch(() => null),
+        // ARU-227: the likes on Blog comments (RLS: approved users). A failure (offline, or before 0091) gives null
+        // here and keeps what was known.
+        fetchCommentLikes(),
       ]);
       if (!current()) return;
       // ARU-165: only an account with a username has a recovery code: ask whether it is saved, before the data is
@@ -1416,6 +1450,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setMaterialFiles(rows<MaterialFileRow>(files).map(toMaterialFile));
       setMaterialLikes(rows<MaterialLikeRow>(likes).map(toMaterialLike));
       setMaterialComments(comments ?? []);
+      if (commentLikes) setMaterialCommentLikes(commentLikes);
       setCourseFeedback(rows<FeedbackRow>(fb).map(toFeedback));
       // Before 0031_disciplines.sql runs there is no table: no disciplines, and the rest of the app keeps working.
       setDisciplines(discs.error ? [] : ((discs.data as DisciplineRow[] | null) ?? []).map(toDiscipline));
@@ -1527,7 +1562,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // A dropped answer leaves "loaded" to the load that replaced it (or to the next user's first load).
       if (current()) setLoadedFor(userId);
     }
-  }, [userId, loadUnread, loadGeneralUnread, verifyUser, fetchReports, fetchComments]);
+  }, [userId, loadUnread, loadGeneralUnread, verifyUser, fetchReports, fetchComments, fetchCommentLikes]);
 
   // ARU-198 AC 9: the newest load() still running, so a notification tap waits for it (e.g. the one that starts when
   // Sham comes back from the background, ARU-156) instead of starting a second one.
@@ -1878,11 +1913,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   // ARU-226: only the comments, so adding, editing or deleting one doesn't reload everything.
+  // ARU-227: their likes come with them (other people's likes show when the post opens or is pulled to refresh).
   const refreshMaterialComments = useCallback(async () => {
     if (!userId) return;
-    const list = await fetchComments();
-    if (list && authUser.current === userId) setMaterialComments(list);
-  }, [userId, fetchComments]);
+    const [list, likes] = await Promise.all([fetchComments(), fetchCommentLikes()]);
+    if (authUser.current !== userId) return;
+    if (list) setMaterialComments(list);
+    if (likes) setMaterialCommentLikes(likes);
+  }, [userId, fetchComments, fetchCommentLikes]);
+
+  // ARU-227: only the likes, after my own like or unlike.
+  const refreshCommentLikes = useCallback(async () => {
+    const likes = await fetchCommentLikes();
+    if (likes && authUser.current === userId) setMaterialCommentLikes(likes);
+  }, [userId, fetchCommentLikes]);
 
   const loadReports = useCallback(async () => {
     const reports = await fetchReports();
@@ -1942,6 +1986,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await refreshMaterialComments();
     },
     refreshMaterialComments,
+    materialCommentLikes,
+    likeComment: async (commentId) => {
+      if (!userId) throw new Error('Please sign in again.');
+      // user_id defaults to the caller; a duplicate key means an earlier tap already saved it.
+      checkInsert(await supabase.from('material_comment_likes').insert({ comment_id: commentId }));
+      await refreshCommentLikes();
+    },
+    unlikeComment: async (commentId) => {
+      if (!userId) throw new Error('Please sign in again.');
+      // Deleting nothing (already removed elsewhere) is fine.
+      check(await supabase.from('material_comment_likes').delete().eq('comment_id', commentId).eq('user_id', userId));
+      await refreshCommentLikes();
+    },
     courseFeedback,
     disciplines: sortedDisciplines,
     getDiscipline,

@@ -34,7 +34,9 @@ it.each([
   const names = switches();
   const i = names.indexOf('Meeting notes');
   expect(i).toBeGreaterThan(0);
-  expect(names[i - 1]).toBe('New materials');
+  // ARU-227 AC 5: Comments and likes now sits between New materials and Meeting notes.
+  expect(names[i - 1]).toBe('Comments and likes');
+  expect(names[i - 2]).toBe('New materials');
   if (role === 'teacher') expect(names[i + 1]).toBe('New accounts');
   else expect(names).not.toContain('New accounts');
   expect(names.filter((n) => n === 'Meeting notes')).toHaveLength(1);
@@ -48,7 +50,9 @@ it('AC 7: in Russian the switch reads «Заметки к встречам», ri
   const names = switches();
   const i = names.indexOf('Заметки к встречам');
   expect(i).toBeGreaterThan(0);
-  expect(names[i - 1]).toBe('Новые материалы');
+  // ARU-227 AC 5: «Комментарии и лайки» now sits between them.
+  expect(names[i - 1]).toBe('Комментарии и лайки');
+  expect(names[i - 2]).toBe('Новые материалы');
   expect(names).not.toContain('Meeting notes');
 });
 

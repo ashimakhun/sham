@@ -126,7 +126,7 @@ describe('AC 6: the Daily homework reminder switch', () => {
 
   it('teacher: first in the list, and still no Homework due soon', () => {
     const kinds = notificationSwitchesFor('teacher', 'en').map((s) => s.kind);
-    expect(kinds).toEqual(['daily_homework', 'homework_submitted', 'chat_message', 'general_chat', 'new_material', 'meeting_notes', 'new_account']);
+    expect(kinds).toEqual(['daily_homework', 'homework_submitted', 'chat_message', 'general_chat', 'new_material', 'comments', 'meeting_notes', 'new_account']);
   });
 
   it('the other switches keep their order for every role', () => {
@@ -141,6 +141,7 @@ describe('AC 6: the Daily homework reminder switch', () => {
       'Chat messages',
       'General chat',
       'New materials',
+      'Comments and likes',
       'Meeting notes',
     ]);
     expect(notificationSwitchesFor('student', 'en').map((s) => s.label)).toEqual([
@@ -153,6 +154,7 @@ describe('AC 6: the Daily homework reminder switch', () => {
       'Chat messages',
       'General chat',
       'New materials',
+      'Comments and likes',
       'Meeting notes',
     ]);
   });

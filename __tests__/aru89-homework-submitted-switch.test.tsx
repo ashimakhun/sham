@@ -36,6 +36,7 @@ describe('notificationSwitchesFor', () => {
       'chat_message',
       'general_chat',
       'new_material',
+      'comments',
       'meeting_notes',
       'new_account',
     ]);
@@ -51,6 +52,7 @@ describe('notificationSwitchesFor', () => {
       'Chat messages',
       'General chat',
       'New materials',
+      'Comments and likes',
       'Meeting notes',
     ]);
   });
@@ -64,6 +66,7 @@ describe('notificationSwitchesFor', () => {
       'Chat messages',
       'General chat',
       'New materials',
+      'Comments and likes',
       'Meeting notes',
     ]);
   });

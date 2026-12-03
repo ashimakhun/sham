@@ -4,7 +4,15 @@
 // item, except its author, who have New materials on) and sends "New blog post from <author
 // name>: <post title>" or "New file in the knowledge base from <author name>: <file name>" through the ARU-48 helper
 // in one call, with kind new_material. Nothing is retried. No Deno-only imports, so Jest can test it.
+// ARU-227: the same function also sends the two Blog comment pushes (types "comment" and "comment_like", with the
+// commenter or liker as "actor"), so they reuse its URL and secret; their rules are in comment-notifications.ts.
 
+import {
+  commentMessages,
+  type CommentNotificationType,
+  type CommentRecipient,
+  isCommentNotificationType,
+} from './comment-notifications.ts';
 import { localizedMessage, type SendResult, type NotificationMessage, withTapData } from './notification.ts';
 import { notificationText, notificationTexts } from './notification-texts.ts';
 import { timingSafeEqual } from './timing-safe-equal.ts';
@@ -17,6 +25,11 @@ export type NewMaterialRecipient = { user_id: string; author_name: string; item_
 export type NewMaterialDeps = {
   /** Calls new_material_recipients(type, item) with the service role. Throws on a database error. */
   recipients: (type: NewMaterialType, id: string) => Promise<NewMaterialRecipient[]>;
+  /**
+   * ARU-227: calls comment_notification_recipients(type, item, actor) with the service role. Throws on a database
+   * error. Optional, so a caller without it answers 400 to the comment types, as before.
+   */
+  commentRecipients?: (type: CommentNotificationType, id: string, actor: string | null) => Promise<CommentRecipient[]>;
   /** sendPushMessages() (push.ts, ARU-166) with the service-role client and fetch. */
   send: (messages: NotificationMessage[]) => Promise<SendResult>;
   log?: (line: string) => void;
@@ -62,30 +75,46 @@ export async function handleNewMaterialRequest(
   const given = request.headers.get('authorization') ?? '';
   if (!secret || !timingSafeEqual(given, `Bearer ${secret}`)) return new Response('Unauthorized', { status: 401 });
 
-  let body: { type?: unknown; id?: unknown } | null = null;
+  let body: { type?: unknown; id?: unknown; actor?: unknown } | null = null;
   try {
-    body = (await request.json()) as { type?: unknown; id?: unknown } | null;
+    body = (await request.json()) as { type?: unknown; id?: unknown; actor?: unknown } | null;
   } catch {
     body = null;
   }
   const type = body?.type;
   const id = body?.id;
-  if ((type !== 'blog' && type !== 'file') || typeof id !== 'string' || !UUID.test(id)) {
+  const actor = body?.actor ?? null;
+  // ARU-227: "comment" and "comment_like" carry who commented or liked; a like always needs it.
+  const comment = isCommentNotificationType(type) && !!deps.commentRecipients;
+  const actorOk = actor === null ? type !== 'comment_like' : typeof actor === 'string' && UUID.test(actor);
+  if (
+    (type !== 'blog' && type !== 'file' && !comment) ||
+    typeof id !== 'string' ||
+    !UUID.test(id) ||
+    (comment && !actorOk)
+  ) {
     deps.log?.('new-material: missing or malformed type or id');
     return json({ error: 'type must be "blog" or "file" and id a uuid' }, 400);
   }
 
-  let rows: NewMaterialRecipient[];
+  let messages: NotificationMessage[];
   try {
-    rows = await deps.recipients(type, id);
+    if (isCommentNotificationType(type)) {
+      // A tap opens the post the comment is on (its data is set per row).
+      messages = commentMessages(type, await deps.commentRecipients!(type, id, actor as string | null));
+    } else {
+      // ARU-198: a tap opens the Blog post (material_id) or the Knowledge base file's page (file_id).
+      messages = withTapData(
+        newMaterialMessages(type as NewMaterialType, await deps.recipients(type as NewMaterialType, id)),
+        type === 'blog' ? { material_id: id } : { file_id: id },
+      );
+    }
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     deps.log?.(`new-material: ${type} ${id}: recipient lookup failed: ${error}`);
     return json({ error }, 500);
   }
 
-  // ARU-198: a tap opens the Blog post (material_id) or the Knowledge base file's page (file_id).
-  const messages = withTapData(newMaterialMessages(type, rows), type === 'blog' ? { material_id: id } : { file_id: id });
   let result: SendResult = empty;
   if (messages.length) {
     try {

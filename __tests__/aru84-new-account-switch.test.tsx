@@ -32,7 +32,7 @@ beforeEach(() => {
 describe('notificationSwitchesFor', () => {
   it('teacher: New accounts next to the chat switches (Chat messages, then General chat since ARU-87)', () => {
     const labels = notificationSwitchesFor('teacher').map((s) => s.label);
-    expect(labels.slice(labels.indexOf('Chat messages'))).toEqual(['Chat messages', 'General chat', 'New materials', 'Meeting notes', 'New accounts']);
+    expect(labels.slice(labels.indexOf('Chat messages'))).toEqual(['Chat messages', 'General chat', 'New materials', 'Comments and likes', 'Meeting notes', 'New accounts']);
   });
 
   it.each(['mentor', 'student'] as const)('%s: never New accounts', (role) => {
@@ -47,7 +47,7 @@ describe('the Notifications page', () => {
     setStore(fakeStore('T', { notificationSettings: saved() }));
     await showPage();
     const labels = switches();
-    expect(labels.slice(labels.indexOf('Chat messages'))).toEqual(['Chat messages', 'General chat', 'New materials', 'Meeting notes', 'New accounts']);
+    expect(labels.slice(labels.indexOf('Chat messages'))).toEqual(['Chat messages', 'General chat', 'New materials', 'Comments and likes', 'Meeting notes', 'New accounts']);
     expect(screen.getByLabelText('New accounts').props.value).toBe(true);
   });
 

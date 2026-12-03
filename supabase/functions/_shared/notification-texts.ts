@@ -106,6 +106,18 @@ export const NOTIFICATION_TEXTS = {
     ru: 'Ждут проверки: {n}.',
     note: 'Daily homework reminder · to a mentor or the teacher at 18:00 their time, for any other number of homework waiting to be checked',
   },
+  // ARU-227: Blog comments. Both follow the Comments and likes switch; the post's title only, never a person's name
+  // and never the comment's text.
+  newComment: {
+    en: 'New comment on your post {title}',
+    ru: 'Новый комментарий к вашему посту {title}',
+    note: 'Comments and likes · to the post\'s author when someone else comments on their Blog post (push; names no person, no comment text)',
+  },
+  commentLiked: {
+    en: 'Your comment on {title} got a like',
+    ru: 'Ваш комментарий к посту {title} понравился',
+    note: 'Comments and likes · to the comment\'s author when someone likes their comment, once per person and comment (push; names no person)',
+  },
 } satisfies Record<string, Entry>;
 
 export type NotificationTextId = keyof typeof NOTIFICATION_TEXTS;

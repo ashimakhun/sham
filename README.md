@@ -437,6 +437,18 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    to `content_reports`, `report_content()`, `report_content_exists()` and `delete_content()`. Not in the realtime
    publication: comments reload when a post opens or is pulled to refresh. Changes no existing row and deletes
    nothing; no Edge Function changes).
+   After `0090` (ARU-224) run `0091_material_comment_likes.sql` (ARU-227: likes on Blog comments and the
+   **Comments and likes** pushes. Adds the table `material_comment_likes` (comment, user, time, workspace; one like
+   per user and comment) with RLS as `material_likes`: approved users of the workspace read every like, a user adds
+   only their own like and never on their own comment (`sham:comment_like_own`), removes only their own, and nobody
+   updates; a deleted comment or account takes its likes with it. Adds the switch `notify_comments` to
+   `notification_settings` (on for everyone) with `comments` in `set_notification()`; the service-role-only table
+   `material_comment_like_pushes` (which comment-like pushes were already queued, so unlike + like sends no second
+   one); `comment_notification_recipients()` (service role only); `queue_comment_notification()` and insert triggers
+   on `material_comments` and `material_comment_likes`. `workspace_of()` learns `comment_id`. Both new tables carry
+   the restrictive workspace policy and guard of 0059 and are not in the realtime publication. Changes no existing
+   row and deletes nothing. **Redeploy the Edge Function `new-material-notifications` after running it**, see
+   [Comments and likes](#comments-and-likes-aru-227); no new secret or Vault value).
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
    so with it on, new accounts could never be confirmed.
@@ -866,6 +878,33 @@ failed send is dropped, never retried.
    shows `200` with `{"recipients":…,"sent":…}`. A `401` means the two secrets differ.
 
 To change a Vault value later: `select vault.update_secret((select id from vault.secrets where name = 'new_material_notify_secret'), '<new>');`.
+
+#### Comments and likes (ARU-227)
+
+Two pushes behind one switch, **Comments and likes** (every role sees it, right after New materials, on by default):
+
+- When someone comments on a Blog post, the post's author gets "New comment on your post <post title>".
+- When someone likes a comment, the comment's author gets "Your comment on <post title> got a like", once per person
+  and comment: unliking and liking again sends nothing more.
+
+Neither names a person or carries the comment's text. Nobody gets one for their own comment or like, for a person
+they blocked, when the comment was deleted before sending, or when their account isn't Approved; a tap opens the
+post. After-insert triggers on `material_comments` and `material_comment_likes` (migration 0091) queue one `pg_net`
+POST `{"type": "comment" | "comment_like", "id": "<comment id>", "actor": "<who commented or liked>"}` to the same
+Edge Function as New materials, `new-material-notifications`, with the same Vault entries
+(`new_material_notify_url`, `new_material_notify_secret`). The function asks `comment_notification_recipients()`
+(service role only) who gets it at that moment and sends with kind `comments`. Editing a comment sends nothing.
+Commenting and liking never fail because of this; a failed send is dropped, never retried.
+
+1. Run `supabase/migrations/0091_material_comment_likes.sql` (after 0089 and 0090).
+2. Redeploy the function, so it knows the two new types (no new secret, no new Vault value):
+   ```bash
+   npx supabase functions deploy new-material-notifications --no-verify-jwt
+   ```
+3. Check: comment on someone else's Blog post, then
+   `select status_code, content from net._http_response order by created desc limit 5;` shows `200` with
+   `{"recipients":…,"sent":…}`. A `400` means the function wasn't redeployed yet (the old version only knows Blog
+   posts and PDFs).
 
 #### Meeting notes (ARU-151)
 
@@ -1304,6 +1343,9 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | Delete own comment (ARU-226) | ✓ | ✓ | ✓ |
 | Delete any comment on own Blog post (ARU-226; only while still a teacher or mentor) | | ✓ | ✓ |
 | Delete any comment in the workspace (ARU-226; also from Profile → Reports) | | | ✓ |
+| Like / unlike someone else's comment on a Blog post (ARU-227; once per comment; also a deleted account's comment) | ✓ | ✓ | ✓ |
+| Like own comment (ARU-227; the heart is not a button, and the database refuses it) | | | |
+| See the like count and who liked any comment they can see (ARU-227; **Liked by**, newest first) | ✓ | ✓ | ✓ |
 | Add / edit / delete own course feedback | if a listener and the course started | if a listener and the course started | |
 | Read course feedback and average | courses they can see (hidden: only if in it) | same | ✓ (all) |
 | See Knowledge base, open PDFs | ✓      | ✓                  | ✓       |
@@ -1337,6 +1379,8 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | Get "New account waiting for your approval" (ARU-84; **New accounts** on) |  |  | ✓ (every new sign-up, and every deactivated account that joins, ARU-181) |
 | Get "New homework to check" (ARU-89; **Homework submitted** on) | never | courses they own | courses they own |
 | Get "New blog post" / "New file in the knowledge base" (ARU-102; **New materials** on) | items they can see, not their own | items they can see, not their own | items they can see, not their own |
+| Get "New comment on your post" (ARU-227; **Comments and likes** on) | — (students write no posts) | comments by others on their own posts | comments by others on their own posts |
+| Get "Your comment … got a like" (ARU-227; **Comments and likes** on; once per person and comment) | likes by others on their own comments | likes by others on their own comments | likes by others on their own comments |
 | Get "New notes on a … meeting" (ARU-151; **Meeting notes** on) | courses they're in, not their own notes | courses they own or are in, not their own notes | all courses, not their own notes |
 | Get the daily homework reminder at 18:00 their time (ARU-199; **Daily homework reminder** on; only with something to report) | homework still to send | homework still to send + homework waiting to be checked (as their To check tab) | homework waiting to be checked (all courses) |
 | Turn Accountant on / off for a mentor (ARU-65) | |         | ✓       |

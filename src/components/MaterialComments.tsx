@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { CommentLikes } from '@/components/CommentLikes';
 import { ActionMenu, type MenuAction, MoreButton, openReport, useBlockAction } from '@/components/ContentMenu';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { MarkdownText } from '@/components/MarkdownText';
@@ -153,6 +154,7 @@ export function MaterialComments({ post }: { post: Material }) {
  * One comment (AC 1): the author, the date and time, "Edited <date and time>" once changed, and the formatted text.
  * Its ⋯ menu: Edit and Delete on my own comment; Delete, Report and Block for the post's author and the teacher on
  * someone else's; Report and Block for anyone else; only Delete (post's author, teacher) on a deleted account's.
+ * ARU-227: the like heart and count sit left of the ⋯ menu; a failed like shows in the card's error line.
  */
 function CommentCard({
   post,
@@ -168,6 +170,8 @@ function CommentCard({
   const { currentUser, getUser, deleteMaterialComment } = useStore();
   const { t, formatDateTime } = useI18n();
   const { busy, error, run } = useAction();
+  // ARU-227: liking has its own state, so the ⋯ menu stays while a like is saved.
+  const like = useAction();
   const blockAction = useBlockAction();
   const [open, setOpen] = useState(false);
   const own = canEditComment(currentUser, comment);
@@ -212,6 +216,8 @@ function CommentCard({
             <Text style={styles.muted}>{t('notes.edited', { when: formatDateTime(comment.updatedAt) })}</Text>
           ) : null}
         </View>
+        {/* ARU-227: the heart and like count, at the right of the author · date line. */}
+        <CommentLikes comment={comment} busy={like.busy} run={like.run} />
         {actions.length > 0 && !busy && (
           <>
             <MoreButton onPress={() => setOpen(true)} testID={`comment-menu-${comment.id}`} />
@@ -221,6 +227,7 @@ function CommentCard({
       </View>
       <MarkdownText source={comment.body} />
       <ErrorText error={error} />
+      <ErrorText error={like.error} />
     </Card>
   );
 }
