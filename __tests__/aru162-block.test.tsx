@@ -230,7 +230,8 @@ describe('AC 5: Blocked people', () => {
     expect(screen.getByTestId('blocked-M')).toBeTruthy();
     expect(screen.getByTestId('blocked-S2')).toBeTruthy();
     expect(screen.queryByTestId('blocked-gone')).toBeNull();
-    await fireEvent.press(within(screen.getByTestId('blocked-S2')).getByRole('button', { name: 'Unblock' }));
+    // ARU-233: the Unblock text action is labelled "Unblock <name>".
+    await fireEvent.press(within(screen.getByTestId('blocked-S2')).getByRole('button', { name: /^Unblock / }));
     expect(store.unblockUser).toHaveBeenCalledWith('S2');
   });
 });

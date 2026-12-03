@@ -3,7 +3,8 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 
-import { Card, EmptyState, RoleBadge, styles } from '@/components/ui';
+import { PersonRow } from '@/components/ListGroup';
+import { EmptyState, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { meetingAttendance } from '@/lib/attendance';
 import { isOpenForAttendance } from '@/lib/meetings';
@@ -85,20 +86,27 @@ export default function MeetingAttendanceScreen() {
           { heading: t('meetings.notMarked'), people: byName(notMarked) },
         ]
           .filter((g) => g.people.length > 0)
+          // ARU-233 AC 9 / 10: each group's heading above its light-list block (as on Manage roles); no role badge,
+          // a mentor gets a muted "Mentor" line (until ARU-236 colours names by role).
           .map((g) => (
-            <Card key={g.heading} style={{ gap: 10 }}>
+            <View key={g.heading} style={{ gap: 8 }}>
               <Text accessibilityRole="header" style={[styles.title, { fontSize: 15 }]}>
                 {g.heading}
               </Text>
-              {g.people.map((u) => (
-                <View key={u.id} style={styles.row}>
-                  <Text style={[styles.body, { flex: 1 }]} numberOfLines={1}>
-                    {u.name}
-                  </Text>
-                  <RoleBadge role={u.role} />
-                </View>
-              ))}
-            </Card>
+              <View>
+                {g.people.map((u, index) => (
+                  <PersonRow
+                    key={u.id}
+                    index={index}
+                    count={g.people.length}
+                    testID={`attendance-${u.id}`}
+                    name={u.name}
+                    accessibilityLabel={u.role === 'mentor' ? `${u.name}, ${t('role.mentor')}` : u.name}
+                    secondLine={u.role === 'mentor' ? <Text style={styles.muted}>{t('role.mentor')}</Text> : null}
+                  />
+                ))}
+              </View>
+            </View>
           ))
       )}
     </ScrollView>

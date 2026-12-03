@@ -948,6 +948,7 @@
   "block.profileRow": "Blocked people",
   "block.none": "You haven't blocked anyone.",
   "block.unblock": "Unblock",
+  "block.unblockLabel": "Unblock {name}",
   "signIn.displayName": "Display name",
   "signIn.displayNameHint": "Doesn't have to be your real name",
   "signIn.displayNamePlaceholder": "Dana S.",
