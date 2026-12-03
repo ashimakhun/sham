@@ -500,7 +500,7 @@
   "roles.acceptLabel": "Manage roles, Requests and Declined · screen reader label of the green check mark / Accept button",
   "roles.rejectLabel": "Manage roles, Requests · screen reader label of the red X",
   "roles.makeMentor": "Manage roles · button on a student, its confirmation title and button",
-  "roles.makeMentorMessage": "Manage roles · Make mentor confirmation message, {name} is the person's name",
+  "roles.makeMentorMessage": "Manage roles · Make mentor confirmation message, {name} is the person's name. Says what a mentor can do since ARU-223: own courses, and courses where the owner picks them as a homework checker",
   "roles.makeStudent": "Manage roles · button on a mentor, its confirmation title and button",
   "roles.makeStudentMessage": "Manage roles · Make student confirmation message, {name} is the person's name",
   "roles.ownsCourses_one": "Manage roles · error on Make student when the mentor owns courses, {titles} are course titles",
