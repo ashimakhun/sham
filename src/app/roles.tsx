@@ -3,7 +3,9 @@ import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Modal, Pressable, ScrollView, SectionList, View } from 'react-native';
 
-import { Button, EmptyState, ErrorText, RoleBadge, styles, ThemedSwitch } from '@/components/ui';
+import { ActionMenu, MoreButton, type MenuAction } from '@/components/ContentMenu';
+import { listGroupItemStyle, listRowStyle, PersonRow } from '@/components/ListGroup';
+import { Button, EmptyState, ErrorText, styles } from '@/components/ui';
 import type { TextId } from '@/i18n';
 import { useI18n } from '@/i18n/context';
 import { confirmAction, confirmDestructive } from '@/lib/confirm';
@@ -67,6 +69,9 @@ export default function RolesScreen() {
   const [invite, setInvite] = useState<WorkspaceInvite | null>(null);
   // ARU-169 AC 4: the reset code just made, kept only while its sheet is open (gone after Done).
   const [reset, setReset] = useState<{ user: User; username: string; code: ResetCode } | null>(null);
+  // ARU-230: the person whose ⋯ sheet is open, as they were when it opened (a refresh meanwhile doesn't change the
+  // items; the database refuses a stale change or treats a repeat as a no-op).
+  const [menuFor, setMenuFor] = useState<User | null>(null);
   useEffect(() => {
     if (!isTeacher) return;
     let live = true;
@@ -178,11 +183,32 @@ export default function RolesScreen() {
     });
   }
 
+  // ARU-230 AC 5 / AC 6: the ⋯ sheet's items for a student or a mentor, in this order (Cancel is added by the sheet).
+  function menuActions(user: User): MenuAction[] {
+    const reset: MenuAction = { key: 'reset-password', label: t('roles.resetPassword'), onPress: () => resetPassword(user) };
+    if (user.role === 'student') {
+      return [{ key: 'make-mentor', label: t('roles.makeMentor'), onPress: () => makeMentor(user) }, reset];
+    }
+    if (user.role === 'mentor') {
+      // AC 10: at once, without a confirmation, as the switch did (ARU-65); set_accountant() checks it.
+      const on = !!user.isAccountant;
+      return [
+        { key: 'make-student', label: t('roles.makeStudent'), onPress: () => makeStudent(user) },
+        on
+          ? { key: 'accountant-off', label: t('roles.accountantOff'), onPress: () => run(() => setAccountant(user.id, false)) }
+          : { key: 'accountant-on', label: t('roles.accountantOn'), onPress: () => run(() => setAccountant(user.id, true)) },
+        reset,
+      ];
+    }
+    return [];
+  }
+
   return (
     <>
       <SectionList
         style={styles.screen}
-        contentContainerStyle={styles.content}
+        // ARU-230 AC 1: no gap between rows (a section is one block); the spacing sits on the section headers.
+        contentContainerStyle={{ padding: 16 }}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         sections={sections}
@@ -209,13 +235,15 @@ export default function RolesScreen() {
           </View>
         }
         renderSectionHeader={({ section }) => (
-          <Text style={[styles.label, { marginTop: 8 }]}>{section.title.toUpperCase()}</Text>
+          <Text style={[styles.label, { marginTop: 20, marginBottom: 8 }]}>{section.title.toUpperCase()}</Text>
         )}
-        renderItem={({ item: row }) => {
+        renderItem={({ item: row, index, section }) => {
+          const count = section.data.length;
           if (row.kind === 'request') {
             const r = row.request;
+            // ARU-230 AC 14: the same block-and-divider style; content and actions as before (ARU-114).
             return (
-              <View testID={`request-${r.id}`} style={[styles.input, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+              <View testID={`request-${r.id}`} style={[listGroupItemStyle(index, count), listRowStyle, { paddingRight: 12 }]}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.body} numberOfLines={2}>
                     {r.name}
@@ -287,55 +315,48 @@ export default function RolesScreen() {
           }
           const item = row.user;
           const username = memberUsernames[item.id];
-          // ARU-169 AC 2: students and mentors only; the teacher's own row has none.
-          const resetButton = (
-            <Button
-              title={t('roles.resetPassword')}
-              variant="secondary"
-              disabled={busy}
-              accessibilityLabel={t('roles.resetPasswordLabel', { name: item.name })}
-              testID={`reset-password-${item.id}`}
-              onPress={() => resetPassword(item)}
-            />
-          );
-          return (
-            <View testID={`user-${item.id}`} style={[styles.input, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
-              <View style={{ flex: 1, gap: 4, alignItems: 'flex-start' }}>
-                <Text style={styles.body} numberOfLines={2}>
-                  {item.name}
-                </Text>
-                {/* ARU-169 AC 1: the username under the name; no line for an account without one. */}
+          const accountant = item.role === 'mentor' && !!item.isAccountant;
+          // ARU-230 AC 2–4: no role badge (the section gives the role). Second line: @username, and for a mentor with
+          // Accountant on " · Accountant" in the theme colour (alone when there is no username). A long @username is
+          // cut on its own; the Accountant mark is never cut (it moves to the next line instead).
+          const secondLine =
+            username || accountant ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline' }}>
                 {username ? (
-                  <Text style={styles.muted} numberOfLines={1} testID={`username-${item.id}`}>
+                  <Text style={[styles.muted, { flexShrink: 1 }]} numberOfLines={1} testID={`username-${item.id}`}>
                     {`@${username}`}
                   </Text>
                 ) : null}
-                <RoleBadge role={item.role} />
+                {accountant ? (
+                  <Text style={[styles.muted, { color: colors.primary }]} testID={`accountant-mark-${item.id}`}>
+                    {username ? ` · ${t('roles.accountant')}` : t('roles.accountant')}
+                  </Text>
+                ) : null}
               </View>
-              {/* The teacher's row has no action: nothing in the app makes anyone a teacher. */}
-              {item.role === 'student' && (
-                <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                  <Button title={t('roles.makeMentor')} variant="secondary" disabled={busy} onPress={() => makeMentor(item)} />
-                  {resetButton}
-                </View>
-              )}
-              {item.role === 'mentor' && (
-                <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                  <Button title={t('roles.makeStudent')} variant="secondary" disabled={busy} onPress={() => makeStudent(item)} />
-                  {/* ARU-65: the teacher turns Accountant on or off for a mentor (set_accountant() checks it). */}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={styles.muted}>{t('roles.accountant')}</Text>
-                    <ThemedSwitch
-                      accessibilityLabel={t('roles.accountantLabel', { name: item.name })}
-                      value={!!item.isAccountant}
-                      disabled={busy}
-                      onValueChange={(on) => run(() => setAccountant(item.id, on))}
-                    />
-                  </View>
-                  {resetButton}
-                </View>
-              )}
-            </View>
+            ) : null;
+          return (
+            <PersonRow
+              index={index}
+              count={count}
+              testID={`user-${item.id}`}
+              name={item.name}
+              secondLine={secondLine}
+              // AC 15: read as one: name, @username and, if on, Accountant.
+              accessibilityLabel={[item.name, username ? `@${username}` : null, accountant ? t('roles.accountant') : null]
+                .filter(Boolean)
+                .join(', ')}
+              // AC 4: the teacher's row has no action (nothing in the app makes anyone a teacher).
+              trailing={
+                item.role === 'teacher' ? null : (
+                  <MoreButton
+                    testID={`user-menu-${item.id}`}
+                    accessibilityLabel={t('roles.moreActionsLabel', { name: item.name })}
+                    disabled={busy}
+                    onPress={() => setMenuFor(item)}
+                  />
+                )
+              }
+            />
           );
         }}
         ListEmptyComponent={
@@ -345,6 +366,15 @@ export default function RolesScreen() {
             <EmptyState title={t('roles.empty')} />
           )
         }
+      />
+      {/* ARU-230 AC 5–11: the person's actions. An item closes the sheet first, then runs (so its confirmation isn't
+          a second modal over the sheet). */}
+      <ActionMenu
+        visible={!!menuFor}
+        title={menuFor?.name}
+        subtitle={menuFor && memberUsernames[menuFor.id] ? `@${memberUsernames[menuFor.id]}` : undefined}
+        actions={menuFor ? menuActions(menuFor) : []}
+        onClose={() => setMenuFor(null)}
       />
       {reset && (
         <ResetCodeSheet

@@ -54,8 +54,22 @@ export function useBlockAction() {
 /**
  * ARU-158: a small action sheet (Report, Delete; ARU-162 adds Block). The same on iOS, Android and web: a sheet at the
  * bottom over a dimmed backdrop; a tap outside or Cancel closes it. An action closes the sheet, then runs.
+ * ARU-230: an optional header (`title`, e.g. a person's name, and `subtitle`, e.g. their @username) above the items;
+ * it is not a button, so a tap on it does nothing.
  */
-export function ActionMenu({ visible, actions, onClose }: { visible: boolean; actions: MenuAction[]; onClose: () => void }) {
+export function ActionMenu({
+  visible,
+  actions,
+  onClose,
+  title,
+  subtitle,
+}: {
+  visible: boolean;
+  actions: MenuAction[];
+  onClose: () => void;
+  title?: string;
+  subtitle?: string;
+}) {
   const { t } = useI18n();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -67,6 +81,14 @@ export function ActionMenu({ visible, actions, onClose }: { visible: boolean; ac
         onPress={onClose}
       />
       <View style={menuStyles.sheet} testID="action-menu">
+        {title ? (
+          <View style={menuStyles.header} testID="action-menu-header">
+            <Text style={[styles.title, { textAlign: 'center' }]} accessibilityRole="header">
+              {title}
+            </Text>
+            {subtitle ? <Text style={[styles.muted, { textAlign: 'center' }]}>{subtitle}</Text> : null}
+          </View>
+        ) : null}
         {actions.map((a) => (
           <Pressable
             key={a.key}
@@ -93,17 +115,30 @@ export function ActionMenu({ visible, actions, onClose }: { visible: boolean; ac
   );
 }
 
-/** ARU-158 AC 1: the ⋯ button that opens the menu; nothing when there is no action (e.g. my own content). */
-export function MoreButton({ onPress, testID = 'content-menu' }: { onPress: () => void; testID?: string }) {
+/** ARU-158 AC 1: the ⋯ button that opens the menu; nothing when there is no action (e.g. my own content).
+ *  ARU-230: an optional label (e.g. "More actions for <name>") and `disabled` (dimmed, as the request icons). */
+export function MoreButton({
+  onPress,
+  testID = 'content-menu',
+  accessibilityLabel,
+  disabled,
+}: {
+  onPress: () => void;
+  testID?: string;
+  accessibilityLabel?: string;
+  disabled?: boolean;
+}) {
   const { t } = useI18n();
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={t('report.moreActions')}
+      accessibilityLabel={accessibilityLabel ?? t('report.moreActions')}
+      accessibilityState={disabled === undefined ? undefined : { disabled }}
+      disabled={disabled}
       hitSlop={8}
       onPress={onPress}
-      style={menuStyles.more}>
+      style={disabled ? [menuStyles.more, { opacity: 0.4 }] : menuStyles.more}>
       <Ionicons name="ellipsis-horizontal" size={22} color={colors.muted} accessibilityElementsHidden importantForAccessibility="no" />
     </Pressable>
   );
@@ -166,6 +201,13 @@ export const menuStyles = StyleSheet.create({
     borderColor: colors.border,
   },
   cancel: { borderBottomWidth: 0 },
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
   itemText: { ...styles.title, color: colors.primary },
   more: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
