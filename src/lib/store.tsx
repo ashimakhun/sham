@@ -49,6 +49,7 @@ import type {
   Course,
   CourseMember,
   CourseBilling,
+  HomeworkChecker,
   CourseMessage,
   CoursePayment,
   PaymentDue,
@@ -96,6 +97,9 @@ export type Store = {
   courses: Course[];
   /** Listeners the current user may see: all for teachers and mentors, own courses' for students. */
   courseMembers: CourseMember[];
+  /** ARU-223: homework checkers of the courses the user takes part in (owner or listener), every course's for the
+   *  teacher (RLS). Empty before 0088 runs. */
+  homeworkCheckers: HomeworkChecker[];
   /** Homework the current user is allowed to see, newest first. */
   visibleHomework: Homework[];
   /** Course meetings the current user may see (ARU-10): all for teachers and mentors, own courses' for students. */
@@ -227,14 +231,19 @@ export type Store = {
   addMaterial: (input: NewMaterial) => Promise<void>;
   /** Teachers and mentors only (also enforced by RLS). */
   addCourse: (input: NewCourse) => Promise<void>;
-  /** Teachers and mentors only (ARU-9). Makes `userId` (a teacher or mentor, not a listener) the course owner. */
+  /** The course's current owner or the teacher (ARU-9, ARU-223 AC 8). Makes `userId` (a teacher or mentor, not a
+   *  listener) the course owner. */
   changeCourseOwner: (courseId: string, userId: string) => Promise<void>;
   /** Teachers and mentors only. Adds all users in one insert: all of them or none. */
   addListeners: (courseId: string, userIds: string[]) => Promise<void>;
-  /** Teachers and mentors only. How many homework items removing this listener would delete. */
+  /** The course's owner or the teacher (ARU-223 AC 9). How many homework items removing this listener would delete. */
   countListenerHomework: (courseId: string, userId: string) => Promise<number>;
-  /** Teachers and mentors only. Deletes the listener's homework for the course (and photos), then the membership. */
+  /** The course's owner or the teacher (ARU-223 AC 9). Deletes the listener's homework for the course (and photos),
+   *  then the membership. */
   removeListener: (courseId: string, userId: string) => Promise<void>;
+  /** ARU-223 AC 1: the course's owner or the teacher makes a mentor listener a checker of the course's homework, or
+   *  stops it. Safe to retry. */
+  setHomeworkChecker: (courseId: string, userId: string, checks: boolean) => Promise<void>;
   /** Teacher only (ARU-85): deletes the course with everything in it. Homework photos first (checked that Storage
    *  really removed them), then the course and its rows in one transaction. A course that is already gone counts as
    *  deleted, so a retry finishes a half-done delete. Doesn't wait for the refetch, so the caller can navigate away
@@ -486,6 +495,7 @@ type DisciplineRow = {
   created_at: string;
 };
 type CourseMemberRow = { course_id: string; user_id: string; added_by: string | null; added_at: string };
+type HomeworkCheckerRow = { course_id: string; user_id: string };
 type MeetingRow = {
   id: string;
   course_id: string;
@@ -706,6 +716,8 @@ const toCourseMember = (r: CourseMemberRow): CourseMember => ({
   addedById: r.added_by,
   addedAt: r.added_at,
 });
+
+const toHomeworkChecker = (r: HomeworkCheckerRow): HomeworkChecker => ({ courseId: r.course_id, userId: r.user_id });
 
 const toMeeting = (r: MeetingRow): Meeting => ({
   id: r.id,
@@ -1074,6 +1086,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [materialFiles, setMaterialFiles] = useState<MaterialFile[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseMembers, setCourseMembers] = useState<CourseMember[]>([]);
+  const [homeworkCheckers, setHomeworkCheckers] = useState<HomeworkChecker[]>([]);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [assignments, setAssignments] = useState<HomeworkAssignment[]>([]);
   const [attendance, setAttendance] = useState<MeetingAttendance[]>([]);
@@ -1178,6 +1191,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setMaterialFiles([]);
         setCourses([]);
         setCourseMembers([]);
+        setHomeworkCheckers([]);
         setMeetings([]);
         setAssignments([]);
         setAttendance([]);
@@ -1243,7 +1257,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       // RLS returns nothing but the own profile to an account that isn't approved (ARU-43), so these all succeed
       // (empty) for it and the app shows the waiting screen.
-      const [profileRows, hw, mats, crs, members, mtgs, asgs, att, files, likes, fb, discs, listenerNotes, own, agreements, hwFiles, hwPdfs] = await Promise.all([
+      const [profileRows, hw, mats, crs, members, mtgs, asgs, att, files, likes, fb, discs, listenerNotes, own, agreements, hwFiles, hwPdfs, checkers] = await Promise.all([
         // '*' so the app keeps working if the access_status column (0021) isn't there yet.
         supabase.from('profiles').select('*').order('full_name'),
         supabase.from('homework').select('*').order('created_at', { ascending: false }),
@@ -1279,6 +1293,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // ARU-192: every homework's PDF (RLS: those of homework I can read). A failure (offline, or before 0084) gives
         // null here: no PDFs are shown.
         Promise.resolve(supabase.from('homework_pdfs').select('homework_id, path, name, size')).catch(() => null),
+        // ARU-223: the homework checkers of my courses (RLS). A failure (offline, or before 0088) gives null here and
+        // keeps what was known.
+        Promise.resolve(supabase.from('course_homework_checkers').select('course_id, user_id')).catch(() => null),
       ]);
       if (!current()) return;
       // ARU-165: only an account with a username has a recovery code: ask whether it is saved, before the data is
@@ -1338,6 +1355,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setMaterials(rows<MaterialRow>(mats).map(toMaterial));
       setCourses(rows<CourseRow>(crs).map(toCourse));
       setCourseMembers(rows<CourseMemberRow>(members).map(toCourseMember));
+      if (checkers && !checkers.error) {
+        setHomeworkCheckers(((checkers.data as HomeworkCheckerRow[] | null) ?? []).map(toHomeworkChecker));
+      }
       setMeetings(rows<MeetingRow>(mtgs).map(toMeeting));
       setAssignments(rows<AssignmentRow>(asgs).map(toAssignment));
       setAttendance(rows<AttendanceRow>(att).map(toAttendance));
@@ -1530,6 +1550,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // ARU-63: created and unhidden disciplines reach everyone; hiding reaches only the teacher (RLS).
       .on('postgres_changes', { event: '*', schema: 'public', table: 'disciplines' }, () => load().catch(() => {}))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'course_members' }, () => load().catch(() => {}))
+      // ARU-223 AC 10: becoming or no longer being a checker changes which homework RLS returns; those rows don't come
+      // through the homework feed on their own, so reload everything.
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'course_homework_checkers' }, () =>
+        load().catch(() => {}),
+      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'course_meetings' }, () => load().catch(() => {}))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'homework_assignments' }, () =>
         load().catch(() => {}),
@@ -1824,6 +1849,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     materialFiles: sortedMaterialFiles,
     courses: sortedCourses,
     courseMembers,
+    homeworkCheckers,
     visibleHomework,
     meetings,
     assignments,
@@ -2384,6 +2410,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // 3. Homework and membership in one transaction. If this fails after step 2, the listener stays with
       //    their homework minus photos, and tapping "Remove" again finishes the job.
       check(await supabase.rpc('remove_listener', { course: courseId, member: userId }));
+      await load();
+    },
+    setHomeworkChecker: async (courseId, userId, checks) => {
+      requireRole('teacher', 'mentor');
+      check(await supabase.rpc('set_homework_checker', { course: courseId, member: userId, checks }));
       await load();
     },
     deleteCourse: async (courseId) => {

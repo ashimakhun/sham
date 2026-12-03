@@ -18,10 +18,17 @@ export default function ChangeOwnerScreen() {
   const { busy, error, run } = useAction();
 
   const course = getCourse(id);
-  if (currentUser && !canChangeOwner(currentUser.role)) {
-    return <EmptyState title={t('courses.notAllowed')} hint={t('courses.ownerNotAllowedHint')} />;
-  }
   if (!course) return <EmptyState title={t('courses.notFound')} />;
+  // ARU-223 AC 8: the course's current owner or the teacher.
+  if (currentUser && !canChangeOwner(currentUser, course)) {
+    const staff = currentUser.role === 'teacher' || currentUser.role === 'mentor';
+    return (
+      <EmptyState
+        title={t('courses.notAllowed')}
+        hint={t(staff ? 'courses.ownerOwnerOnlyHint' : 'courses.ownerNotAllowedHint')}
+      />
+    );
+  }
 
   const courseId = course.id;
   const listenerIds = new Set(courseMembers.filter((m) => m.courseId === courseId).map((m) => m.userId));
