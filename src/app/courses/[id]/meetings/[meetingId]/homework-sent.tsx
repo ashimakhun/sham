@@ -14,26 +14,27 @@ import {
   remindMissingHomework,
   splitListeners,
 } from '@/lib/homeworkSent';
-import { canSeeAttendance, canSeeMeetings } from '@/lib/roles';
+import { canSeeHomeworkSent, canSeeMeetings } from '@/lib/roles';
 import { useStore } from '@/lib/store';
 import { colors, formatDateTime } from '@/lib/theme';
 
 /**
  * ARU-193: who sent a meeting's homework and who didn't, with one push reminder to everyone who didn't (at most once
- * every 24 hours per homework). For the teacher, the course owner and mentors who don't listen to the course (the
- * attendance rule); the database checks the same rule (0083). Loaded each time the screen opens or gets focus and
+ * every 24 hours per homework). For the teacher, the course owner and the course's homework checkers (ARU-224); the
+ * database checks the same rule (0090). A checker is a listener too: they are listed like everyone else, but a
+ * reminder never goes to the person who sends it. Loaded each time the screen opens or gets focus and
  * after a reminder; it doesn't update live while open (AC 3).
  */
 export default function HomeworkSentScreen() {
   const { id: courseId, meetingId } = useLocalSearchParams<{ id: string; meetingId: string }>();
-  const { currentUser, courseMembers, getCourse, meetings, assignments } = useStore();
+  const { currentUser, courseMembers, getCourse, meetings, assignments, homeworkCheckers } = useStore();
   const { t, lang } = useI18n();
 
   const course = getCourse(courseId);
   const meeting = meetings.find((m) => m.id === meetingId && m.courseId === courseId);
   const assignment = meeting?.status === 'completed' ? assignments.find((a) => a.meetingId === meeting.id) : undefined;
   const allowed =
-    !!course && canSeeMeetings(currentUser, course, courseMembers) && canSeeAttendance(currentUser, course, courseMembers);
+    !!course && canSeeMeetings(currentUser, course, courseMembers) && canSeeHomeworkSent(currentUser, course, homeworkCheckers);
   const assignmentId = allowed ? assignment?.id : undefined;
 
   const [data, setData] = useState<HomeworkSentData | null>(null);
@@ -146,6 +147,9 @@ export default function HomeworkSentScreen() {
 
   const { missing, sent } = splitListeners(data.listeners);
   const sentText = reminderSentText(lang, data.reminder);
+  // ARU-224: a checker is a listener too and may be in the list themselves; a reminder never goes to its sender, so
+  // the button counts (and is offered for) the others only. The server counts the same way (0090).
+  const remindable = missing.filter((l) => l.userId !== currentUser?.id).length;
 
   return (
     <ScrollView
@@ -182,12 +186,14 @@ export default function HomeworkSentScreen() {
                 ))}
                 <ErrorText error={sendError} />
                 {data.reminder.canRemind ? (
-                  <Button
-                    testID="homework-sent-remind"
-                    title={sending ? t('homeworkSent.sending') : t('homeworkSent.remindAll', { n: missing.length })}
-                    disabled={sending || loading}
-                    onPress={() => remind(missing.length)}
-                  />
+                  remindable > 0 ? (
+                    <Button
+                      testID="homework-sent-remind"
+                      title={sending ? t('homeworkSent.sending') : t('homeworkSent.remindAll', { n: remindable })}
+                      disabled={sending || loading}
+                      onPress={() => remind(remindable)}
+                    />
+                  ) : null
                 ) : sentText ? (
                   // AC 6: instead of the button, for everyone who opens the screen.
                   <Text style={styles.muted} testID="homework-sent-reminder">

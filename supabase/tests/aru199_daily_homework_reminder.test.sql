@@ -17,7 +17,9 @@
 --   XS: XC1 (not checked)                                                         -> XS still has 4 to send
 -- plus the seed's old homework of S1 with no assignment: one not checked in A, one checked in A, one not checked in B.
 -- Not checked, by course: A 4 (one of them M2's own), B 5, C 2; W2: 1.
---   to check: T 11 · N (owns B, C) 11 · K (listener of B) 11 · M (not in B) 6 · M2 (not in B, own excluded) 5 · XT 1.
+--   to check (ARU-224, migration 0090: a mentor counts only the courses they check, or own when the course has no
+--   checkers; no checkers here): T 11 · N (owns B, C) 7 · M (owns A) 4 · K and M2 (own and check nothing) 0 · XT 1.
+--   Before ARU-224 every mentor counted all of the workspace's homework: N 11, K 11, M 6, M2 5.
 -- Time zones: S2 Europe/Moscow, N America/New_York, K Pacific/Kiritimati (+14), XS Pacific/Pago_Pago (-11),
 -- M a bad stored name; everyone else null (Asia/Almaty).
 select t.seed();
@@ -215,7 +217,7 @@ select t.eq(pg_temp.almaty('2026-03-10 17:45'), '', 'AC1 17:45 local: nobody');
 select t.eq(pg_temp.almaty('2026-03-10 17:59:59'), '', 'AC1 17:59:59 local: nobody');
 select t.eq(pg_temp.almaty('2026-03-10 18:15'), '', 'AC1 18:15 local: nobody (the window is 18:00–18:14)');
 select t.eq((select count(*) from daily_homework_reminders), 0::bigint, 'AC5 runs that send nothing record nothing');
-select t.eq(pg_temp.almaty('2026-03-10 18:00'), 'Max 0/6, Mo 4/5, Sam 3/0, Tess 0/11, Xena 0/1',
+select t.eq(pg_temp.almaty('2026-03-10 18:00'), 'Max 0/4, Mo 4/0, Sam 3/0, Tess 0/11, Xena 0/1',
   'AC1-3 18:00 Almaty: the Almaty accounts with their counts (see the header); Max''s bad zone name counts as Almaty');
 -- Why each of the others is missing from that run.
 select t.eq((select count(*) from daily_homework_reminders), 5::bigint, 'AC5 only the five accounts that were sent are recorded');
@@ -235,7 +237,7 @@ select t.eq(pg_temp.almaty('2026-03-10 18:05'), '', 'AC1 a second run in the sam
 select t.eq(pg_temp.almaty('2026-03-10 18:14:59'), '', 'AC1 a third run at 18:14:59: nobody');
 select t.eq(pg_temp.almaty('2026-03-10 21:00'), '', 'AC1 later that evening: nobody');
 select t.eq(pg_temp.almaty('2026-03-11 17:59'), '', 'AC1 the next day before 18:00: nobody');
-select t.eq(pg_temp.almaty('2026-03-11 18:00'), 'Max 0/6, Mo 4/5, Sam 3/0, Tess 0/11, Xena 0/1', 'AC1 the next day at 18:00: one push each again');
+select t.eq(pg_temp.almaty('2026-03-11 18:00'), 'Max 0/4, Mo 4/0, Sam 3/0, Tess 0/11, Xena 0/1', 'AC1 the next day at 18:00: one push each again');
 select t.eq(pg_temp.almaty('2026-03-11 18:10'), '', 'AC1 and again only once that day');
 select t.eq((select count(*) || ' ' || min(local_day) from daily_homework_reminders), '5 2026-03-11',
   'AC1 one row per account, moved on to the new local day');
@@ -251,7 +253,7 @@ create table t.overlap (n bigint);
 \setenv PGPORT :PORT
 \setenv PGUSER :USER
 begin;
-select t.eq(pg_temp.almaty('2026-03-12 18:00'), 'Max 0/6, Mo 4/5, Sam 3/0, Tess 0/11, Xena 0/1', 'AC1 overlap: the first run gets the five (not committed yet)');
+select t.eq(pg_temp.almaty('2026-03-12 18:00'), 'Max 0/4, Mo 4/0, Sam 3/0, Tess 0/11, Xena 0/1', 'AC1 overlap: the first run gets the five (not committed yet)');
 \! psql -X -q -c "insert into t.overlap select count(*) from public.claim_daily_homework_reminders(timestamp '2026-03-12 18:00' at time zone 'Asia/Almaty')" >/dev/null 2>&1 &
 do $$
 declare waiting boolean := false;
@@ -281,12 +283,12 @@ select t.eq((select count(*) || ' ' || min(local_day) || ' ' || max(local_day) f
 select pg_temp.forget();
 select t.eq(pg_temp.run(pg_temp.at('Europe/Moscow', '2026-03-10 18:00')), 'Sue 6/0',
   'AC1 18:00 Moscow: only the account in Moscow (5 in A + 1 in the completed course C; overdue and future due dates count)');
-select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-10 18:00')), 'Nina 0/11', 'AC1 18:00 New York: only the account in New York');
+select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-10 18:00')), 'Nina 0/7', 'AC1 18:00 New York: only the account in New York');
 select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-10 18:10')), '', 'AC1 New York again that day: nobody');
 
 -- Across the date line: Kiritimati (UTC+14) and Pago Pago (UTC-11) have the same clock time a day apart.
 select pg_temp.forget();
-select t.eq(pg_temp.run(pg_temp.at('Pacific/Kiritimati', '2026-03-10 18:00')), 'Kim 5/11',
+select t.eq(pg_temp.run(pg_temp.at('Pacific/Kiritimati', '2026-03-10 18:00')), 'Kim 5/0',
   'date line: 18:00 on 10 March in Kiritimati: Kim (5 to send in the hidden course she listens to, 11 to check)');
 select t.eq(pg_temp.at('Pacific/Kiritimati', '2026-03-10 18:00')::text, (timestamptz '2026-03-10 04:00+00')::text,
   'date line: that moment is 04:00 UTC on the same date');
@@ -296,22 +298,22 @@ select t.eq(pg_temp.at('Pacific/Pago_Pago', '2026-03-10 18:00')::text, (timestam
 select t.eq(pg_temp.day_of('XS')::text || ' ' || pg_temp.day_of('K')::text, '2026-03-10 2026-03-10',
   'date line: both are recorded for 10 March, their own local day (not the UTC date)');
 select t.eq(pg_temp.run(pg_temp.at('Pacific/Pago_Pago', '2026-03-11 18:00')) || ' / ' || pg_temp.run(pg_temp.at('Pacific/Kiritimati', '2026-03-12 18:00')),
-  'Xia 4/0 / Kim 5/11', 'date line: and each again on their next local day');
+  'Xia 4/0 / Kim 5/0', 'date line: and each again on their next local day');
 -- Travelling west across the date line, the same calendar day comes round again: no second push for it.
 select pg_temp.forget();
-select t.eq(pg_temp.run(pg_temp.at('Pacific/Kiritimati', '2026-03-10 18:00')), 'Kim 5/11', 'travel: Kim gets 10 March''s push in Kiritimati');
+select t.eq(pg_temp.run(pg_temp.at('Pacific/Kiritimati', '2026-03-10 18:00')), 'Kim 5/0', 'travel: Kim gets 10 March''s push in Kiritimati');
 set session_replication_role = replica;
 update profiles set time_zone = 'Pacific/Pago_Pago' where id = t.x('K');
 set session_replication_role = origin;
 select t.eq(pg_temp.run(pg_temp.at('Pacific/Pago_Pago', '2026-03-09 18:00')), 'Xia 4/0',
   'travel: an hour later it is 18:00 on 9 March in Pago Pago: Xia, who lives there, but no second push for Kim');
 select t.eq(pg_temp.run(pg_temp.at('Pacific/Pago_Pago', '2026-03-10 18:00')), 'Xia 4/0', 'travel: 10 March in Pago Pago: Xia, but not Kim (she already had 10 March''s)');
-select t.eq(pg_temp.run(pg_temp.at('Pacific/Pago_Pago', '2026-03-11 18:00')), 'Kim 5/11, Xia 4/0', 'travel: 11 March in Pago Pago: both');
+select t.eq(pg_temp.run(pg_temp.at('Pacific/Pago_Pago', '2026-03-11 18:00')), 'Kim 5/0, Xia 4/0', 'travel: 11 March in Pago Pago: both');
 -- Travelling east: the new zone's next 18:00 is a new local day, so the reminder just moves (AC 7).
 set session_replication_role = replica;
 update profiles set time_zone = 'Asia/Almaty' where id = t.x('K');
 set session_replication_role = origin;
-select t.eq(pg_temp.almaty('2026-03-12 18:00'), 'Kim 5/11, Max 0/6, Mo 4/5, Sam 3/0, Tess 0/11, Xena 0/1',
+select t.eq(pg_temp.almaty('2026-03-12 18:00'), 'Kim 5/0, Max 0/4, Mo 4/0, Sam 3/0, Tess 0/11, Xena 0/1',
   'AC7 after a move to Almaty the reminder comes at Almaty''s 18:00');
 set session_replication_role = replica;
 update profiles set time_zone = 'Pacific/Kiritimati' where id = t.x('K');
@@ -321,21 +323,21 @@ set session_replication_role = origin;
 select pg_temp.forget();
 select t.eq(pg_temp.at('America/New_York', '2026-03-08 18:00') - pg_temp.at('America/New_York', '2026-03-07 18:00'), interval '23 hours',
   'DST: 18:00 on the spring change day is 23 hours after the day before''s');
-select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-07 18:00')), 'Nina 0/11', 'DST spring: the day before, at 18:00');
+select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-07 18:00')), 'Nina 0/7', 'DST spring: the day before, at 18:00');
 select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-07 18:00') + interval '24 hours'), '',
   'DST spring: 24 hours later it is 19:00 on the change day: nobody (not sent by yesterday''s offset)');
-select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-07 18:00') + interval '23 hours'), 'Nina 0/11',
+select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-07 18:00') + interval '23 hours'), 'Nina 0/7',
   'DST spring: 23 hours later it is 18:00 on the change day: one push');
 select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-08 18:14')), '', 'DST spring: and only one that day');
-select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-09 18:00')), 'Nina 0/11', 'DST spring: the day after, at 18:00 again');
+select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-09 18:00')), 'Nina 0/7', 'DST spring: the day after, at 18:00 again');
 select t.eq(pg_temp.at('America/New_York', '2026-11-01 18:00') - pg_temp.at('America/New_York', '2026-10-31 18:00'), interval '25 hours',
   'DST: 18:00 on the autumn change day is 25 hours after the day before''s');
-select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-10-31 18:00')), 'Nina 0/11', 'DST autumn: the day before, at 18:00');
+select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-10-31 18:00')), 'Nina 0/7', 'DST autumn: the day before, at 18:00');
 select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-10-31 18:00') + interval '24 hours'), '',
   'DST autumn: 24 hours later it is 17:00 on the change day: nobody');
-select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-10-31 18:00') + interval '25 hours'), 'Nina 0/11',
+select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-10-31 18:00') + interval '25 hours'), 'Nina 0/7',
   'DST autumn: 25 hours later it is 18:00 on the change day: one push');
-select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-11-02 18:00')), 'Nina 0/11', 'DST autumn: the day after, at 18:00 again');
+select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-11-02 18:00')), 'Nina 0/7', 'DST autumn: the day after, at 18:00 again');
 -- A whole change day, run every 15 minutes as the job does: exactly one push for New York, and one for everyone else.
 select pg_temp.forget();
 select t.eq((select (count(*) filter (where r like '%Nina%')) || ' ' || (count(*) filter (where r <> '')) || ' '
@@ -354,13 +356,13 @@ select t.eq((select (count(*) filter (where r like '%Nina%')) || ' ' || (count(*
 select pg_temp.forget();
 select t.eq((select time_zone from profiles where id = t.id('M')), 'Mars/Base', 'zone: Max''s stored name is one the server doesn''t know');
 select t.ok((select time_zone is null from profiles where id = t.id('T')), 'zone: Tess has no time zone saved');
-select t.eq(pg_temp.almaty('2026-03-10 18:00'), 'Max 0/6, Mo 4/5, Sam 3/0, Tess 0/11, Xena 0/1',
+select t.eq(pg_temp.almaty('2026-03-10 18:00'), 'Max 0/4, Mo 4/0, Sam 3/0, Tess 0/11, Xena 0/1',
   'zone: both get theirs at 18:00 Almaty, and the others in the batch still get theirs');
 set session_replication_role = replica;
 update profiles set time_zone = 'EUROPE/moscow ' where id = t.id('M2');
 update profiles set time_zone = 'asia/almaty; drop table profiles' where id = t.id('S1');
 set session_replication_role = origin;
-select t.eq(pg_temp.almaty('2026-03-11 18:00'), 'Max 0/6, Mo 4/5, Sam 3/0, Tess 0/11, Xena 0/1',
+select t.eq(pg_temp.almaty('2026-03-11 18:00'), 'Max 0/4, Mo 4/0, Sam 3/0, Tess 0/11, Xena 0/1',
   'zone: a misspelt name and a name with SQL in it are also just Almaty');
 set session_replication_role = replica;
 update profiles set time_zone = null where id in (t.id('M2'), t.id('S1'));
@@ -376,7 +378,7 @@ select t.eq((select notify_daily_homework::text || ' ' || notify_homework_due::t
 select t.eq(pg_temp.err($$select set_notification('daily_homeworks', false)$$), '22023 | sham:notification_kind_unknown', 'AC6 an unknown kind is still refused');
 select t.eq(pg_temp.err($$select set_notification('daily_homework', null)$$), '22023 | sham:choose_on_off', 'AC6 on or off must be given');
 reset role;
-select t.eq(pg_temp.almaty('2026-03-10 18:00'), 'Max 0/6, Mo 4/5, Tess 0/11, Xena 0/1', 'AC6 off before 18:00: no push for S1 that day');
+select t.eq(pg_temp.almaty('2026-03-10 18:00'), 'Max 0/4, Mo 4/0, Tess 0/11, Xena 0/1', 'AC6 off before 18:00: no push for S1 that day');
 select t.ok(pg_temp.day_of('S1') is null, 'AC6 and nothing recorded for S1');
 select pg_temp.login('S1');
 select t.lives($$select set_notification('daily_homework', true)$$, 'AC6 S1 turns it back on at 18:05');
@@ -387,7 +389,7 @@ select pg_temp.login('M2');
 select set_notification(k, false) from unnest(array['meeting_started', 'new_homework', 'homework_due', 'homework_reviewed',
   'photo_deletion', 'homework_submitted', 'chat_message', 'general_chat', 'new_material', 'meeting_notes']) k;
 reset role;
-select t.eq(pg_temp.almaty('2026-03-11 18:00'), 'Max 0/6, Mo 4/5, Sam 3/0, Tess 0/11, Xena 0/1', 'AC6 every other switch off: M2 still gets the daily reminder');
+select t.eq(pg_temp.almaty('2026-03-11 18:00'), 'Max 0/4, Mo 4/0, Sam 3/0, Tess 0/11, Xena 0/1', 'AC6 every other switch off: M2 still gets the daily reminder');
 select pg_temp.login('P');
 select t.eq(pg_temp.err($$select set_notification('daily_homework', false)$$), '42501 | sham:notifications_not_accepted', 'AC6 a Pending account can''t set the switch');
 reset role;
@@ -401,28 +403,28 @@ insert into homework (id, student_id, course_id, title, status, assignment_id, w
   (t.x('S1A4'), t.id('S1'), t.id('A'), 'S1 A4', 'submitted', t.assignment(t.id('A'), 4), pg_temp.w1());
 update homework set status = 'checked', checked_by = t.id('M') where id = t.x('S1A1');
 set session_replication_role = origin;
-select t.eq(pg_temp.almaty('2026-03-10 18:00'), 'Max 0/6, Mo 4/5, Sam 2/0, Tess 0/11, Xena 0/1',
-  'AC8 sent at 17:59: one fewer to send for S1; one new to check and one checked: the checkers'' counts stay');
+select t.eq(pg_temp.almaty('2026-03-10 18:00'), 'Max 0/4, Mo 4/0, Sam 2/0, Tess 0/11, Xena 0/1',
+  'AC8 sent at 17:59: one fewer to send for S1; one new to check and one checked: the owner''s and the teacher''s counts stay');
 set session_replication_role = replica;
 update homework set status = 'checked', checked_by = t.id('M') where id in (t.x('S1A3'), t.x('S1A4'), t.id('HW_A1'));
 set session_replication_role = origin;
-select t.eq(pg_temp.almaty('2026-03-11 18:00'), 'Max 0/3, Mo 4/2, Sam 2/0, Tess 0/8, Xena 0/1',
-  'AC8 three more checked: every checker''s count drops by three (M2''s own homework is the one left in A)');
+select t.eq(pg_temp.almaty('2026-03-11 18:00'), 'Max 0/1, Mo 4/0, Sam 2/0, Tess 0/8, Xena 0/1',
+  'AC8 three more checked: the owner''s and the teacher''s counts drop by three (M2''s homework is the one left in A; M2 never counts their own)');
 -- A listener removed from a course: its assignments stop counting. A removed mentor listener of a hidden course
 -- stops seeing its homework.
 set session_replication_role = replica;
 delete from course_members where course_id = t.id('B') and user_id in (t.id('S1'), t.x('K'));
 set session_replication_role = origin;
-select t.eq(pg_temp.almaty('2026-03-12 18:00'), 'Max 0/3, Mo 4/2, Sam 1/0, Tess 0/8, Xena 0/1', 'AC2 S1 removed from B: B''s assignment no longer counts');
-select t.eq(pg_temp.run(pg_temp.at('Pacific/Kiritimati', '2026-03-12 18:00')), 'Kim 0/3',
-  'AC2/AC3 K removed from the hidden course B: nothing to send, and B''s homework is no longer hers to check');
+select t.eq(pg_temp.almaty('2026-03-12 18:00'), 'Max 0/1, Mo 4/0, Sam 1/0, Tess 0/8, Xena 0/1', 'AC2 S1 removed from B: B''s assignment no longer counts');
+select t.eq(pg_temp.run(pg_temp.at('Pacific/Kiritimati', '2026-03-12 18:00')), '',
+  'AC2/AC3 K removed from the hidden course B: nothing to send and (ARU-224: she owns and checks no course) nothing to check, so no push');
 -- The hidden course's own homework: counted for its owner and the teacher only.
-select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-12 18:00')), 'Nina 0/8', 'AC3 the hidden course''s owner still counts its 5');
+select t.eq(pg_temp.run(pg_temp.at('America/New_York', '2026-03-12 18:00')), 'Nina 0/7', 'AC3 the hidden course''s owner still counts its 5 (and the 2 of the completed course she owns)');
 -- The teacher never has a "to send" line and a student never has a "to check" line, whatever the data says.
 set session_replication_role = replica;
 insert into course_members (course_id, user_id, added_by, workspace_id) values (t.id('A'), t.id('T'), t.id('M'), pg_temp.w1());
 set session_replication_role = origin;
-select t.eq(pg_temp.almaty('2026-03-13 18:00'), 'Max 0/3, Mo 4/2, Sam 1/0, Tess 0/8, Xena 0/1',
+select t.eq(pg_temp.almaty('2026-03-13 18:00'), 'Max 0/1, Mo 4/0, Sam 1/0, Tess 0/8, Xena 0/1',
   'AC2 the teacher has no "to send" count even with a listener row; AC3 students have no "to check" count');
 set session_replication_role = replica;
 delete from course_members where user_id = t.id('T');

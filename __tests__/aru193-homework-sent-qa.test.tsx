@@ -113,7 +113,7 @@ describe('AC 11: refusals', () => {
       // English shows the server's own message (ARU-111), which is the catalog's db.* text.
       error: { message: en['db.homework_reminder_not_allowed'], code: '42501', hint: 'sham:homework_reminder_not_allowed' },
     };
-    await show('N');
+    await show('M'); // ARU-224: the owner opens the screen (before: N, a mentor outside the course)
     await fireEvent.press(await screen.findByTestId('homework-sent-remind'));
     expect(await screen.findByText(en['db.homework_reminder_not_allowed'])).toBeTruthy();
     expect(calls('remind_missing_homework')).toBe(1);
@@ -155,7 +155,7 @@ describe('texts', () => {
   });
 
   it('every new text has Russian and a translator\'s note, and no Russian text is left in English', () => {
-    expect(added.length).toBe(26);
+    expect(added.length).toBe(27); // 26 + db.homework_reminder_checkers_only (ARU-224)
     for (const k of added) {
       expect([k, typeof R[k]]).toEqual([k, 'string']);
       expect([k, /[а-яё]/i.test(R[k])]).toEqual([k, true]);

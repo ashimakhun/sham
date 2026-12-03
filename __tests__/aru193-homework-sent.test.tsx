@@ -133,7 +133,8 @@ describe('AC 1: the line on the tile', () => {
     await render(<CourseDetailScreen />);
   };
 
-  it.each(['T', 'M', 'N'] as const)('%s (teacher / owner / mentor outside the course): a link that keeps the count as its label', async (who) => {
+  // ARU-224: a mentor outside the course (N) no longer gets the link; that case moved to aru224-homework-checkers-part-2.
+  it.each(['T', 'M'] as const)('%s (teacher / owner): a link that keeps the count as its label', async (who) => {
     await showCourse(who);
     const line = screen.getByTestId('homework-sent-C');
     expect(line.props.accessibilityRole).toBe('link');
@@ -236,7 +237,7 @@ describe('AC 4: empty states', () => {
 
 describe('AC 5: remind everyone who didn\'t send', () => {
   it('the button shows the number, asks to confirm with it, sends, reloads and shows when it was sent', async () => {
-    await showScreen('N');
+    await showScreen('M'); // ARU-224: the owner (before: N, a mentor outside the course)
     const button = await screen.findByTestId('homework-sent-remind');
     expect(within(button).getByText("Remind all who didn't send (3)")).toBeTruthy();
     // The server records the reminder; the reload after sending then finds it.
@@ -350,7 +351,7 @@ describe('AC 6: once a day', () => {
 describe('AC 10: who may open the screen', () => {
   it.each(['S1', 'M2'] as const)('%s (a listener) sees the refusal and nothing is asked from the server', async (who) => {
     await showScreen(who);
-    expect(screen.getByText(/^Only the course owner, the teacher and mentors who aren't listeners/)).toBeTruthy();
+    expect(screen.getByText(/^Only the course owner, its homework checkers and the teacher/)).toBeTruthy(); // ARU-224
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
@@ -363,7 +364,7 @@ describe('AC 10: who may open the screen', () => {
   it('the server giving no rows (not allowed there) shows no names and no button', async () => {
     db.list = [];
     db.status = [];
-    await showScreen('N');
+    await showScreen('M'); // ARU-224: the owner (before: N, a mentor outside the course)
     expect(await screen.findByText('This course has no listeners yet.')).toBeTruthy();
     expect(screen.queryByTestId('homework-sent-remind')).toBeNull();
   });
