@@ -45,9 +45,16 @@ Checks, used below: `npm ci`, then `npm run typecheck`, `npx expo lint`, `npm te
 
 Finally remove `agent:working`.
 
+## Every run works through the whole queue
+Every run (started by a person, by Linear or by the schedule) keeps going until nothing is left. When an issue is finished (moved to Ready for QA, Requirements ready or Needs Clarification, and `agent:working` removed), list **Ready for Dev** again and choose the next issue with the same order ("Choosing the issue"). Repeat until nothing is left that you can take, then give one summary of everything done in the run.
+- Each issue still gets its own lock, branch, commits, PR (or fix on its story's PR) and Linear comment, exactly as in A and B.
+- Start each issue from a clean working tree on a fresh branch from the latest `origin/main` (or the story's open PR branch for a bug, or the blocker's open PR branch when the story builds on unmerged work).
+- If an issue needs a person's decision (for example its older tests must change and nobody has said who updates them), ask once when someone can answer and carry on with the answer. If nobody can answer (an unattended run), leave the issue with a comment saying what is needed, remove `agent:working`, and move on to the next one.
+- Stop early only when an issue can't be finished and leaving it would break the next one (for example a story the next issue builds on), and say so in the summary.
+
 ## Rules
 - Never merge a PR; a person merges after QA passes.
 - Never push to main.
 - Never change or delete a QA test to make it pass.
-- One bug or one story per run.
+- Work through the whole queue in every run, one issue at a time (see above).
 - If a story's requirements are contradictory or impossible, comment the problem, move it to **Needs Clarification**, and stop.
