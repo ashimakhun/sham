@@ -274,7 +274,13 @@ export type MeetingListenerNote = {
 };
 
 /** A listener's self-reported attendance of a Completed meeting (ARU-33). */
-export type MeetingAttendance = { meetingId: string; userId: string; markedAt: string };
+export type MeetingAttendance = {
+  meetingId: string;
+  userId: string;
+  markedAt: string;
+  /** ARU-235: the answer; false = "didn't attend". Missing (before 0092 there is no column): attended. */
+  attended?: boolean;
+};
 
 /** A like on a Blog post (ARU-52): one per user and post. */
 export type MaterialLike = { materialId: string; userId: string; createdAt: string };
