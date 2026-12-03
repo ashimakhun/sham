@@ -33,15 +33,15 @@ const mat = (id: string, teacherId: string, createdAt: string, link?: string): M
 beforeEach(() => jest.clearAllMocks());
 
 describe('New material (AC 2 / AC 10 / edge cases)', () => {
-  it('AC10: while sharing, the button says "Sharing…" and a second tap does not share twice', async () => {
+  it('AC10: while sharing, the button says "Publishing…" and a second tap does not share twice', async () => {
     let finish!: () => void;
     const addMaterial = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     setStore(fakeStore('M', { addMaterial }));
     await render(<NewMaterialScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText(TITLE), 'Notes');
     await fireEvent.changeText(screen.getByPlaceholderText(CONTENT), 'Read ch. 2');
-    void fireEvent.press(screen.getByRole('button', { name: 'Share with class' }));
-    const sharing = await screen.findByRole('button', { name: 'Sharing…' });
+    void fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    const sharing = await screen.findByRole('button', { name: 'Publishing…' });
     expect(sharing).toBeDisabled();
     void fireEvent.press(sharing);
     await act(async () => finish());
@@ -54,10 +54,10 @@ describe('New material (AC 2 / AC 10 / edge cases)', () => {
     await render(<NewMaterialScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText(TITLE), '   ');
     await fireEvent.changeText(screen.getByPlaceholderText(CONTENT), 'Read ch. 2');
-    expect(screen.getByRole('button', { name: 'Share with class' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
     await fireEvent.changeText(screen.getByPlaceholderText(TITLE), 'Notes');
     await fireEvent.changeText(screen.getByPlaceholderText(LINK), 'https://example.com/notes');
-    await fireEvent.press(screen.getByRole('button', { name: 'Share with class' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     expect(addMaterial).toHaveBeenCalledWith({ title: 'Notes', body: 'Read ch. 2', link: 'https://example.com/notes' });
   });
 
@@ -67,7 +67,7 @@ describe('New material (AC 2 / AC 10 / edge cases)', () => {
     await render(<NewMaterialScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText(TITLE), 'Notes');
     await fireEvent.changeText(screen.getByPlaceholderText(CONTENT), 'Read ch. 2');
-    await fireEvent.press(screen.getByRole('button', { name: 'Share with class' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     expect(await screen.findByText('Network request failed')).toBeTruthy();
     expect(screen.getByDisplayValue('Notes')).toBeTruthy();
     expect(screen.getByDisplayValue('Read ch. 2')).toBeTruthy();
@@ -80,7 +80,7 @@ describe('New material (AC 2 / AC 10 / edge cases)', () => {
     await render(<NewMaterialScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText(TITLE), 'Notes');
     await fireEvent.changeText(screen.getByPlaceholderText(CONTENT), 'Read ch. 2');
-    await fireEvent.press(screen.getByRole('button', { name: 'Share with class' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     expect(await screen.findByText('Only a teacher or mentor can do this.')).toBeTruthy();
     expect(router.back).not.toHaveBeenCalled();
   });
