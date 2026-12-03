@@ -64,35 +64,37 @@ describe('Listeners page', () => {
     expect(screen.getByText('No listeners yet')).toBeTruthy();
   });
 
-  it('AC 4: teacher/mentor see an X per row labelled "Remove <name>", not the word Remove', async () => {
+  // ARU-231: the X became a ⋯ per row ("More actions for <name>") whose sheet holds Remove from course.
+  it('AC 4: the owner sees a ⋯ per row labelled with the name, not an X or the word Remove', async () => {
     setStore(fakeStore('M', { courseMembers: members }));
     await render(<ListenersScreen />);
-    expect(screen.getByRole('button', { name: 'Remove Student Sam' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Remove Mentor Nina' })).toBeTruthy();
-    expect(screen.getAllByTestId('icon-close', hidden)).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'More actions for Student Sam' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'More actions for Mentor Nina' })).toBeTruthy();
+    expect(screen.queryAllByTestId('icon-close', hidden)).toHaveLength(0);
     expect(screen.queryByText('Remove')).toBeNull();
   });
 
-  it('AC 5/6: X confirms, then removes; while removing every X is disabled', async () => {
+  it('AC 5/6: Remove from course confirms, then removes; while removing every ⋯ is disabled', async () => {
     let finish: () => void = () => {};
     const removeListener = jest.fn(() => new Promise<void>((r) => (finish = r)));
     const store = fakeStore('T', { courseMembers: members, removeListener, countListenerHomework: jest.fn(async () => 1) });
     setStore(store);
     confirm.mockResolvedValue(true);
     await render(<ListenersScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Remove Student Sam' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'More actions for Student Sam' }));
+    await fireEvent.press(screen.getByTestId('action-remove-listener'));
     await waitFor(() => expect(removeListener).toHaveBeenCalledWith('A', 'S1'));
     expect(confirm).toHaveBeenCalledWith(
       'Remove listener',
       'Remove Student Sam from Algebra? Their 1 homework for this course will be deleted.',
       'Remove',
     );
-    expect(screen.getByRole('button', { name: 'Remove Mentor Nina' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Remove Student Sam' })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Remove Mentor Nina' }));
+    expect(screen.getByRole('button', { name: 'More actions for Mentor Nina' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'More actions for Mentor Nina' }));
+    expect(screen.queryByTestId('action-menu')).toBeNull();
     expect(confirm).toHaveBeenCalledTimes(1);
     finish();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Mentor Nina' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'More actions for Mentor Nina' })).toBeEnabled());
   });
 
   it('AC 7: "+ Add listeners" opens the existing Add listeners screen', async () => {
@@ -106,7 +108,7 @@ describe('Listeners page', () => {
     setStore(fakeStore('S1', { courseMembers: members }));
     await render(<ListenersScreen />);
     expect(screen.getByText('Mentor Nina')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Remove|More actions)/ })).toBeNull();
     expect(screen.queryByRole('button', { name: '+ Add listeners' })).toBeNull();
   });
 

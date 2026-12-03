@@ -75,26 +75,37 @@ describe('rules (mirror 0088)', () => {
 });
 
 describe('Listeners page', () => {
-  it.each(['M', 'T'] as const)('AC 1: %s sees the switch on mentor rows only, on for checkers, and Remove', async (who) => {
+  // ARU-231: the switch and ✕ became the ⋯ sheet (Make / Stop homework checker, Remove from course).
+  const sheet = async (id: string) => {
+    await fireEvent.press(screen.getByTestId(`listener-menu-${id}`));
+    const items = ['action-make-checker', 'action-stop-checker', 'action-remove-listener'].filter(
+      (t) => screen.queryByTestId(t) !== null,
+    );
+    await fireEvent.press(screen.getByTestId('action-menu-backdrop'));
+    return items;
+  };
+
+  it.each(['M', 'T'] as const)('AC 1: %s gets checker actions on mentor rows only, Stop for checkers, and Remove', async (who) => {
     setStore(fakeStore(who, opts));
     await render(<ListenersScreen />);
-    expect(screen.getByTestId('checker-switch-M2').props.value).toBe(true);
-    expect(screen.getByTestId('checker-switch-N').props.value).toBe(false);
-    expect(screen.queryByTestId('checker-switch-S1')).toBeNull();
-    expect(screen.getByTestId('remove-listener-S1')).toBeTruthy();
+    expect(await sheet('M2')).toEqual(['action-stop-checker', 'action-remove-listener']);
+    expect(await sheet('N')).toEqual(['action-make-checker', 'action-remove-listener']);
+    expect(await sheet('S1')).toEqual(['action-remove-listener']);
   });
 
-  it('AC 1: turning the switch on and off calls set_homework_checker', async () => {
+  it('AC 1: Make and Stop homework checker call set_homework_checker', async () => {
     const store = fakeStore('M', opts);
     setStore(store);
     await render(<ListenersScreen />);
-    await fireEvent(screen.getByTestId('checker-switch-N'), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId('listener-menu-N'));
+    await fireEvent.press(screen.getByTestId('action-make-checker'));
     await waitFor(() => expect(store.setHomeworkChecker).toHaveBeenCalledWith('A', 'N', true));
-    await fireEvent(screen.getByTestId('checker-switch-M2'), 'valueChange', false);
+    await fireEvent.press(screen.getByTestId('listener-menu-M2'));
+    await fireEvent.press(screen.getByTestId('action-stop-checker'));
     await waitFor(() => expect(store.setHomeworkChecker).toHaveBeenCalledWith('A', 'M2', false));
   });
 
-  it('offline: a failed save shows the error and the switch goes back', async () => {
+  it('offline: a failed save shows the error and nothing changes', async () => {
     const store = fakeStore('M', {
       ...opts,
       setHomeworkChecker: jest.fn(async () => {
@@ -103,26 +114,27 @@ describe('Listeners page', () => {
     });
     setStore(store);
     await render(<ListenersScreen />);
-    await fireEvent(screen.getByTestId('checker-switch-N'), 'valueChange', true);
-    await waitFor(() => expect(screen.getByTestId('checker-switch-N').props.value).toBe(false));
+    await fireEvent.press(screen.getByTestId('listener-menu-N'));
+    await fireEvent.press(screen.getByTestId('action-make-checker'));
+    expect(await screen.findByText('Network request failed')).toBeTruthy();
+    expect(screen.queryByTestId('checker-mark-N')).toBeNull();
+    expect(await sheet('N')).toEqual(['action-make-checker', 'action-remove-listener']);
   });
 
-  it('AC 2: a checker sees the mark, no switch and no Remove; Add stays', async () => {
+  it('AC 2: a checker sees the mark, no ⋯ (no checker actions, no Remove); Add stays', async () => {
     setStore(fakeStore('M2', opts));
     await render(<ListenersScreen />);
     expect(screen.getByTestId('checker-mark-M2')).toBeTruthy();
     expect(screen.getByText('Checks homework')).toBeTruthy();
-    expect(screen.queryByTestId('checker-switch-M2')).toBeNull();
-    expect(screen.queryByTestId('remove-listener-S1')).toBeNull();
+    expect(screen.queryByTestId(/^listener-menu-/)).toBeNull();
     expect(screen.getByRole('button', { name: '+ Add listeners' })).toBeTruthy();
   });
 
-  it.each(['N', 'S1'] as const)('AC 2 / AC 9: %s (not owner, teacher or checker) sees no mark, switch or Remove', async (who) => {
+  it.each(['N', 'S1'] as const)('AC 2 / AC 9: %s (not owner, teacher or checker) sees no mark and no ⋯', async (who) => {
     setStore(fakeStore(who, opts));
     await render(<ListenersScreen />);
     expect(screen.queryByText('Checks homework')).toBeNull();
-    expect(screen.queryByTestId('checker-switch-M2')).toBeNull();
-    expect(screen.queryByTestId('remove-listener-S1')).toBeNull();
+    expect(screen.queryByTestId(/^listener-menu-/)).toBeNull();
   });
 
   it('AC 9: a mentor who isn\'t the owner can still add listeners', async () => {
