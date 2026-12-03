@@ -921,6 +921,7 @@
   "block.profileRow": "Profile · button that opens the Blocked people list; also that screen's title",
   "block.none": "Blocked people · empty list",
   "block.unblock": "Blocked people · button next to each person",
+  "block.unblockLabel": "Blocked people · screen-reader label of Unblock, {name} is the person",
   "signIn.displayName": "Sign-in · Create account · the name others see (ARU-164)",
   "signIn.displayNameHint": "Sign-in · Create account · hint under Display name (ARU-164)",
   "signIn.displayNamePlaceholder": "Sign-in · Create account · Display name example (ARU-164)",

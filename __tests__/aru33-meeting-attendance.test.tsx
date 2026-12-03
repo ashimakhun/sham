@@ -199,7 +199,8 @@ describe('Attendance screen (AC6, AC8, AC9)', () => {
     expect(screen.getByRole('header', { name: 'Not marked' })).toBeTruthy();
     const names = screen.getAllByText(/Mentor Mo|Student Sam|Abby Student/).map((t) => t.props.children);
     expect(names).toEqual(['Mentor Mo', 'Student Sam', 'Abby Student']); // Attended (by name), then Not marked
-    expect(screen.getAllByText('Student').length).toBe(2);
+    // ARU-233: no role badges; a mentor gets a muted "Mentor" line, a student no second line.
+    expect(screen.queryAllByText('Student')).toHaveLength(0);
     expect(screen.getAllByText('Mentor').length).toBe(1);
   });
 
