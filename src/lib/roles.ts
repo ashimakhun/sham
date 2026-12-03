@@ -127,6 +127,17 @@ export function canSeeAttendance(user: User | null | undefined, course: Course, 
   );
 }
 
+/** ARU-224: who opens a meeting's Homework sent list and its Remind button: the teacher, the course's owner or one
+ *  of its homework checkers. Mirrors can_see_homework_sent() (0090), which is checks_course_homework() (0088).
+ *  Attendance keeps its own rule (canSeeAttendance). */
+export function canSeeHomeworkSent(
+  user: User | null | undefined,
+  course: Course | undefined,
+  checkers: HomeworkChecker[],
+) {
+  return checksCourseHomework(user, course, checkers);
+}
+
 /** ARU-60: who marks a Completed meeting's homework checked or undoes it. Mirrors set_meeting_homework_checked()
  *  (supabase/migrations/0028_meeting_homework_checked.sql): the teacher, or a mentor who isn't a listener of the course
  *  (the owner included). */

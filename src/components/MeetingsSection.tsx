@@ -26,6 +26,7 @@ import {
   canManageMeetings,
   canMarkAttendance,
   canSeeAttendance,
+  canSeeHomeworkSent,
   canSeeMeetings,
   canWriteNotes,
 } from '@/lib/roles';
@@ -131,6 +132,7 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     attendance,
     meetingListenerNotes,
     assignmentSentCounts,
+    homeworkCheckers,
     setMeetingStatus,
     setMeetingHomeworkChecked,
     markAttendance,
@@ -146,6 +148,8 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
   // ARU-197 AC 5 / AC 6: a completed course takes no new meeting or homework assignment (the database refuses too).
   const completed = isCourseCompleted(course);
   const seesAttendance = canSeeAttendance(currentUser, course, courseMembers);
+  // ARU-224: the Homework sent list is for the owner, the course's checkers and the teacher (not the attendance rule).
+  const seesHomeworkSent = canSeeHomeworkSent(currentUser, course, homeworkCheckers);
   const canCheck = canCheckMeetingHomework(currentUser, course, courseMembers);
   // ARU-190: meetings and assignments are loaded together (one load()), so this set is always current.
   const withHomework = new Set(assignments.map((a) => a.meetingId));
@@ -458,9 +462,9 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
         </Text>
       </>
     ) : null;
-    // ARU-193 AC 1: for those who see attendance (the teacher, the owner, non-listener mentors) the line is a link to
-    // the Homework sent screen, with the same label. For everyone else it stays exactly the plain text above.
-    const sentLine = !sent ? null : seesAttendance ? (
+    // ARU-193 AC 1 / ARU-224 AC 5: for the teacher, the course's owner and its homework checkers the line is a link
+    // to the Homework sent screen, with the same label. For everyone else it stays exactly the plain text above.
+    const sentLine = !sent ? null : seesHomeworkSent ? (
       <Pressable
         testID={`homework-sent-${m.id}`}
         accessibilityRole="link"

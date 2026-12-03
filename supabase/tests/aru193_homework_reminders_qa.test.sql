@@ -133,27 +133,30 @@ select t.eq(pg_temp.access('B', 2), 'false | 0 | 0 | 0 | P0002 sham:homework_rem
   'AC10 hidden B: a mentor outside it gets nothing; sending says not found');
 reset role;
 select pg_temp.login('N');
-select t.eq(pg_temp.access('A', 2), 'true | 5 | 1 | 1 | sent', 'AC10 A: a mentor who isn''t a listener (owner of another course) can');
+-- ARU-224: a mentor who is neither the owner nor a checker of the course gets nothing (before: any non-listener mentor could).
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only',
+  'ARU-224 A: a mentor who isn''t a listener (owner of another course) gets nothing and is refused');
 select t.eq(pg_temp.access('B', 2), 'true | 2 | 1 | 1 | sent', 'AC10 hidden B: its owner can');
 reset role;
 select pg_temp.login('K');
-select t.eq(pg_temp.access('A', 2), 'true | 5 | 1 | 1 | sent', 'AC10 A: a mentor in no course can');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only',
+  'ARU-224 A: a mentor in no course gets nothing and is refused');
 select t.eq(pg_temp.access('B', 2), 'false | 0 | 0 | 0 | P0002 sham:homework_reminder_not_found', 'AC10 hidden B: that mentor gets nothing');
 reset role;
 select pg_temp.login('M2');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_not_allowed',
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only',
   'AC10 A: a mentor who is only a listener gets nothing and is refused (tighter than the attendance policy)');
 reset role;
 select pg_temp.login('S1');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_not_allowed', 'AC10 A: a student listener gets nothing and is refused');
-select t.eq(pg_temp.access('B', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_not_allowed', 'AC10 hidden B: its student listener gets nothing and is refused');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC10 A: a student listener gets nothing and is refused');
+select t.eq(pg_temp.access('B', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC10 hidden B: its student listener gets nothing and is refused');
 select t.eq(pg_temp.tile('A', 2), '0 of 5', 'AC10 a listener still gets the count, and only the count');
 reset role;
 select pg_temp.login('S2');
-select t.eq(pg_temp.access('C', 1), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_not_allowed', 'AC10 C: a student who isn''t in the course gets nothing and is refused');
+select t.eq(pg_temp.access('C', 1), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC10 C: a student who isn''t in the course gets nothing and is refused');
 reset role;
 select pg_temp.login('P');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_not_allowed', 'AC10 A: a pending listener gets nothing and is refused');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC10 A: a pending listener gets nothing and is refused');
 reset role;
 select pg_temp.login('XT');
 select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | P0002 sham:homework_reminder_not_found', 'AC10 A: another workspace''s teacher gets nothing; not found');
@@ -171,20 +174,34 @@ set session_replication_role = replica;
 update profiles set access_status = 'pending' where id = t.q('K');
 set session_replication_role = origin;
 select pg_temp.login('K');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_not_allowed', 'AC10 a pending mentor outside the course gets nothing');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC10 a pending mentor outside the course gets nothing');
 reset role;
 set session_replication_role = replica;
 update profiles set access_status = 'approved' where id = t.q('K');
 set session_replication_role = origin;
 
--- AC 10: the rule follows membership. K becomes a listener of A: no access. Removed again: access is back.
+-- AC 10 / ARU-224: the rule follows the checkers. K becomes a listener of A: no access. Picked as a checker: access
+-- (6 listeners with K). Unpicked, then removed from the listeners: no access (before ARU-224 a non-listener mentor
+-- got it back).
 insert into course_members (course_id, user_id, added_by) values (t.id('A'), t.q('K'), t.id('M'));
 select pg_temp.login('K');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_not_allowed', 'AC10 a mentor who becomes a listener loses the list and the reminder');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC10 a mentor who becomes a listener loses the list and the reminder');
+reset role;
+select pg_temp.login('M');
+select set_homework_checker(t.id('A'), t.q('K'), true);
+reset role;
+select pg_temp.login('K');
+select t.eq(pg_temp.access('A', 2), 'true | 6 | 1 | 1 | sent', 'ARU-224 a listener mentor picked as a checker gets the list and the reminder');
+reset role;
+select pg_temp.login('M');
+select set_homework_checker(t.id('A'), t.q('K'), false);
+reset role;
+select pg_temp.login('K');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'ARU-224 and loses them when unpicked');
 reset role;
 delete from course_members where course_id = t.id('A') and user_id = t.q('K');
 select pg_temp.login('K');
-select t.eq(pg_temp.access('A', 2), 'true | 5 | 1 | 1 | sent', 'AC10 and gets them back when removed from the listeners');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'ARU-224 and has no access when removed from the listeners');
 reset role;
 
 -- AC 2 / AC 3: sorted by name; numbers equal the tile's.
@@ -281,13 +298,14 @@ select dblink_disconnect('second');
 
 -- AC 6: the edge of the 24 hours, and the limit is per homework.
 update homework_reminders set sent_at = now() - interval '23 hours 59 minutes' where assignment_id = pg_temp.a('A', 1);
-select pg_temp.login('N');
+-- ARU-224: as the owner M (before: N, a non-listener mentor, who can no longer send for A).
+select pg_temp.login('M');
 select t.eq(pg_temp.err(format('select remind_missing_homework(%L)', pg_temp.a('A', 1))), '55000 | sham:homework_reminder_too_soon', 'AC6 23 h 59 min after: still refused');
 select t.ok((select not can_remind and next_at = sent_at + interval '24 hours' from homework_reminder_status(pg_temp.a('A', 1))), 'AC6 and the status agrees (no button)');
 select t.eq((select remind_missing_homework(pg_temp.a('A', 5))), 5, 'AC6 another homework of the same course isn''t blocked');
 reset role;
 update homework_reminders set sent_at = now() - interval '24 hours 1 second' where assignment_id = pg_temp.a('A', 1);
-select pg_temp.login('N');
+select pg_temp.login('M');
 select t.ok((select can_remind from homework_reminder_status(pg_temp.a('A', 1))), 'AC6 24 h 1 s after: the status offers the button');
 
 -- AC 8 / AC 9 and the edge cases: who is counted, listed and pushed. Z is a deactivated listener, G will delete
