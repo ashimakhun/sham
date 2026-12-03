@@ -27,14 +27,14 @@ A run doesn't stop after one issue. Once launched, it works through **all** elig
 4. Never pick the same issue twice in one run. An issue this run sent back to Idea or Needs Clarification waits for its next round in a later run, even if it returns to Requirements ready while this run is still going.
 5. If something fails on one issue (a tool error you can't get past, a missing status), remove its `agent:working`, note the problem in the run summary, and go on with the next issue. Stop the whole run only for a missing Ready for Dev status or if Linear can't be reached.
 
-The run ends when step 1 finds nothing left. If the run reviewed no issue at all, end quietly with "nothing to do". Otherwise give one run summary listing **each** issue reviewed with its verdict and blocker count, plus any stories skipped as blocked with their open blockers.
+The run ends when step 1 finds nothing left. If the run reviewed no issue at all, end quietly with "nothing to do". Otherwise give one run summary listing **each** issue reviewed with its verdict and blocker count, and for a story still blocked by an open issue, its open blockers.
 
 ## 1. Choose the issue
 1. Using the Linear connector, list Sham issues in **Requirements ready** without the `agent:working` label.
 2. Take **requirements bugs first** (label `Bug`): severity blocker → major → minor, then oldest. Handle them with section 5 instead of sections 3–4.
-3. Otherwise, **first drop every story that is blocked**: it has a `blocked by` relation to an issue that isn't resolved yet (resolved = Done, Canceled or Duplicate). Check this before sorting, so a blocked story never comes up first. A blocked story waits in Requirements ready; it's picked up in a later run once all its blockers are resolved. (Requirements bugs in step 2 are never skipped for this.)
-4. Sort the remaining stories: by difficulty label (easy → medium → hard, unrated last), then issues that block the most other open issues, then oldest.
-5. Take the first. If none is left, this run's loop ends (section 0): report "nothing to do" if nothing was reviewed in this run, and list any stories skipped as blocked with their open blockers in the run summary.
+3. Otherwise, take stories. **Blocked stories are reviewed too**: a story with a `blocked by` relation to an issue that isn't resolved yet (resolved = Done, Canceled or Duplicate) still gets its requirements analysis. Being blocked only stops **coding**: the dev agent skips a blocked story in Ready for Dev until all its blockers are resolved (see `sham-dev`). Put unblocked stories before blocked ones, so work the dev agent can start comes first.
+4. Within each of those two groups, sort by difficulty label (easy → medium → hard, unrated last), then issues that block the most other open issues, then oldest.
+5. Take the first. If none is left, this run's loop ends (section 0): report "nothing to do" if nothing was reviewed in this run.
 6. Add `agent:working` before anything else.
 
 ## 2. Gather context
@@ -51,7 +51,7 @@ Go through every point. Record each problem with the criterion number it concern
 3. **Roles and access**: for each role (student, mentor, teacher, and a signed-out user where relevant) the story says what is allowed **and what is denied**. Compare with the existing RLS policies: is a new or changed policy needed, and does the story say so? Mentors see only their own students; check that rule still holds.
 4. **Data impact**: new tables, columns, enums or storage buckets; what happens to existing rows; whether realtime (`supabase_realtime` publication) and `src/lib/store.tsx` need to change.
 5. **Consistency with the app**: screens, fields and names in the story exist (or the story says they're new); no criterion contradicts current behaviour without saying so.
-6. **Dependencies**: blockers are linked and their status allows starting; nothing conflicts with another open story; missing links get added (blocks / blocked-by / related) with a comment.
+6. **Dependencies**: blockers are linked; nothing conflicts with another open story; missing links get added (blocks / blocked-by / related) with a comment. An open blocker is **not** a reason to send the story back: review the story against `main` plus the blocker's acceptance criteria (and its `ANALYSIS:` / `CRITERION CHANGE` comments), and flag anything in the story that contradicts or assumes more than the blocker delivers.
 7. **Edge cases**: empty states, long text, invalid input, offline / failed requests, permission denied, double submit, iOS vs Android, photo upload failures, live updates arriving while a screen is open. Flag the ones that matter for this story and are missing.
 8. **Size and difficulty**: fits in one PR (about 12 criteria or fewer). If not, propose a split into named sub-stories. Check the difficulty label (`easy` / `medium` / `hard` in the `difficulty` group: plain names are the correct format) against the scale in `sham-requirements`; a label a person set is never changed, just comment if it looks wrong.
 9. **Out of scope**: things a developer might reasonably assume are included are listed as out of scope.
@@ -67,7 +67,7 @@ Never edit the issue description: requirements stay owned by the requirements ag
 Count earlier comments on this issue that start with `ANALYSIS: CHANGES NEEDED`.
 
 **A. No blockers and nothing needs a person → Ready for Dev**
-1. Post a comment starting `ANALYSIS: READY`, with a one-line verdict and any minor notes as a short list (the dev agent applies them).
+1. Post a comment starting `ANALYSIS: READY`, with a one-line verdict and any minor notes as a short list (the dev agent applies them). If the story is still blocked, add a line `Blocked by ARU-x (<status>): coding waits until it is resolved.`
 2. Post a second comment starting `TEST DESIGN` for the QA agent to reuse later:
    - per acceptance criterion: the scenarios to test, positive and negative, and which roles each covers;
    - access checks per role, including the denied cases;
