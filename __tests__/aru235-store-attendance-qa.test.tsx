@@ -1,5 +1,5 @@
 // QA ARU-235 through the real store and a fake Supabase client: setAttendance calls set_attendance with the meeting
-// and the answer, then reloads; a row's attended false / true / missing (before 0092) reads as "didn't attend" /
+// and the answer, then reloads; a row's attended false / true / missing (before 0094) reads as "didn't attend" /
 // "attended" / "attended" (AC 13); a refusal shows today's db.attendance_* text, in Russian too (AC 5).
 import { act, render } from '@testing-library/react-native';
 import { Text } from 'react-native';
