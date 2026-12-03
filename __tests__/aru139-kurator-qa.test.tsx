@@ -194,9 +194,9 @@ describe("ARU-139 QA: rendered screens in Russian", () => {
       await render(inApp(<RolesScreen />));
       await flush();
       // Mentors sorted by name: Mentor Max (owns the courses) first.
-      await fireEvent.press(
-        screen.getAllByRole("button", { name: "Сделать студентом" })[0],
-      );
+      // ARU-230: Make student is in the row's ⋯ sheet.
+      await fireEvent.press(screen.getByTestId("user-menu-M"));
+      await fireEvent.press(screen.getByRole("button", { name: "Сделать студентом" }));
       await flush();
       const text = joined();
       expect(text).toContain(`Mentor Max — куратор ${n} ${word}: Algebra`);

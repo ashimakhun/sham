@@ -43,29 +43,36 @@ describe('shared Button', () => {
   });
 });
 
+// ARU-230: the Make mentor / Make student buttons moved into the ⋯ sheet; each student and mentor row has one ⋯.
 describe('Manage roles rows', () => {
-  it('every Make mentor / Make student button has side padding and does not shrink', async () => {
+  it('no Make mentor / Make student button in the rows; one ⋯ per student and mentor, and it does not shrink', async () => {
     setStore(fakeStore('T'));
     await render(<RolesScreen />);
-    const buttons = screen.getAllByRole('button', { name: /^Make (mentor|student)$/ });
-    expect(buttons.length).toBe(6); // S1, S2, S3 → Make mentor; M, N, M2 → Make student
-    for (const b of buttons) {
-      const s = flat(b);
-      expect(s.paddingHorizontal).toBe(16);
-      expect((s.flexShrink as number | undefined) ?? 0).toBe(0);
-    }
+    expect(screen.queryAllByRole('button', { name: /^Make (mentor|student)$/ })).toHaveLength(0);
+    const menus = screen.getAllByTestId(/^user-menu-/);
+    expect(menus.map((m) => m.props.testID).sort()).toEqual(
+      ['M', 'M2', 'N', 'S1', 'S2', 'S3'].map((id) => `user-menu-${id}`).sort(),
+    );
+    for (const m of menus) expect((flat(m).flexShrink as number | undefined) ?? 0).toBe(0);
   });
 
-  it('the name column takes the leftover width (flex 1) and wraps a long name to at most 2 lines', async () => {
+  it('a long name wraps to at most 2 lines and the ⋯ stays in the row (a column around the name flexes)', async () => {
     const long = { ...users.S1, name: 'Aigerim Nurlanovna Abdrakhmanova-Seitkazinova' };
     setStore(fakeStore('T', { users: [users.T, long, users.M] }));
     await render(<RolesScreen />);
     const row = screen.getByTestId('user-S1');
     const name = within(row).getByText(long.name);
     expect(name.props.numberOfLines).toBe(2);
-    const column = name.parent as { props: { style?: unknown } } | undefined;
-    expect(column && flat(column).flex).toBe(1);
-    expect(within(row).getByRole('button', { name: 'Make mentor' })).toBeTruthy();
+    // Some view between the name and the row takes the leftover width (flex 1 or flexShrink 1).
+    let node = name.parent as { parent?: unknown; props: { style?: unknown } } | null;
+    let flexes = false;
+    while (node && node !== row) {
+      const s = flat(node);
+      if (s.flex === 1 || s.flexShrink === 1) flexes = true;
+      node = node.parent as typeof node;
+    }
+    expect(flexes).toBe(true);
+    expect(within(row).getByTestId('user-menu-S1')).toBeTruthy();
   });
 
   it('regression: the teacher row still has no button', async () => {
