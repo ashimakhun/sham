@@ -2,9 +2,11 @@
 // Completed-only on a started meeting (ARU-28 / ARU-32 regression), live count updates on a started meeting, and the
 // Attendance screen opening at the start time.
 import { act, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import CourseDetailScreen from '@/app/courses/[id]';
 import MeetingAttendanceScreen from '@/app/courses/[id]/meetings/[meetingId]/attendance';
+import { colors } from '@/lib/theme';
 import type { Meeting, MeetingAttendance } from '@/lib/types';
 
 import { fakeStore, member, users } from './helpers/fakeStore';
@@ -28,6 +30,7 @@ const meeting = (over: Partial<Meeting> & { id: string }): Meeting => ({
 const members = [member('A', 'S1'), member('A', 'M2')];
 const mark = (meetingId: string, userId: string): MeetingAttendance => ({ meetingId, userId, markedAt: at(-5) });
 const inMeeting = (id: string) => within(screen.getByTestId(`meeting-${id}`));
+const borderOf = (id: string) => StyleSheet.flatten(screen.getByTestId(`meeting-${id}`).props.style).borderTopColor;
 const store = (who: keyof typeof users, meetings: Meeting[], over: Parameters<typeof fakeStore>[1] = {}) =>
   fakeStore(who, { courseMembers: members, meetings, ...over });
 
@@ -43,11 +46,13 @@ describe('edge case: rescheduled into the future after S1 marked it', () => {
   // The owner moved R from 10 min ago to tomorrow; S1's mark is still stored.
   const R = meeting({ id: 'R', startsAt: at(24 * 60), rescheduledAt: at(-1) });
 
-  it('S1 sees neither "✓ You attended" nor Undo nor I attended', async () => {
+  // ARU-235 edge case: answering closes again until the new start, but the saved answer's border stays.
+  it('S1 sees no question and no ✓ / ✕, but the green border of the kept answer', async () => {
     setStore(store('S1', [R], { attendance: [mark('R', 'S1')] }));
     await render(<CourseDetailScreen />);
-    expect(inMeeting('R').queryByText(/You attended/)).toBeNull();
-    expect(inMeeting('R').queryByRole('button', { name: /Undo|I attended/ })).toBeNull();
+    expect(inMeeting('R').queryByText(/You attended|Did you attend/)).toBeNull();
+    expect(inMeeting('R').queryByRole('button', { name: /Undo|attend/ })).toBeNull();
+    expect(borderOf('R')).toBe(colors.success);
   });
 
   it('the owner sees no count, and the Attendance screen says it opens at the start', async () => {
@@ -64,12 +69,13 @@ describe('edge case: rescheduled into the future after S1 marked it', () => {
   it('at the new start the kept mark shows again, without a refresh', async () => {
     setStore(store('S1', [meeting({ id: 'R', startsAt: at(1) })], { attendance: [mark('R', 'S1')] }));
     await render(<CourseDetailScreen />);
-    expect(inMeeting('R').queryByText(/You attended/)).toBeNull();
+    expect(inMeeting('R').queryByRole('button', { name: 'I attended' })).toBeNull();
     await act(async () => {
       jest.advanceTimersByTime(90 * 1000);
     });
-    expect(inMeeting('R').getByText(/You attended/)).toBeTruthy();
-    expect(inMeeting('R').getByRole('button', { name: 'Undo attendance' })).toBeTruthy();
+    // ARU-235: the ✓ / ✕ come back with the kept answer chosen.
+    expect(inMeeting('R').getByText('Did you attend?')).toBeTruthy();
+    expect(inMeeting('R').getByRole('button', { name: 'I attended' }).props.accessibilityState).toMatchObject({ selected: true });
   });
 });
 
