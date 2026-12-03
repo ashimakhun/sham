@@ -57,7 +57,7 @@ describe('AC 1: status badges', () => {
     await render(<CoursePaymentsScreen />);
     const badge = (id: string) => row(id).getByTestId('status-badge');
     const text = (id: string) => within(badge(id)).getByText(/.+/);
-    expect(flat(badge('S2')).backgroundColor).toBe('#FEF2F2');
+    expect(flat(badge('S2')).backgroundColor).toBe(colors.dangerSoft);
     expect(flat(text('S2')).color).toBe(colors.danger);
     expect(row('S2').getByText('Unpaid')).toBeTruthy();
     expect(row('S1').getByText(`Paid · ${formatDate(markedAt)}`)).toBeTruthy();

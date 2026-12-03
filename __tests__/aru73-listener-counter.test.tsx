@@ -78,9 +78,9 @@ describe('AC3: the badge look', () => {
     const tab = listenerTab();
     const b = within(tab).getByTestId('unread-badge', hidden);
     const style = StyleSheet.flatten(b.props.style);
-    expect(style.backgroundColor).toBe(colors.primary);
+    expect(style.backgroundColor).toBe(colors.primaryFill);
     expect(style.position).toBeUndefined(); // inline, never over the label or the corners
-    expect(StyleSheet.flatten(within(tab).getByText(text, hidden).props.style).color).toBe('#fff');
+    expect(StyleSheet.flatten(within(tab).getByText(text, hidden).props.style).color).toBe(colors.onPrimary);
     const segment = StyleSheet.flatten(tab.props.style);
     expect(segment.flexDirection).toBe('row');
     expect(within(tab).getByText('Listener').props.numberOfLines).toBe(1);

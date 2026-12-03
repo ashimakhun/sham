@@ -63,8 +63,8 @@ beforeEach(() => {
 });
 
 it('AC4: one shared star colour, the theme colour; the empty star is light indigo', () => {
-  expect(colors.star).toBe(colors.primary);
-  expect(colors.starEmpty).toBe('#C7D2FE');
+  expect(colors.star).toBe('#F2B705');
+  expect(colors.starEmpty).toBe('#E5E7EB');
 });
 
 describe('AC1: rating form', () => {

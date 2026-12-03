@@ -23,10 +23,10 @@ const fs = jest.requireActual<Fs>('fs');
 const switchProps = () => last!.props as SwitchProps & { trackColor: NonNullable<SwitchProps['trackColor']> };
 
 describe('ThemedSwitch', () => {
-  it('AC 1 / AC 3: ON track is colors.primary and the knob is white', () => {
+  it('AC 1 / AC 3: ON track is colors.accent (ARU-225) and the knob is white', () => {
     shallow({ value: true, accessibilityLabel: 'Hidden course' });
-    expect(switchProps().trackColor.true).toBe(colors.primary);
-    expect(colors.primary).toBe('#4F46E5');
+    expect(switchProps().trackColor.true).toBe(colors.accent);
+    expect(colors.accent).toBe('#F2B705');
     expect(switchProps().thumbColor).toBe('#FFFFFF');
   });
 
@@ -38,7 +38,7 @@ describe('ThemedSwitch', () => {
 
   it('AC 6: a call site cannot bring green back', () => {
     shallow({ value: true, trackColor: { true: 'green' }, thumbColor: 'green' });
-    expect(switchProps().trackColor.true).toBe(colors.primary);
+    expect(switchProps().trackColor.true).toBe(colors.accent);
     expect(switchProps().thumbColor).toBe('#FFFFFF');
   });
 

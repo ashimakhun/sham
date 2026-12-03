@@ -167,7 +167,7 @@ describe('footer (AC 6, AC 7, AC 9)', () => {
     expect(flat(pill.props.style)).toMatchObject({ backgroundColor: colors.primarySoft, borderRadius: 999, width: 30 });
     expect(within(pill).getByTestId('icon-create-outline').props.color).toBe(colors.primary);
     const cancel = screen.getByRole('button', { name: 'Cancel meeting' });
-    expect(flat(cancel.props.style).backgroundColor).toBe('#FEF2F2');
+    expect(flat(cancel.props.style).backgroundColor).toBe(colors.dangerSoft);
     expect(within(cancel).getByTestId('icon-close').props.color).toBe(colors.danger);
     // Tap target: a 30 pt round pill + 7 pt slop on each side ≥ 44 pt both ways.
     expect(flat(pill.props.style).minHeight + pill.props.hitSlop.top + pill.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
@@ -178,7 +178,7 @@ describe('footer (AC 6, AC 7, AC 9)', () => {
     setStore(fakeStore('M', { courseMembers: members, meetings: [F] }));
     await render(<CourseDetailScreen />);
     expect(footerItems('F')).toEqual(['Edit meeting', 'Cancel meeting']);
-    expect(flat(screen.getByRole('button', { name: 'Cancel meeting' }).props.style).backgroundColor).toBe('#FEF2F2');
+    expect(flat(screen.getByRole('button', { name: 'Cancel meeting' }).props.style).backgroundColor).toBe(colors.dangerSoft);
   });
 
   it('listener who attended: a non-button "You attended" chip, then Undo in red and last', async () => {
@@ -188,7 +188,7 @@ describe('footer (AC 6, AC 7, AC 9)', () => {
     const chip = inMeeting('P').getByText('✓ You attended');
     expect(flat(chip.props.style).color).toBe(colors.success);
     expect((chip.parent as unknown as { props: Record<string, unknown> }).props.accessibilityRole).toBeUndefined();
-    expect(flat(screen.getByRole('button', { name: 'Undo attendance' }).props.style).backgroundColor).toBe('#FEF2F2');
+    expect(flat(screen.getByRole('button', { name: 'Undo attendance' }).props.style).backgroundColor).toBe(colors.dangerSoft);
   });
 
   it('ARU-126: Mark homework checked is a green ✓ pill; a checked meeting has no Undo check', async () => {

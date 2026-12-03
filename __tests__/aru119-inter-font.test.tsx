@@ -49,7 +49,7 @@ describe('the faces (AC 2, edge case: one static file per weight)', () => {
 
   it('loads every face the app uses, from the bundle', () => {
     expect(Object.keys(INTER_FONTS).sort()).toEqual(
-      ['Inter_300Light', 'Inter_300Light_Italic', 'Inter_500Medium', 'Inter_600SemiBold', 'Inter_600SemiBold_Italic'].sort(),
+      ['Inter_200ExtraLight', 'Inter_300Light', 'Inter_300Light_Italic', 'Inter_500Medium', 'Inter_600SemiBold', 'Inter_600SemiBold_Italic'].sort(),
     );
   });
 });

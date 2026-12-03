@@ -42,7 +42,7 @@ const asg = (id: string, dueAt: string | undefined, meetingId: string, createdAt
 });
 const isRed = (id: string) => {
   const s = StyleSheet.flatten(screen.getByText(`Assignment ${id}`).parent!.parent!.props.style);
-  return s.borderWidth === 1 && s.borderColor === colors.danger;
+  return s.borderWidth === 1 && s.borderColor === colors.dangerBorder;
 };
 
 beforeEach(() => {

@@ -83,7 +83,7 @@ export function PhotoDeletionBanner({
     <View
       testID="photo-deletion-banner"
       accessibilityRole="alert"
-      style={[styles.card, { gap: 10, borderColor: colors.danger, backgroundColor: colors.card }]}>
+      style={[styles.card, { gap: 10, borderColor: colors.dangerBorder, backgroundColor: colors.card }]}>
       <Text style={styles.body}>{deletionWarningText(warning, lang)}</Text>
       <Button
         title={busy ? t('homework.photosPreparing') : files ? t('homework.downloadFiles') : t('homework.downloadPhotos')}

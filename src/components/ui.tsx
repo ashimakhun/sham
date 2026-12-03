@@ -78,7 +78,7 @@ export function Button({
   testID,
 }: ButtonProps) {
   const { lang } = useI18n();
-  const textColor = variant === 'primary' ? '#fff' : variant === 'danger' ? colors.danger : colors.primary;
+  const textColor = variant === 'primary' ? colors.onPrimary : variant === 'danger' ? colors.danger : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -91,9 +91,9 @@ export function Button({
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        variant === 'primary' && { backgroundColor: colors.primary },
+        variant === 'primary' && { backgroundColor: colors.primaryFill },
         variant === 'secondary' && { backgroundColor: colors.primarySoft },
-        variant === 'danger' && { backgroundColor: '#FEF2F2' },
+        variant === 'danger' && { backgroundColor: colors.dangerSoft },
         (pressed || disabled) && { opacity: disabled ? 0.4 : 0.8 },
       ]}>
       {icon && badgeOnIcon ? (
@@ -337,11 +337,11 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryFill,
   },
   // Grows by the ring's width so the number keeps the same room inside it (ARU-57).
   unreadRing: { minWidth: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.card },
-  unreadText: { fontSize: 11, ...font(600), color: '#fff' },
+  unreadText: { fontSize: 11, ...font(600), color: colors.onPrimary },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   empty: { alignItems: 'center', paddingVertical: 48, gap: 6 },
   emptyTitle: { fontSize: 16, ...font(500), color: colors.text },
@@ -372,7 +372,7 @@ export const styles = StyleSheet.create({
 });
 
 /**
- * The app's one switch (ARU-116): ON in the theme colour instead of the system green, with a white knob in both
+ * The app's one switch (ARU-116): ON in the theme's deeper yellow (ARU-225) instead of the system green, with a white knob in both
  * states on iOS and Android. The OFF track is left to each platform, so it looks as before. The colours always win
  * over any passed in, so a call site can't bring green back; every other prop passes through.
  */
@@ -380,7 +380,7 @@ export function ThemedSwitch(props: SwitchProps) {
   return (
     <Switch
       {...props}
-      trackColor={{ ...props.trackColor, true: colors.primary }}
+      trackColor={{ ...props.trackColor, true: colors.accent }}
       thumbColor="#FFFFFF"
       // Custom colours replace Android's own disabled tint, so dim it here; iOS dims itself.
       style={[props.style, Platform.OS === 'android' && props.disabled && { opacity: 0.5 }]}
