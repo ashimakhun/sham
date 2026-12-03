@@ -103,6 +103,10 @@ create function select_paid_course(course uuid, start_day int, end_day int) retu
       insert into course_billing (course_id, start_day, end_day, selected_by, accountant_id)
         values (course, start_day, end_day, auth.uid(), auth.uid());
     exception when unique_violation then
+      -- Selecting a course that is already yours is a no-op (safe retry, ARU-242); its period is kept.
+      if (select accountant_id from course_billing where course_id = course) = auth.uid() then
+        return;
+      end if;
       raise exception 'Another accountant already handles this course.' using errcode = '23505', hint = 'sham:billing_taken';
     end;
   end $$;
