@@ -130,7 +130,7 @@ describe('AC 5 / AC 6: the line on the meeting tile', () => {
     await showCourse(who);
     const line = screen.getByTestId('homework-sent-C');
     expect(line.props.accessibilityRole).toBe('link');
-    expect(within(line).getByText('1 of 3')).toBeTruthy();
+    expect(within(line).getByText('sent 1 of 3')).toBeTruthy();
     fireEvent.press(line);
     expect(expoRouter.router.push).toHaveBeenCalledWith({
       pathname: '/courses/[id]/meetings/[meetingId]/homework-sent',
@@ -142,8 +142,9 @@ describe('AC 5 / AC 6: the line on the meeting tile', () => {
     await showCourse(who);
     const line = screen.getByTestId('homework-sent-C');
     expect(line.props.accessibilityRole).toBeUndefined();
-    expect(line.props.accessibilityLabel).toBe('Homework sent by 1 of 3 listeners');
-    expect(within(line).getByText('1 of 3')).toBeTruthy();
+    // ARU-234 AC 13: the awaiting block is read with the homework title, deadline and count.
+    expect(line.props.accessibilityLabel).toMatch(/^Homework «Essay on fractions», due .+, sent 1 of 3$/);
+    expect(within(line).getByText('sent 1 of 3')).toBeTruthy();
     fireEvent.press(line);
     expect(expoRouter.router.push).not.toHaveBeenCalled();
   });
@@ -152,7 +153,7 @@ describe('AC 5 / AC 6: the line on the meeting tile', () => {
     await showCourse('N', M2_CHECKS, [member('A', 'S1'), member('A', 'M2')]);
     const line = screen.getByTestId('homework-sent-C');
     expect(line.props.accessibilityRole).toBeUndefined();
-    expect(within(line).getByText('1 of 3')).toBeTruthy();
+    expect(within(line).getByText('sent 1 of 3')).toBeTruthy();
   });
 
   it('AC 7: the link follows the checkers in the store, with no other step', async () => {

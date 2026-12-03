@@ -54,7 +54,7 @@ it('AC6: every action pill is at least 44 pt tall once its hit slop is counted',
 
 // ARU-129 replaced the topic title with the date and time; its edge case: a long title wraps (no line limit) and the
 // badge on the right keeps its size. The old long topic is never shown.
-it('AC4 edge (ARU-129): the date-and-time title wraps, the badge keeps its size, a long old topic is not shown', async () => {
+it('AC4 edge (ARU-129 / ARU-234): the date-and-time title wraps and may shrink, no badge, a long old topic is not shown', async () => {
   const long = meeting({ id: 'L', startsAt: at(3), topic: 'A very long meeting topic that goes on '.repeat(5).trim() });
   setStore(fakeStore('S1', { courseMembers: members, meetings: [long] }));
   await render(<CourseDetailScreen />);
@@ -62,10 +62,10 @@ it('AC4 edge (ARU-129): the date-and-time title wraps, the badge keeps its size,
   expect(tile.queryByText(long.topic)).toBeNull();
   const title = tile.getByText(formatDateTime(long.startsAt));
   expect(title.props.numberOfLines).toBeUndefined();
-  expect((flat(title.props.style) as { flex?: number }).flex).toBe(1);
-  const badge = tile.getByTestId('status-badge');
-  expect((flat(badge.props.style) as { flexShrink?: number }).flexShrink).toBe(0);
-  expect(tile.getByText('Scheduled')).toBeTruthy();
+  // ARU-234 AC 6: the title may shrink and wrap so the link pill can share or drop below its row; no badge any more.
+  expect((flat(title.props.style) as { flexShrink?: number }).flexShrink).toBe(1);
+  expect(tile.queryByTestId('status-badge')).toBeNull();
+  expect(tile.getByLabelText(/, Scheduled$/)).toBeTruthy();
 });
 
 it('AC8: the teacher (not the owner) gets the same footer on a started meeting as the owner', async () => {
@@ -84,13 +84,14 @@ it('AC8: the teacher (not the owner) gets the same footer on a started meeting a
   expect(ownerLabels[ownerLabels.length - 1]).toBe('Cancel meeting');
 });
 
-it('AC2/AC3: a canceled meeting in MEETING HISTORY has a grey bar and the Canceled badge', async () => {
+it('AC2/AC3 (ARU-234 AC 15): a canceled meeting in MEETING HISTORY has a grey bar, a grey date read as Canceled', async () => {
   setStore(fakeStore('S1', { courseMembers: members, meetings: [X] }));
   await render(<CourseDetailScreen />);
   const history = within(screen.getByTestId('meeting-history'));
   const tile = history.getByTestId('meeting-X');
-  expect((flat(tile.props.style) as { borderLeftColor?: string }).borderLeftColor).toBe(colors.border);
-  expect(within(tile).getByText('Canceled')).toBeTruthy();
+  expect((flat(tile.props.style) as { borderLeftColor?: string }).borderLeftColor).toBe('#9CA3AF');
+  const date = within(tile).getByLabelText(/, Canceled$/);
+  expect((flat(date.props.style) as { color?: string }).color).toBe(colors.muted);
   expect(within(tile).queryByText('In progress')).toBeNull();
 });
 

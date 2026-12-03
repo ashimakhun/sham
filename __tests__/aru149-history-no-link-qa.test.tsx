@@ -133,7 +133,7 @@ it('AC 2: the history tile keeps the title, badge, Rescheduled, "Homework sent: 
   );
   await render(<CourseDetailScreen />);
   const tile = within(screen.getByTestId("meeting-H"));
-  expect(tile.getByText("Completed")).toBeTruthy();
+  expect(tile.getByLabelText(/, Completed$/)).toBeTruthy();
   expect(tile.getByTestId("rescheduled-H")).toBeTruthy();
   expect(tile.getByTestId("homework-sent-H")).toBeTruthy();
   expect(tile.getByRole("link", { name: "Notes" })).toBeTruthy();

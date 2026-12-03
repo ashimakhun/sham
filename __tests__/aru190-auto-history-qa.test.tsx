@@ -165,7 +165,7 @@ describe("course page (ARU-190 QA)", () => {
       }),
     );
     const view = await render(<CourseDetailScreen />);
-    expect(headings()).toEqual(["AWAITING HOMEWORK CHECK (1)"]);
+    expect(headings()).toEqual(["HOMEWORK CHECK (1)"]);
     expect(screen.queryByTestId("meeting-history")).toBeNull();
     expect(
       inMeeting("WA").getByRole("button", { name: "Mark homework checked" }),
@@ -201,7 +201,7 @@ describe("course page (ARU-190 QA)", () => {
         }),
       );
       await render(<CourseDetailScreen />);
-      expect(headings()).toEqual(["AWAITING HOMEWORK CHECK (1)"]);
+      expect(headings()).toEqual(["HOMEWORK CHECK (1)"]);
       expect(screen.queryByTestId("meeting-history")).toBeNull();
       const check = inMeeting("HW").queryByRole("button", {
         name: "Mark homework checked",
@@ -242,9 +242,9 @@ describe("course page (ARU-190 QA)", () => {
       .getAllByTestId(/^meeting-(AU|X|K)$/)
       .map((n) => n.props.testID);
     expect(order).toEqual(["meeting-X", "meeting-AU", "meeting-K"]);
-    expect(inMeeting("X").getByText("Canceled")).toBeTruthy();
-    expect(inMeeting("K").getByText("Completed")).toBeTruthy();
-    expect(inMeeting("AU").getByText("Completed")).toBeTruthy();
+    expect(inMeeting("X").getByLabelText(/, Canceled$/)).toBeTruthy();
+    expect(inMeeting("K").getByLabelText(/, Completed$/)).toBeTruthy();
+    expect(inMeeting("AU").getByLabelText(/, Completed$/)).toBeTruthy();
   });
 
   it('edge: the move empties the current groups → "No current meetings" shows', async () => {
@@ -258,7 +258,7 @@ describe("course page (ARU-190 QA)", () => {
     );
     await render(<CourseDetailScreen />);
     expect(screen.getByText("No current meetings")).toBeTruthy();
-    expect(screen.queryByText(/AWAITING HOMEWORK CHECK/)).toBeNull();
+    expect(screen.queryByText(/HOMEWORK CHECK/)).toBeNull();
   });
 
   it("AC 3: the teacher loses Mark checked on the tile the moment it moves, without new data", async () => {

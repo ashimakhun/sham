@@ -64,16 +64,20 @@ describe('Meetings section', () => {
     const f = inMeeting('F');
     expect(f.getByText(formatDateTime(future.startsAt))).toBeTruthy();
     expect(f.queryByText('Future')).toBeNull();
-    expect(f.getByText('Scheduled')).toBeTruthy();
-    expect(inMeeting('C').getByText('Completed')).toBeTruthy();
-    expect(inMeeting('X').getByText('Canceled')).toBeTruthy();
+    // ARU-234 AC 3: no status badge; the status is read with the date.
+    expect(f.getByTestId('meeting-date-F').props.accessibilityLabel).toBe(`${formatDateTime(future.startsAt)}, Scheduled`);
+    expect(inMeeting('C').getByTestId('meeting-date-C').props.accessibilityLabel).toMatch(/, Completed$/);
+    expect(inMeeting('X').getByTestId('meeting-date-X').props.accessibilityLabel).toMatch(/, Canceled$/);
+    expect(screen.queryByTestId('status-badge')).toBeNull();
   });
 
   it('AC1: an http(s) location opens in the browser; a place is plain text', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     setStore(fakeStore('S1', { courseMembers: members, meetings: all }));
     await render(<CourseDetailScreen />);
-    await fireEvent.press(screen.getByRole('link', { name: 'https://meet.example/x' }));
+    // ARU-234 AC 5: the link is a site-name pill.
+    await fireEvent.press(screen.getByRole('link', { name: 'Open meeting link: meet.example' }));
+    expect(screen.queryByText('https://meet.example/x')).toBeNull();
     expect(open).toHaveBeenCalledWith('https://meet.example/x');
     expect(inMeeting('P').getByText('Room 12')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Room 12' })).toBeNull();

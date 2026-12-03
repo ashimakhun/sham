@@ -88,9 +88,9 @@ describe('AC1/AC2: top card and MEETING HISTORY', () => {
     await render(<CourseDetailScreen />);
     expect(screen.getByText('MEETINGS (6)')).toBeTruthy();
     // ARU-88: uppercase headings with the group's count.
-    expect(headings()).toEqual(['IN PROGRESS (2)', 'UPCOMING (2)', 'AWAITING HOMEWORK CHECK (2)', 'MEETING HISTORY (2)']);
+    expect(headings()).toEqual(['IN PROGRESS (2)', 'UPCOMING (2)', 'HOMEWORK CHECK (2)', 'MEETING HISTORY (2)']);
     expect(top()).toEqual(['meeting-P1', 'meeting-P2', 'meeting-F2', 'meeting-F1', 'meeting-C2', 'meeting-C1']);
-    expect(history().getAllByTestId(/^meeting-/).map((n) => n.props.testID)).toEqual(['meeting-X', 'meeting-K']);
+    expect(history().getAllByTestId(/^meeting-[A-Z0-9]+$/).map((n) => n.props.testID)).toEqual(['meeting-X', 'meeting-K']);
   });
 
   // ARU-80: the homework list is gone from course details; MEETING HISTORY is still the last section.
@@ -108,7 +108,7 @@ describe('AC1/AC2: top card and MEETING HISTORY', () => {
     setStore(fakeStore('T', { courseMembers: members, meetings: all, visibleHomework: [] }));
     const view = await render(<CourseDetailScreen />);
     before('MEETINGS (', 'MEETING HISTORY');
-    // The old homework list's own HOMEWORK label ("AWAITING HOMEWORK CHECK (2)", ARU-88, is a meeting group).
+    // The old homework list's own HOMEWORK label ("HOMEWORK CHECK (2)", ARU-88, is a meeting group).
     expect(rendered()).not.toMatch(/(^|\|)HOMEWORK(\||$)/);
     expect(rendered()).not.toContain('No homework for this course yet');
     setStore(fakeStore('T', { courseMembers: members, meetings: all, visibleHomework: [hw({ id: 'h1', courseId: 'A', title: 'Sam answer' })] }));
@@ -120,7 +120,7 @@ describe('AC1/AC2: top card and MEETING HISTORY', () => {
   it('an empty group has no heading; no history → no MEETING HISTORY section', async () => {
     setStore(fakeStore('S1', { courseMembers: members, meetings: [F1, C1] }));
     await render(<CourseDetailScreen />);
-    expect(headings()).toEqual(['UPCOMING (1)', 'AWAITING HOMEWORK CHECK (1)']);
+    expect(headings()).toEqual(['UPCOMING (1)', 'HOMEWORK CHECK (1)']);
     expect(screen.queryByTestId('meeting-history')).toBeNull();
   });
 
@@ -149,7 +149,7 @@ describe('AC3/AC4: status changes move meetings live', () => {
     setStore(fakeStore('S1', { courseMembers: members, meetings: [{ ...F2, status: 'canceled' }, { ...P1, status: 'completed' }] }));
     await view.rerender(<CourseDetailScreen />);
     expect(history().getByTestId('meeting-F2')).toBeTruthy();
-    expect(headings()).toEqual(['AWAITING HOMEWORK CHECK (1)', 'MEETING HISTORY (1)']);
+    expect(headings()).toEqual(['HOMEWORK CHECK (1)', 'MEETING HISTORY (1)']);
     expect(top()).toEqual(['meeting-P1']);
   });
 
@@ -160,12 +160,12 @@ describe('AC3/AC4: status changes move meetings live', () => {
       setStore(fakeStore('S1', { courseMembers: members, meetings: [soon] }));
       await render(<CourseDetailScreen />);
       expect(headings()).toEqual(['UPCOMING (1)']);
-      expect(inMeeting('SO').getByText('Scheduled')).toBeTruthy();
+      expect(inMeeting('SO').getByLabelText(/, Scheduled$/)).toBeTruthy();
       await act(async () => {
         jest.advanceTimersByTime(90 * 1000);
       });
       expect(headings()).toEqual(['IN PROGRESS (1)']);
-      expect(inMeeting('SO').getByText('In progress')).toBeTruthy(); // ARU-88: the badge follows live
+      expect(inMeeting('SO').getByLabelText(/, In progress$/)).toBeTruthy(); // ARU-88: the badge follows live
     } finally {
       jest.useRealTimers();
     }
@@ -201,7 +201,7 @@ describe('AC5/AC6/AC7: mark homework checked and undo', () => {
     setStore(fakeStore('S1', { courseMembers: members, meetings: [checked] }));
     await view.rerender(<CourseDetailScreen />);
     expect(screen.getByText('No current meetings')).toBeTruthy();
-    expect(history().getByText('Completed')).toBeTruthy();
+    expect(history().getByLabelText(/, Completed$/)).toBeTruthy();
     expect(history().queryByText(/Homework checked by/)).toBeNull();
   });
 

@@ -6,7 +6,7 @@ import { StyleSheet } from 'react-native';
 
 import CourseDetailScreen from '@/app/courses/[id]';
 import { translate } from '@/i18n';
-import { colors } from '@/lib/theme';
+import { colors, formatDateTime } from '@/lib/theme';
 import type { AssignmentSentCount, HomeworkAssignment, Meeting } from '@/lib/types';
 
 import { fakeStore, member } from './helpers/fakeStore';
@@ -84,29 +84,35 @@ beforeEach(() => {
   params.id = 'A';
 });
 
+// ARU-234 AC 10–15 changed the look: on an awaiting tile the count is "sent 5 of 8" inside the grey homework block
+// (with the deadline), read with the block; in history it is "sent 5 of 8" under the date, read as before.
 describe('AC 1: where the line shows', () => {
-  it('awaiting check: the grey document icon and "Homework sent: 5 of 8", under the Due line', async () => {
+  it('awaiting check: "sent 5 of 8" in the homework block, after the deadline', async () => {
     await show('S1');
     const line = screen.getByTestId('homework-sent-C');
-    expect(within(line).getByTestId('icon-document-text-outline').props.color).toBe(colors.muted);
-    expect(within(line).getByText(/^Homework sent:/)).toBeTruthy();
-    const numbers = within(line).getByText('5 of 8');
+    expect(within(line).queryByTestId('icon-document-text-outline')).toBeNull();
+    const numbers = within(line).getByText('sent 5 of 8');
     expect(StyleSheet.flatten(numbers.props.style).color).toBe(colors.text);
-    const ids = order(screen.getByTestId('meeting-C'));
-    expect(ids.indexOf('homework-sent-C')).toBeGreaterThan(ids.indexOf('assignment-due-C'));
+    const ids = order(line);
+    expect(ids).toContain('assignment-due-C');
+    const texts = within(line).getAllByText(/./).map((n) => [n.props.children].flat().join(''));
+    expect(texts.indexOf('sent 5 of 8')).toBeGreaterThan(texts.indexOf(formatDateTime(asg('C').dueAt!)));
   });
 
   it('history: under the title (before the actions), and 0 of 8 still shows', async () => {
     await show('M');
     const line = screen.getByTestId('homework-sent-K');
-    expect(within(line).getByText('0 of 8')).toBeTruthy();
+    expect(within(line).getByText('sent 0 of 8')).toBeTruthy();
     const ids = order(screen.getByTestId('meeting-K'));
     expect(ids.indexOf('homework-sent-K')).toBeLessThan(ids.indexOf('actions-K') === -1 ? Infinity : ids.indexOf('actions-K'));
   });
 
   it('not on scheduled, in-progress or canceled meetings, or on a completed meeting without homework', async () => {
     await show('M');
-    for (const id of ['F', 'P', 'X', 'KN']) expect(inMeeting(id).queryByText(/Homework sent/)).toBeNull();
+    for (const id of ['F', 'P', 'X', 'KN']) {
+      expect(inMeeting(id).queryByText(/^sent \d/)).toBeNull();
+      expect(screen.queryByTestId(`homework-sent-${id}`)).toBeNull();
+    }
   });
 });
 
@@ -118,33 +124,40 @@ describe('AC 3: who sees it', () => {
     ['the teacher', 'T'],
   ])('%s sees the same numbers', async (_who, id) => {
     await show(id);
-    expect(within(screen.getByTestId('homework-sent-C')).getByText('5 of 8')).toBeTruthy();
+    expect(within(screen.getByTestId('homework-sent-C')).getByText('sent 5 of 8')).toBeTruthy();
   });
 });
 
 describe('AC 6: no count, no line', () => {
   it('an assignment without a loaded count shows no line (never a wrong number), and the tile still shows', async () => {
     await show('M', { assignmentSentCounts: {} });
-    expect(screen.queryByText(/Homework sent/)).toBeNull();
+    expect(screen.queryByText(/^sent \d/)).toBeNull();
+    expect(screen.queryByTestId('homework-sent-C')).toBeNull();
+    expect(screen.queryByTestId('homework-sent-K')).toBeNull();
     expect(screen.getByTestId('assignment-due-C')).toBeTruthy();
   });
 });
 
 describe('AC 7: plain text with its own screen reader text', () => {
   it('one accessible element read as "Homework sent by 5 of 8 listeners", with no button or link role', async () => {
-    await show('S1');
-    const line = screen.getByTestId('homework-sent-C');
+    await show('S1', { assignmentSentCounts: { ...counts, 'a-K': { sent: 5, listeners: 8 } } });
+    const line = screen.getByTestId('homework-sent-K');
     expect(line.props.accessible).toBe(true);
     expect(line.props.accessibilityLabel).toBe('Homework sent by 5 of 8 listeners');
     expect(line.props.accessibilityRole).toBeUndefined();
     expect(line.props.onPress).toBeUndefined();
     fireEvent.press(line);
-    expect(screen.getByTestId('homework-sent-C')).toBeTruthy();
+    expect(screen.getByTestId('homework-sent-K')).toBeTruthy();
+    // ARU-234 AC 13: on the awaiting tile the count is read with the homework block.
+    const block = screen.getByTestId('homework-sent-C');
+    expect(block.props.accessible).toBe(true);
+    expect(block.props.accessibilityLabel).toBe(`Homework «Essay», due ${formatDateTime(asg('C').dueAt!)}, sent 5 of 8`);
+    expect(block.props.accessibilityRole).toBeUndefined();
   });
 
   it('1 listener reads in the singular', async () => {
-    await show('S1', { assignmentSentCounts: { 'a-C': { sent: 1, listeners: 1 } } });
-    expect(screen.getByTestId('homework-sent-C').props.accessibilityLabel).toBe('Homework sent by 1 of 1 listener');
+    await show('S1', { assignmentSentCounts: { 'a-K': { sent: 1, listeners: 1 } } });
+    expect(screen.getByTestId('homework-sent-K').props.accessibilityLabel).toBe('Homework sent by 1 of 1 listener');
   });
 });
 
