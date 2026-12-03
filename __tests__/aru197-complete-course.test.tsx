@@ -358,7 +358,9 @@ describe('AC 7: no new listeners', () => {
     setStore(forRole('M', doneA));
     await view.rerender(<ListenersScreen />);
     expect(screen.queryByRole('button', { name: '+ Add listeners' })).toBeNull();
-    expect(screen.getByTestId('remove-listener-S1')).toBeTruthy();
+    // ARU-231: removing moved into the row's ⋯ sheet.
+    await fireEvent.press(screen.getByTestId('listener-menu-S1'));
+    expect(screen.getByTestId('action-remove-listener')).toBeTruthy();
   });
 
   it('the Add listeners screen opened for a completed course offers nobody', async () => {
