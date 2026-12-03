@@ -14,7 +14,8 @@ import {
 import { Text, TextInput } from '@/components/AppText';
 
 import { ActionMenu, type MenuAction, openReport, useBlockAction } from '@/components/ContentMenu';
-import { EmptyState, ErrorText, RoleBadge, styles } from '@/components/ui';
+import { PersonName } from '@/components/PersonName';
+import { EmptyState, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { confirmDestructive } from '@/lib/confirm';
 import { newId } from '@/lib/id';
@@ -43,7 +44,7 @@ type ChatState<M extends ChatMessage> = {
  * (newest at the bottom, older pages on scroll up) and a composer that stays above the keyboard.
  * - `emptyText`: shown when the chat has no messages yet.
  * - `unknownAuthor`: the name shown when the author's profile can't be read. An author who deleted their account
- *   (no author any more, ARU-75) shows as "Deleted account", without a role badge.
+ *   (no author any more, ARU-75) shows as "Deleted account", in grey (ARU-236: names are coloured by role).
  * - `badges`: extra badges after the role badge (the course chat's "Owner").
  * - `kind`: what a report on a message is about (ARU-158); `canDelete`: the user may delete any message here (the
  *   teacher; a course's owner in its chat). Long-press a message for Report (someone else's) and Delete.
@@ -238,13 +239,16 @@ function Bubble({
       {/* One line, never wrapped: on iOS a wrapped second line (TEACHER + OWNER) got no height of its own and was
           drawn over the message text. A long name is cut short instead; the badges always show whole. */}
       <View testID={`chat-message-meta-${message.id}`} style={chatStyles.meta}>
-        <Text style={[styles.label, chatStyles.author]} numberOfLines={1}>
-          {personName(message.authorId, author, unknownAuthor)}
-        </Text>
-        <View style={chatStyles.badges}>
-          {author && <RoleBadge role={author.role} />}
-          {badges}
-        </View>
+        {/* ARU-236 AC 5: no role badge; the name is coloured by role (grey for a deleted or unknown author). */}
+        <PersonName
+          style={[styles.label, chatStyles.author]}
+          numberOfLines={1}
+          name={personName(message.authorId, author, unknownAuthor)}
+          role={author?.role}
+          unknown={!author}
+          testID={`chat-author-${message.id}`}
+        />
+        <View style={chatStyles.badges}>{badges}</View>
       </View>
       <Text style={styles.body}>{message.body}</Text>
       <Text style={styles.muted}>{formatDateTime(message.createdAt)}</Text>

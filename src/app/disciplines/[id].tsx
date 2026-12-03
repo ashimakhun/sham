@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { PersonName } from '@/components/PersonName';
 
 import { CourseCard } from '@/components/CourseCard';
 import { CourseDescriptionText } from '@/components/CourseDescription';
@@ -81,7 +82,12 @@ export default function DisciplineScreen() {
             <Text style={[styles.label, { color: colors.primary }]} numberOfLines={2}>
               {getCourse(f.courseId)?.title ?? t('disciplines.courseFallback')}
             </Text>
-            <Text style={styles.body}>{getUser(f.userId)?.name ?? t('common.unknown')}</Text>
+            <PersonName
+              style={styles.body}
+              name={getUser(f.userId)?.name ?? t('common.unknown')}
+              role={getUser(f.userId)?.role}
+              unknown={!getUser(f.userId)}
+            />
             <Text style={{ color: colors.star, fontSize: 16 }} accessibilityLabel={starsLabel(f.rating, lang)}>
               {stars(f.rating)}
             </Text>

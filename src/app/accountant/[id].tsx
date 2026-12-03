@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Linking, Pressable, RefreshControl, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { PersonName } from '@/components/PersonName';
 
 import { PeriodEditor } from '@/components/Accountant';
 import { PhotoPreview } from '@/components/PhotoPreview';
@@ -280,7 +281,7 @@ function ListenerRow({
   status: PaymentStatus;
   request?: PaymentRequest;
 }) {
-  const { markPaid, undoPaid, setExempt } = useStore();
+  const { markPaid, undoPaid, setExempt, getUser } = useStore();
   const { t } = useI18n();
   const { busy, error, run } = useAction();
   const proof = useProofViewer(request);
@@ -289,7 +290,7 @@ function ListenerRow({
       <Card style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1, gap: 6 }}>
-            <Text style={[styles.title, { fontSize: 15 }]}>{name}</Text>
+            <PersonName style={[styles.title, { fontSize: 15 }]} name={name} role={getUser(userId)?.role} unknown={!getUser(userId)} />
             <StatusBadge status={status} />
             {request ? (
               <Text testID={`request-${request.userId}`} style={{ color: colors.text }}>

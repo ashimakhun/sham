@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, View, type SwitchProps, type TextInputProps, type ViewStyle } from 'react-native';
 
 import { Text, TextInput } from '@/components/AppText';
+import { nameColor, nameLabel } from '@/components/PersonName';
 
 import { useI18n } from '@/i18n/context';
 import { colors, roleColor } from '@/lib/theme';
@@ -165,20 +166,29 @@ export function StatusBadge({ status }: { status: HomeworkStatus }) {
 export function RoleBadge({ role, label }: { role: Role; label?: string }) {
   const { t } = useI18n();
   return (
-    <View style={[styles.badge, { backgroundColor: roleColor[role] + '1A' }]}>
+    // ARU-236 AC 9: the name colours on a light tint; the teacher's 10 % tint of the text colour is too faint, so grey.
+    <View style={[styles.badge, { backgroundColor: role === 'teacher' ? colors.mutedSoft : roleColor[role] + '1A' }]}>
       <Text style={[styles.badgeText, { color: roleColor[role] }]}>{label ?? t(`role.${role}`)}</Text>
     </View>
   );
 }
 
-/** "Owner: <name> · <date>" line for a course (ARU-9); the owner is `Course.createdById`. */
-export function OwnerLine({ name, date }: { name: string; date: string }) {
-  const { t } = useI18n();
+/** "Owner: <name> · <date>" line for a course (ARU-9); the owner is `Course.createdById`. ARU-236: only the name part
+ *  is coloured by the owner's role (grey for an unknown account) and read with the role. */
+export function OwnerLine({ name, date, role, unknown }: { name: string; date: string; role?: Role | null; unknown?: boolean }) {
+  const { t, lang } = useI18n();
+  const prefix = t('courses.ownerPrefix');
   return (
-    <Text style={styles.muted} numberOfLines={1}>
-      <Text style={{ ...font(500) }}>{t('courses.ownerPrefix')} </Text>
+    <Text
+      style={styles.muted}
+      numberOfLines={1}
+      accessibilityLabel={`${prefix} ${unknown ? name : nameLabel(name, role, lang)} · ${date}`}>
+      <Text style={{ ...font(500) }}>{prefix} </Text>
       <Text>
-        {name} · {date}
+        <Text style={{ color: nameColor(role, unknown) }} testID="owner-name">
+          {name}
+        </Text>
+        {` · ${date}`}
       </Text>
     </Text>
   );

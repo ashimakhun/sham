@@ -38,6 +38,7 @@ export default function BlockedPeopleScreen() {
               count={people.length}
               testID={`blocked-${u.id}`}
               name={u.name}
+              role={u.role}
               trailing={
                 <Pressable
                   accessibilityRole="button"

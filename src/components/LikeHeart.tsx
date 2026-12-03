@@ -7,9 +7,10 @@ import { useI18n } from '@/i18n/context';
 import { type Language, translate } from '@/i18n';
 import { useStore } from '@/lib/store';
 import { colors } from '@/lib/theme';
-import type { MaterialLike, User } from '@/lib/types';
+import type { MaterialLike, Role, User } from '@/lib/types';
 import { useAction } from '@/lib/useAction';
 import { Text } from '@/components/AppText';
+import { nameColor, nameLabel } from '@/components/PersonName';
 
 // User-visible texts of the like heart (ARU-120), from the EN/RU catalog (ARU-132), with Russian plurals.
 export const likeTexts = {
@@ -94,13 +95,15 @@ export function LikeRow({
 }
 
 /** ARU-120: one liker in the post page's list: the name, and a filled heart that is only decoration. */
-export function LikerRow({ name }: { name: string }) {
+export function LikerRow({ name, role }: { name: string; role?: Role | null }) {
+  const { lang } = useI18n();
+  // ARU-236: the name coloured by role, read with the role.
   return (
     <View
       accessible
-      accessibilityLabel={name}
+      accessibilityLabel={nameLabel(name, role, lang)}
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <Text style={[styles.body, { flexShrink: 1 }]}>{name}</Text>
+      <Text style={[styles.body, { flexShrink: 1, color: nameColor(role) }]}>{name}</Text>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Ionicons name="heart" size={18} color={colors.primary} />
       </View>

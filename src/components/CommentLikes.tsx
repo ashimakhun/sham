@@ -131,7 +131,7 @@ function LikedBySheet({ visible, likers, onClose }: { visible: boolean; likers: 
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 12 }}>
           {likers.map((u) => (
-            <LikerRow key={u.id} name={u.name} />
+            <LikerRow key={u.id} name={u.name} role={u.role} />
           ))}
         </ScrollView>
         <Pressable
