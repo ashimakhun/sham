@@ -63,6 +63,7 @@ import type {
   MaterialFile,
   MaterialFileEdit,
   Meeting,
+  MaterialComment,
   MaterialLike,
   CourseFeedback,
   MeetingAttendance,
@@ -113,6 +114,17 @@ export type Store = {
   assignmentSentCounts: Record<string, AssignmentSentCount>;
   /** Likes on Blog posts (ARU-52), newest first: every approved user sees all. */
   materialLikes: MaterialLike[];
+  /** ARU-226: comments on Blog posts, oldest first, without those by people I've blocked. Not live: reloaded with
+   *  everything else, and by refreshMaterialComments() when a post opens. */
+  materialComments: MaterialComment[];
+  /** ARU-226 AC 2: adds my comment to a Blog post. The database trims it and refuses blank, too long or listed words. */
+  addMaterialComment: (materialId: string, body: string) => Promise<void>;
+  /** ARU-226 AC 4: changes the text of my own comment. A comment deleted meanwhile is an error; the list is reloaded. */
+  updateMaterialComment: (id: string, body: string) => Promise<void>;
+  /** ARU-226 AC 5 / 6: deletes a comment (its author, the post's author or the teacher). Already gone is fine. */
+  deleteMaterialComment: (id: string) => Promise<void>;
+  /** ARU-226: refetches the comments only (the post page, on focus). Keeps what is loaded if it fails. */
+  refreshMaterialComments: () => Promise<void>;
   /** Course feedback (ARU-53), newest first: every approved user sees it for the courses they can see. */
   courseFeedback: CourseFeedback[];
   /** ARU-63: disciplines the user can see, A-Z (hidden ones only for the teacher). */
@@ -520,6 +532,14 @@ function toSentCounts(data: AssignmentSentCountRow[] | null): Record<string, Ass
   );
 }
 type MaterialLikeRow = { material_id: string; user_id: string; created_at: string };
+type MaterialCommentRow = {
+  id: string;
+  material_id: string;
+  author_id: string | null;
+  body: string;
+  created_at: string;
+  updated_at: string;
+};
 type FeedbackRow = {
   id: string;
   course_id: string;
@@ -744,6 +764,15 @@ const toMaterialLike = (r: MaterialLikeRow): MaterialLike => ({
   materialId: r.material_id,
   userId: r.user_id,
   createdAt: r.created_at,
+});
+
+const toMaterialComment = (r: MaterialCommentRow): MaterialComment => ({
+  id: r.id,
+  materialId: r.material_id,
+  authorId: r.author_id,
+  body: r.body,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
 });
 
 const toFeedback = (r: FeedbackRow): CourseFeedback => ({
@@ -1080,6 +1109,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [meetingListenerNotes, setMeetingListenerNotes] = useState<MeetingListenerNote[]>([]);
   const [assignmentSentCounts, setAssignmentSentCounts] = useState<Record<string, AssignmentSentCount>>({});
   const [materialLikes, setMaterialLikes] = useState<MaterialLike[]>([]);
+  // ARU-226: comments on Blog posts, oldest first.
+  const [materialComments, setMaterialComments] = useState<MaterialComment[]>([]);
   const [courseFeedback, setCourseFeedback] = useState<CourseFeedback[]>([]);
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [courseBilling, setCourseBilling] = useState<CourseBilling[]>([]);
@@ -1184,6 +1215,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setMeetingListenerNotes([]);
         setAssignmentSentCounts({});
         setMaterialLikes([]);
+        setMaterialComments([]);
         setCourseFeedback([]);
         setCourseBilling([]);
         setPhotoDeletionStart(null);
@@ -1222,6 +1254,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setGeneralUnread(Number(res.data ?? 0) || 0);
   }, [userId]);
 
+  // ARU-226: Blog comments, oldest first. Null on an error (offline, or before 0089 runs).
+  const fetchComments = useCallback(async (): Promise<MaterialComment[] | null> => {
+    const res = await Promise.resolve(
+      supabase
+        .from('material_comments')
+        .select('id, material_id, author_id, body, created_at, updated_at')
+        .order('created_at')
+        .order('id'),
+    ).catch(() => null);
+    if (!res || res.error) return null;
+    return ((res.data as MaterialCommentRow[] | null) ?? []).map(toMaterialComment);
+  }, []);
+
   // ARU-158 AC 6: open reports and those resolved in the last 30 days (RLS: the teacher's workspace only). Null on error.
   const fetchReports = useCallback(async (): Promise<ContentReport[] | null> => {
     const since = new Date(Date.now() - RESOLVED_REPORT_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -1243,7 +1288,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       // RLS returns nothing but the own profile to an account that isn't approved (ARU-43), so these all succeed
       // (empty) for it and the app shows the waiting screen.
-      const [profileRows, hw, mats, crs, members, mtgs, asgs, att, files, likes, fb, discs, listenerNotes, own, agreements, hwFiles, hwPdfs] = await Promise.all([
+      const [profileRows, hw, mats, crs, members, mtgs, asgs, att, files, likes, fb, discs, listenerNotes, own, agreements, hwFiles, hwPdfs, comments] = await Promise.all([
         // '*' so the app keeps working if the access_status column (0021) isn't there yet.
         supabase.from('profiles').select('*').order('full_name'),
         supabase.from('homework').select('*').order('created_at', { ascending: false }),
@@ -1279,6 +1324,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // ARU-192: every homework's PDF (RLS: those of homework I can read). A failure (offline, or before 0084) gives
         // null here: no PDFs are shown.
         Promise.resolve(supabase.from('homework_pdfs').select('homework_id, path, name, size')).catch(() => null),
+        // ARU-226: every Blog comment of the workspace, oldest first (RLS: approved users). A failure (offline, or
+        // before 0089) gives null here: no comments are shown.
+        fetchComments(),
       ]);
       if (!current()) return;
       // ARU-165: only an account with a username has a recovery code: ask whether it is saved, before the data is
@@ -1347,6 +1395,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       );
       setMaterialFiles(rows<MaterialFileRow>(files).map(toMaterialFile));
       setMaterialLikes(rows<MaterialLikeRow>(likes).map(toMaterialLike));
+      setMaterialComments(comments ?? []);
       setCourseFeedback(rows<FeedbackRow>(fb).map(toFeedback));
       // Before 0031_disciplines.sql runs there is no table: no disciplines, and the rest of the app keeps working.
       setDisciplines(discs.error ? [] : ((discs.data as DisciplineRow[] | null) ?? []).map(toDiscipline));
@@ -1458,7 +1507,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // A dropped answer leaves "loaded" to the load that replaced it (or to the next user's first load).
       if (current()) setLoadedFor(userId);
     }
-  }, [userId, loadUnread, loadGeneralUnread, verifyUser, fetchReports]);
+  }, [userId, loadUnread, loadGeneralUnread, verifyUser, fetchReports, fetchComments]);
 
   // ARU-198 AC 9: the newest load() still running, so a notification tap waits for it (e.g. the one that starts when
   // Sham comes back from the background, ARU-156) instead of starting a second one.
@@ -1623,6 +1672,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const blockedSet = useMemo(() => new Set(blockedIds), [blockedIds]);
   const isBlocked = useCallback((authorId: string | null | undefined) => !!authorId && blockedSet.has(authorId), [blockedSet]);
   const visibleMaterials = useMemo(() => materials.filter((m) => !isBlocked(m.teacherId)), [materials, isBlocked]);
+  // ARU-226 AC 11: comments by people I've blocked are left out (the post page and the Blog card's count).
+  const visibleComments = useMemo(
+    () => materialComments.filter((c) => !isBlocked(c.authorId)),
+    [materialComments, isBlocked],
+  );
   const visibleListenerNotes = useMemo(
     () => meetingListenerNotes.filter((n) => !isBlocked(n.authorId)),
     [meetingListenerNotes, isBlocked],
@@ -1765,7 +1819,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ARU-158: a chat message, Blog post or review through delete_content() (0064), which checks who may delete it.
   // Content that is already gone is not an error.
-  const deleteThroughFunction = async (kind: 'course_message' | 'general_message' | 'blog_post' | 'review', id: string) => {
+  const deleteThroughFunction = async (
+    kind: 'course_message' | 'general_message' | 'blog_post' | 'review' | 'blog_comment',
+    id: string,
+  ) => {
     check(await supabase.rpc('delete_content', { kind, content: id }));
   };
 
@@ -1794,6 +1851,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     await deleteThroughFunction(kind, id);
   };
+
+  // ARU-226: only the comments, so adding, editing or deleting one doesn't reload everything.
+  const refreshMaterialComments = useCallback(async () => {
+    if (!userId) return;
+    const list = await fetchComments();
+    if (list && authUser.current === userId) setMaterialComments(list);
+  }, [userId, fetchComments]);
 
   const loadReports = useCallback(async () => {
     const reports = await fetchReports();
@@ -1831,6 +1895,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     meetingListenerNotes: visibleListenerNotes,
     assignmentSentCounts,
     materialLikes,
+    materialComments: visibleComments,
+    addMaterialComment: async (materialId, body) => {
+      if (!currentUser) throw new Error('Please sign in again.');
+      check(await supabase.rpc('add_material_comment', { material: materialId, new_body: body }));
+      await refreshMaterialComments();
+    },
+    updateMaterialComment: async (id, body) => {
+      if (!currentUser) throw new Error('Please sign in again.');
+      const res = await supabase.rpc('update_material_comment', { comment: id, new_body: body });
+      // Deleted while it was being edited: the list is reloaded, and the error says so.
+      if (res.error?.code === NOT_FOUND) await refreshMaterialComments();
+      check(res);
+      await refreshMaterialComments();
+    },
+    deleteMaterialComment: async (id) => {
+      const res = await supabase.rpc('delete_material_comment', { comment: id });
+      // "Not found": an earlier tap or someone else already deleted it.
+      if (res.error?.code !== NOT_FOUND) check(res);
+      await refreshMaterialComments();
+    },
+    refreshMaterialComments,
     courseFeedback,
     disciplines: sortedDisciplines,
     getDiscipline,

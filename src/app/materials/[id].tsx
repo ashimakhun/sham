@@ -1,8 +1,11 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Linking, ScrollView } from 'react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Linking, RefreshControl } from 'react-native';
 
 import { ReportMenu } from '@/components/ContentMenu';
+import { KeyboardForm } from '@/components/KeyboardForm';
 import { LikerRow, LikeRow, likesOf } from '@/components/LikeHeart';
+import { MaterialComments } from '@/components/MaterialComments';
 import { MarkdownText } from '@/components/MarkdownText';
 import { Button, Card, EmptyState, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
@@ -13,9 +16,29 @@ import { Text } from '@/components/AppText';
 
 export default function MaterialDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { materials, materialLikes, currentUser, getUser, deleteMaterial } = useStore();
+  const { materials, materialLikes, currentUser, getUser, deleteMaterial, refresh, refreshMaterialComments } = useStore();
   const { busy, error, run } = useAction();
   const { t } = useI18n();
+  const [refreshing, setRefreshing] = useState(false);
+
+  // ARU-226: comments aren't live, so other people's new ones are fetched whenever the page opens.
+  useFocusEffect(
+    useCallback(() => {
+      refreshMaterialComments().catch(() => {});
+    }, [refreshMaterialComments]),
+  );
+
+  // ...and on pull to refresh, with the post itself (a post deleted meanwhile shows "not found").
+  async function onRefresh() {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } catch {
+      // Offline: what is loaded stays.
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   const item = materials.find((m) => m.id === id);
   if (!item) return <EmptyState title={t('materials.notFound')} />;
@@ -26,10 +49,10 @@ export default function MaterialDetailScreen() {
   const { likers, liked, count } = likesOf(item.id, materialLikes, getUser, currentUser?.id);
 
   return (
-    <ScrollView
-      style={styles.screen}
+    // ARU-226: a KeyboardForm, so the comment editor and Send stay above the keyboard and it can be closed.
+    <KeyboardForm
       contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic">
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
       {/* ARU-158 AC 1: the ⋯ menu (Report) at the header's right, on someone else's post. */}
       <Stack.Screen
         options={{
@@ -74,6 +97,8 @@ export default function MaterialDetailScreen() {
           }
         />
       )}
-    </ScrollView>
+      {/* ARU-226: the comments, below the post and its likers. */}
+      <MaterialComments post={item} />
+    </KeyboardForm>
   );
 }

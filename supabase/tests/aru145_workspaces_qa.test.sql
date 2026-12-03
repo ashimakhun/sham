@@ -94,6 +94,8 @@ insert into general_messages (id, author_id, body) values (t.x('XGM'), t.x('XS')
 insert into general_chat_reads (user_id, last_read_at) values (t.x('XS'), now());
 insert into materials (id, teacher_id, title, body) values (t.x('XMAT'), t.x('XT'), 'X post', 'x');
 insert into material_likes (material_id, user_id) values (t.x('XMAT'), t.x('XS'));
+-- ARU-226 (0089): a W2 comment on the W2 post (the guard takes the workspace from the post).
+insert into material_comments (material_id, author_id, body) values (t.x('XMAT'), t.x('XS'), 'A W2 comment');
 insert into material_files (id, author_id, name, storage_path, size_bytes)
   values (t.x('XF'), t.x('XT'), 'X pdf', t.x('XT') || '/' || t.x('XF') || '.pdf', 100);
 -- ARU-171: the Telegram links here became notification settings rows (XS's is added below, with a switch off).
@@ -114,8 +116,8 @@ insert into material_files (id, author_id, name, storage_path, size_bytes, cours
   values (t.x('AF'), t.id('M'), 'A pdf', t.id('M') || '/' || t.x('AF') || '.pdf', 100, t.id('A'), true);
 
 -- Every W2 row was set to W2 by the guard (no row defaults to the oldest workspace).
-select t.eq((select count(*) from information_schema.columns c where c.table_schema = 'public' and c.column_name = 'workspace_id'), 28::bigint,
-  'data: 28 workspace-scoped tables (23 + profiles; content_reports since ARU-158; push_devices and notification_settings since ARU-166; telegram_links dropped by ARU-171; homework_files since ARU-191; homework_reminders since ARU-193; homework_pdfs since ARU-192)');
+select t.eq((select count(*) from information_schema.columns c where c.table_schema = 'public' and c.column_name = 'workspace_id'), 29::bigint,
+  'data: 29 workspace-scoped tables (23 + profiles; content_reports since ARU-158; push_devices and notification_settings since ARU-166; telegram_links dropped by ARU-171; homework_files since ARU-191; homework_reminders since ARU-193; homework_pdfs since ARU-192; material_comments since ARU-226)');
 do $$
 declare r record; n bigint; missing text := '';
 begin

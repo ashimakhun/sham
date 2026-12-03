@@ -7,6 +7,7 @@ import { Text } from '@/components/AppText';
 
 import { AuthorFilter } from '@/components/AuthorFilter';
 import { LikeRow, likesOf } from '@/components/LikeHeart';
+import { CommentCount, commentsOf } from '@/components/MaterialComments';
 import { MarkdownText } from '@/components/MarkdownText';
 import { Button, Card, EmptyState, ErrorText, Segmented, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
@@ -19,7 +20,8 @@ const ALL = 'all';
 type Section = 'blog' | 'kb';
 
 export default function MaterialsScreen() {
-  const { currentUser, loading, refresh, materials, materialFiles, materialLikes, getUser, getCourse } = useStore();
+  const { currentUser, loading, refresh, materials, materialFiles, materialLikes, materialComments, getUser, getCourse } =
+    useStore();
   const { t, lang } = useI18n();
   // ARU-113: built on each render (not a module constant), so a language switch relabels it; the choice stays in state.
   const sections: { value: Section; label: string }[] = [
@@ -161,7 +163,14 @@ export default function MaterialsScreen() {
             </Pressable>
             <MarkdownText source={item.body} />
             {/* ARU-120: the heart on the right likes or unlikes without opening the post. */}
-            <LikeRow materialId={item.id} liked={liked} count={count}>
+            {/* ARU-226: the comment icon and count sit left of the heart; a tap on it opens the post. */}
+            <LikeRow
+              materialId={item.id}
+              liked={liked}
+              count={count}
+              extra={
+                <CommentCount materialId={item.id} count={commentsOf(item.id, materialComments).length} onPress={open} />
+              }>
               <Text style={styles.muted}>
                 {getUser(item.teacherId)?.name} · {formatDate(item.createdAt)}
                 {item.link ? ` · ${t('materials.hasLink')}` : ''}

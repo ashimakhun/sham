@@ -416,6 +416,16 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    trigger, no length check; adds `description` to the insert and update column grants; no policy or data changes,
    existing disciplines get `''`).
    Each migration has its own number; `npm run test:db` fails if two files share one.
+   After `0088_homework_checkers.sql` (ARU-223) run `0089_material_comments.sql` (ARU-226: comments on Blog posts.
+   Adds the table `material_comments` (post, author, text, created and edited times, workspace) with RLS: approved
+   users of the workspace read it; `author_id` is nullable with `on delete set null`, so a deleted account's comments
+   stay; a deleted post takes its comments with it; the restrictive workspace policy and guard of 0059 and the word
+   filter of 0065 apply. The functions `add_material_comment()`, `update_material_comment()` and
+   `delete_material_comment()` are the only way to write it: anyone approved adds, only the author edits, and the
+   author, the post's author (while a teacher or mentor) and the teacher delete. Adds the report kind `blog_comment`
+   to `content_reports`, `report_content()`, `report_content_exists()` and `delete_content()`. Not in the realtime
+   publication: comments reload when a post opens or is pulled to refresh. Changes no existing row and deletes
+   nothing; no Edge Function changes).
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
    so with it on, new accounts could never be confirmed.
@@ -987,7 +997,7 @@ redeploy of `delete-account`.
 
 ### Handling reports (ARU-158)
 
-Users report a chat message, meeting notes, a Blog post, a Knowledge base PDF or a course review (long-press a chat
+Users report a chat message, meeting notes, a Blog post, a Blog comment (ARU-226), a Knowledge base PDF or a course review (long-press a chat
 message, or the **⋯** menu elsewhere) with a reason and an optional comment. Each report keeps the content's text and
 author as they were, so it stays readable after the content changes or is deleted. The workspace's teacher handles
 reports in **Profile → Reports** (the button shows the number of open reports): **Delete content** deletes it for
@@ -1256,9 +1266,9 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | General chat (read / post; no edit) | ✓ | ✓ | ✓ |
 | Delete any course chat message (ARU-158; nobody deletes their own) | | own courses (current owner) | ✓ (all courses) |
 | Delete any general chat message (ARU-158) | | | ✓ |
-| Report a chat message, notes, a Blog post, a PDF or a review they can see, not their own (ARU-158) | ✓ | ✓ | ✓ |
+| Report a chat message, notes, a Blog post, a Blog comment (ARU-226), a PDF or a review they can see, not their own (ARU-158) | ✓ | ✓ | ✓ |
 | See reports (Profile → Reports), delete reported content, dismiss reports (ARU-158; not about their own content: operator only) | | | ✓ |
-| Block / unblock a person, see own Blocked people (ARU-162; hides their chat messages, notes, Blog posts and reviews from me; private: nobody else sees blocks) | ✓ | ✓ | ✓ |
+| Block / unblock a person, see own Blocked people (ARU-162; hides their chat messages, notes, Blog posts, Blog comments (ARU-226) and reviews from me; private: nobody else sees blocks) | ✓ | ✓ | ✓ |
 | Delete any Blog post or course review (ARU-158) | | | ✓ |
 | General chat new message count (`general_chat_reads`, own row only) | ✓ | ✓ | ✓ |
 | See course meetings        | courses they're in | ✓ (all courses)  | ✓       |
@@ -1276,6 +1286,11 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | See materials              | ✓         | ✓                  | ✓       |
 | Share / delete materials   |           | ✓ (own materials)  | ✓ (own) |
 | Like Blog posts, see who liked them | ✓ | ✓                | ✓       |
+| Read the comments on any Blog post, add a comment (ARU-226; formatted like posts, up to 10,000 characters, word filter applies) | ✓ | ✓ | ✓ |
+| Edit own comment (ARU-226; shown as "Edited"; never a deleted account's) | ✓ | ✓ | ✓ |
+| Delete own comment (ARU-226) | ✓ | ✓ | ✓ |
+| Delete any comment on own Blog post (ARU-226; only while still a teacher or mentor) | | ✓ | ✓ |
+| Delete any comment in the workspace (ARU-226; also from Profile → Reports) | | | ✓ |
 | Add / edit / delete own course feedback | if a listener and the course started | if a listener and the course started | |
 | Read course feedback and average | courses they can see (hidden: only if in it) | same | ✓ (all) |
 | See Knowledge base, open PDFs | ✓      | ✓                  | ✓       |
