@@ -165,7 +165,7 @@ describe("AC 8: refusals in Russian", () => {
     expect(screen.getByText("Нет доступа")).toBeTruthy();
     expect(
       screen.getByText(
-        "Изменять курс могут только его куратор или преподаватель.",
+        "Изменять курс могут только его преподаватель или учитель.",
       ),
     ).toBeTruthy();
     await view.rerender(
@@ -175,7 +175,7 @@ describe("AC 8: refusals in Russian", () => {
     );
     expect(
       screen.getByText(
-        "Сменить куратора курса могут только его куратор или преподаватель.",
+        "Сменить преподавателя курса могут только его преподаватель или учитель.",
       ),
     ).toBeTruthy();
   });

@@ -126,7 +126,7 @@ describe('AC 6 / AC 11', () => {
     expect(publish().props.accessibilityLabel).toBe('Опубликовать');
     expect(publish().props.accessibilityHint).toBe('Эти заметки увидите только вы.');
     await fireEvent(publish(), 'valueChange', true);
-    expect(publish().props.accessibilityHint).toBe('Эти заметки увидят все участники курса и преподаватель.');
+    expect(publish().props.accessibilityHint).toBe('Эти заметки увидят все участники курса и учитель.');
     await view.unmount();
     delete params.edit;
     await render(ru(<MeetingNotesScreen />));
