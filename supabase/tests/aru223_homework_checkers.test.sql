@@ -63,10 +63,10 @@ select t.eq((select count(*) from homework), 0::bigint, 'AC3 mentor M2 (no cours
 -- AC 1: who picks checkers.
 reset role; select t.login('N');
 select t.eq(t.hint_of($$select set_homework_checker('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b3', true)$$),
-  'sham:homework_checker_role', 'AC1 a mentor listener who isn''t the owner can''t pick checkers');
+  'sham:homework_checker_role_v2', 'AC1 a mentor listener who isn''t the owner can''t pick checkers');
 reset role; select t.login('S1');
 select t.eq(t.hint_of($$select set_homework_checker('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b3', true)$$),
-  'sham:homework_checker_role', 'AC1 a student can''t pick checkers');
+  'sham:homework_checker_role_v2', 'AC1 a student can''t pick checkers');
 reset role; select t.login('M');
 select t.eq(t.hint_of($$select set_homework_checker('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1', true)$$),
   'sham:homework_checker_mentor_listener', 'AC1 a student listener can''t be a checker');
@@ -119,18 +119,18 @@ select t.eq(t.affected($$update homework set mentor_comment = 'Fine', checked_by
 -- AC 5 / AC 9: only the owner and the teacher remove listeners (and list or delete their files).
 reset role; select t.login('M2');
 select t.eq(t.hint_of($$select * from listener_homework_photos('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1')$$),
-  'sham:listener_remove_owner_only', 'AC5 checker M2: listener_homework_photos refused');
+  'sham:listener_remove_owner_only_v2', 'AC5 checker M2: listener_homework_photos refused');
 select t.eq(t.hint_of($$select * from listener_homework_pdfs('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1')$$),
-  'sham:listener_remove_owner_only', 'AC5 checker M2: listener_homework_pdfs refused');
+  'sham:listener_remove_owner_only_v2', 'AC5 checker M2: listener_homework_pdfs refused');
 select t.eq(t.hint_of($$select remove_listener('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c2')$$),
-  'sham:listener_remove_owner_only', 'AC9 checker M2 can''t remove a listener');
+  'sham:listener_remove_owner_only_v2', 'AC9 checker M2 can''t remove a listener');
 select t.eq(t.affected($$delete from storage.objects where name like '%/a1.jpg' or name like '%/work.pdf'$$), 0::bigint,
   'AC5 checker M2 can''t delete the listener''s files');
 reset role; select t.login('N');
 select t.eq(t.hint_of($$select remove_listener('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c2')$$),
-  'sham:listener_remove_owner_only', 'AC9 mentor N (not the owner) can''t remove a listener');
+  'sham:listener_remove_owner_only_v2', 'AC9 mentor N (not the owner) can''t remove a listener');
 select t.eq(t.hint_of($$select * from listener_homework_photos('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1')$$),
-  'sham:listener_remove_owner_only', 'AC5 N: listener_homework_photos refused');
+  'sham:listener_remove_owner_only_v2', 'AC5 N: listener_homework_photos refused');
 select t.lives($$insert into course_members (course_id, user_id, added_by) values ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000b2')$$,
   'AC9 adding listeners is unchanged: N adds S3 to A');
 reset role; select t.login('M');
@@ -149,13 +149,13 @@ select t.eq((select count(*) from homework where course_id = t.id('A') and stude
 -- AC 8: only the current owner or the teacher changes the owner.
 select t.login('M2');
 select t.eq(t.hint_of($$select change_course_owner('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b1')$$),
-  'sham:owner_change_owner_only', 'AC8 checker M2 can''t change B''s owner');
+  'sham:owner_change_owner_only_v2', 'AC8 checker M2 can''t change B''s owner');
 reset role; select t.login('M');
 select t.eq(t.hint_of($$select change_course_owner('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b1')$$),
-  'sham:owner_change_owner_only', 'AC8 mentor M can''t make themselves the owner of B');
+  'sham:owner_change_owner_only_v2', 'AC8 mentor M can''t make themselves the owner of B');
 reset role; select t.login('S1');
 select t.eq(t.hint_of($$select change_course_owner('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b1')$$),
-  'sham:owner_change_role', 'AC8 a student keeps the old error');
+  'sham:owner_change_role_v2', 'AC8 a student keeps the old error');
 reset role; select t.login('T');
 select t.lives($$select change_course_owner('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b1')$$,
   'AC8 the teacher hands B from N to M');
@@ -171,9 +171,9 @@ select t.lives($$select set_homework_checker('00000000-0000-0000-0000-0000000000
 reset role; select t.login('N');
 select t.eq(t.seen('B'), 0::bigint, 'AC8 the old owner N no longer sees B''s homework');
 select t.eq(t.hint_of($$select set_homework_checker('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b3', false)$$),
-  'sham:homework_checker_role', 'AC8 the old owner N can''t change B''s checkers');
+  'sham:homework_checker_role_v2', 'AC8 the old owner N can''t change B''s checkers');
 select t.eq(t.hint_of($$select change_course_owner('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b2')$$),
-  'sham:owner_change_owner_only', 'AC8 the old owner N can''t take B back');
+  'sham:owner_change_owner_only_v2', 'AC8 the old owner N can''t take B back');
 reset role; select t.login('M');
 select t.lives($$select change_course_owner('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b2')$$,
   'AC8 the current owner M hands B back to N');

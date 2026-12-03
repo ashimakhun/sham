@@ -82,17 +82,17 @@ select t.eq(pg_temp.set('00000000-0000-0000-0000-0000001820c1', 'Owner on hidden
 
 -- Refused: non-owner mentors, students, pending accounts.
 select t.login('M2');
-select t.eq(pg_temp.set(t.id('A'), 'nope'), '42501 | sham:course_description_owner_only', 'a mentor listener (not owner) is refused');
+select t.eq(pg_temp.set(t.id('A'), 'nope'), '42501 | sham:course_description_owner_only_v2', 'a mentor listener (not owner) is refused');
 select t.login('N');
-select t.eq(pg_temp.set(t.id('A'), 'nope'), '42501 | sham:course_description_owner_only', 'another mentor is refused');
+select t.eq(pg_temp.set(t.id('A'), 'nope'), '42501 | sham:course_description_owner_only_v2', 'another mentor is refused');
 select t.login('M');
 select t.eq(pg_temp.set('00000000-0000-0000-0000-0000001820c1', 'nope'), 'P0002 | sham:course_not_found',
   'a mentor on a hidden course they don''t own: not found');
 select t.eq(pg_temp.set('00000000-0000-0000-0000-0000001820ff', 'nope'), 'P0002 | sham:course_not_found', 'an unknown course: not found');
 select t.login('S1');
-select t.eq(pg_temp.set(t.id('A'), 'nope'), '42501 | sham:course_description_owner_only', 'a listener student is refused');
+select t.eq(pg_temp.set(t.id('A'), 'nope'), '42501 | sham:course_description_owner_only_v2', 'a listener student is refused');
 select t.login('S2');
-select t.eq(pg_temp.set(t.id('A'), 'nope'), '42501 | sham:course_description_owner_only', 'a student in nothing is refused');
+select t.eq(pg_temp.set(t.id('A'), 'nope'), '42501 | sham:course_description_owner_only_v2', 'a student in nothing is refused');
 reset role;
 select pg_temp.as_pending();
 select t.ok(pg_temp.set(t.id('A'), 'nope') <> 'no error', 'a pending account is refused');
@@ -110,7 +110,7 @@ select t.eq(pg_temp.desc_of(t.id('A')), '', 'still empty after a direct update')
 select t.login('T');
 select t.lives(format('select change_course_owner(%L, %L)', t.id('A'), t.id('N')), 'the teacher gives A to N');
 select t.login('M');
-select t.eq(pg_temp.set(t.id('A'), 'old owner'), '42501 | sham:course_description_owner_only', 'AC8 the former owner is refused');
+select t.eq(pg_temp.set(t.id('A'), 'old owner'), '42501 | sham:course_description_owner_only_v2', 'AC8 the former owner is refused');
 select t.login('N');
 select t.eq(pg_temp.set(t.id('A'), 'new owner'), 'no error', 'AC8 the new owner can');
 

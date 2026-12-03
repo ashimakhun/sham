@@ -177,10 +177,10 @@ select t.eq((select count(*) from content_reports), 12::bigint, 'AC5 the teacher
 -- AC 8 / 9: resolve.
 select t.login('S1');
 select t.eq(pg_temp.err(format('select resolve_report(%L, %L)', pg_temp.report_id('S2', 'course_message', t.r('mA1')), 'dismissed')),
-  '42501 | sham:report_teacher_only', 'access: a student can''t resolve');
+  '42501 | sham:report_teacher_only_v2', 'access: a student can''t resolve');
 select t.login('M');
 select t.eq(pg_temp.err(format('select resolve_report(%L, %L)', pg_temp.report_id('S2', 'course_message', t.r('mA1')), 'dismissed')),
-  '42501 | sham:report_teacher_only', 'access: a course owner can''t resolve');
+  '42501 | sham:report_teacher_only_v2', 'access: a course owner can''t resolve');
 select t.login('T');
 select t.eq(pg_temp.err(format('select resolve_report(%L, %L)', pg_temp.report_id('S2', 'course_message', t.r('mA1')), 'open')),
   '22023 | sham:report_status_values', 'resolve: only removed or dismissed');
