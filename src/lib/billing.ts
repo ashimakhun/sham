@@ -40,6 +40,25 @@ export function ownBilling(billing: CourseBilling[], user: User | null | undefin
   return billing.filter((b) => accountantOf(b) === user!.id);
 }
 
+/**
+ * ARU-239 AC 3 / AC 6: who the teacher can give `course` to, A–Z: approved mentors with Accountant on in the course's
+ * workspace; for a hidden course only its owner and listeners. Mirrors can_handle_billing() (0092), which the database
+ * checks again in reassign_paid_course().
+ */
+export function eligibleAccountants(
+  course: Pick<Course, 'id' | 'hidden' | 'createdById'>,
+  users: User[],
+  members: CourseMember[],
+): User[] {
+  return users
+    .filter(isAccountant)
+    .filter(
+      (u) =>
+        !course.hidden || u.id === course.createdById || members.some((m) => m.courseId === course.id && m.userId === u.id),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
 /** "Pays 1–5 of each month" (one day: "Pays 5 of each month"). */
 export function periodText(b: Pick<CourseBilling, 'startDay' | 'endDay'>, lang: Language = currentLanguage()) {
   const days = b.startDay === b.endDay ? `${b.startDay}` : `${b.startDay}–${b.endDay}`;

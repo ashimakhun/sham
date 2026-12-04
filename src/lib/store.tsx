@@ -368,6 +368,9 @@ export type Store = {
   selectPaidCourse: (courseId: string, startDay: number, endDay: number) => Promise<void>;
   /** ARU-232: an accountant takes over a paid course nobody handles; another accountant's is db.billing_taken. */
   takePaidCourse: (courseId: string) => Promise<void>;
+  /** ARU-239: the teacher moves a paid course to another accountant, or to nobody (null). The same one again is a
+   *  no-op. Refused with db.billing_reassign_teacher_only / _not_accountant / _not_paid; the store reloads either way. */
+  reassignPaidCourse: (courseId: string, accountantId: string | null) => Promise<void>;
   /** An accountant or the teacher changes a paid course's period (applies from this month on). */
   setBillingPeriod: (courseId: string, startDay: number, endDay: number) => Promise<void>;
   /** An accountant unselects a paid course they handle, for everyone. Already gone counts as done; another's or a
@@ -2899,6 +2902,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     takePaidCourse: async (courseId) => {
       requireRole('mentor');
       const res = await supabase.rpc('take_paid_course', { course: courseId });
+      await load().catch(() => {});
+      check(res);
+    },
+    reassignPaidCourse: async (courseId, accountantId) => {
+      requireRole('teacher');
+      // AC 8: a course unselected meanwhile is refused; the reload then shows «Курс не платный».
+      const res = await supabase.rpc('reassign_paid_course', { course: courseId, accountant: accountantId });
       await load().catch(() => {});
       check(res);
     },
