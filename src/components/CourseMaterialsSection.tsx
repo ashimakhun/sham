@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { nameColor } from '@/components/PersonName';
 
 import { Card, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
@@ -42,7 +43,10 @@ export function CourseMaterialsSection({ course }: { course: Course }) {
           </Text>
           <View>
             <Text style={styles.muted} numberOfLines={1}>
-              {getUser(item.authorId)?.name ?? t('common.unknown')} · {formatDate(item.createdAt)} · {formatSize(item.sizeBytes, lang)}
+              <Text style={{ color: nameColor(getUser(item.authorId)?.role, !getUser(item.authorId)) }}>
+                {getUser(item.authorId)?.name ?? t('common.unknown')}
+              </Text>
+              {` · ${formatDate(item.createdAt)} · ${formatSize(item.sizeBytes, lang)}`}
             </Text>
           </View>
         </Pressable>

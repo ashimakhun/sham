@@ -140,15 +140,16 @@ describe('post page', () => {
     expect(s.likeMaterial).toHaveBeenCalledWith('A');
   });
 
-  it('AC 8, 9, 11: likers newest first, each with a decorative heart, no heading, rows read as the name', async () => {
+  // ARU-236 AC 2: each row is read as the name and then the role.
+  it('AC 8, 9, 11: likers newest first, each with a decorative heart, no heading, rows read as the name and role', async () => {
     setStore(store('S2', [like('A', 'S1', 1), like('A', 'T', 3), like('A', 'M', 2)]));
     await render(<MaterialDetailScreen />);
     const card = screen.getByTestId('liked-by');
     expect(within(card).queryByText('Liked by')).toBeNull();
     expect(within(card).getAllByLabelText(/./).map((n) => n.props.accessibilityLabel)).toEqual([
-      'Teacher Tess',
-      'Mentor Max',
-      'Student Sam',
+      'Teacher Tess, teacher',
+      'Mentor Max, mentor',
+      'Student Sam, student',
     ]);
     expect(within(card).queryAllByTestId('icon-heart')).toHaveLength(0); // not read by screen readers
     const hearts = within(card).getAllByTestId('icon-heart', hidden);

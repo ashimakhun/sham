@@ -88,7 +88,12 @@ function nonInter() {
     .filter((n) => !String(n.props.testID ?? "").startsWith("icon-"))
     .map((n) => ({
       f: effectiveFamily(n),
-      text: String(JSON.stringify(n.props.children)).slice(0, 40),
+      // ARU-236: a line can hold a nested Text element (a coloured name), which JSON.stringify can't print.
+      text: [n.props.children]
+        .flat()
+        .map((c) => (typeof c === "string" ? c : "<Text>"))
+        .join("")
+        .slice(0, 40),
     }))
     .filter(
       ({ f }) =>

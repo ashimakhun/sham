@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { PersonName } from '@/components/PersonName';
 import { Button, Card, EmptyState, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { confirmAction } from '@/lib/confirm';
@@ -27,7 +28,7 @@ import { colors, formatDateTime } from '@/lib/theme';
  */
 export default function HomeworkSentScreen() {
   const { id: courseId, meetingId } = useLocalSearchParams<{ id: string; meetingId: string }>();
-  const { currentUser, courseMembers, getCourse, meetings, assignments, homeworkCheckers } = useStore();
+  const { currentUser, courseMembers, getCourse, getUser, meetings, assignments, homeworkCheckers } = useStore();
   const { t, lang } = useI18n();
 
   const course = getCourse(courseId);
@@ -180,9 +181,13 @@ export default function HomeworkSentScreen() {
               <>
                 {/* Long names wrap, never cut off. */}
                 {missing.map((l) => (
-                  <Text key={l.userId} style={styles.body}>
-                    {l.name || t('common.unknown')}
-                  </Text>
+                  <PersonName
+                    key={l.userId}
+                    style={styles.body}
+                    name={l.name || t('common.unknown')}
+                    role={getUser(l.userId)?.role}
+                    unknown={!l.name}
+                  />
                 ))}
                 <ErrorText error={sendError} />
                 {data.reminder.canRemind ? (
@@ -208,9 +213,13 @@ export default function HomeworkSentScreen() {
               {t('homeworkSent.sent', { n: sent.length })}
             </Text>
             {sent.map((l) => (
-              <Text key={l.userId} style={styles.body}>
-                {l.name || t('common.unknown')}
-              </Text>
+              <PersonName
+                key={l.userId}
+                style={styles.body}
+                name={l.name || t('common.unknown')}
+                role={getUser(l.userId)?.role}
+                unknown={!l.name}
+              />
             ))}
           </Card>
         </>

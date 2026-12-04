@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { PersonName } from '@/components/PersonName';
 import { CommentLikes } from '@/components/CommentLikes';
 import { ActionMenu, type MenuAction, MoreButton, openReport, useBlockAction } from '@/components/ContentMenu';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
@@ -176,9 +177,8 @@ function CommentCard({
   const [open, setOpen] = useState(false);
   const own = canEditComment(currentUser, comment);
   // AC 12: no author any more means they deleted their account.
-  const author = comment.authorId
-    ? (getUser(comment.authorId)?.name ?? t('common.unknown'))
-    : t('common.deletedAccount');
+  const authorUser = comment.authorId ? getUser(comment.authorId) : undefined;
+  const author = comment.authorId ? (authorUser?.name ?? t('common.unknown')) : t('common.deletedAccount');
   const edited = new Date(comment.updatedAt).getTime() > new Date(comment.createdAt).getTime();
 
   function remove() {
@@ -210,7 +210,7 @@ function CommentCard({
     <Card testID={`comment-${comment.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <View style={{ gap: 2, flex: 1 }}>
-          <Text style={{ ...font(600), color: colors.text }}>{author}</Text>
+          <PersonName style={{ ...font(600) }} name={author} role={authorUser?.role} unknown={!authorUser} />
           <Text style={styles.muted}>{formatDateTime(comment.createdAt)}</Text>
           {edited ? (
             <Text style={styles.muted}>{t('notes.edited', { when: formatDateTime(comment.updatedAt) })}</Text>

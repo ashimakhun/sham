@@ -2,11 +2,13 @@
 // supabase/tests/aru61_general_chat.test.sql. Waiting and declined accounts only ever see the access screen.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
 
 import ProfileScreen from '@/app/(tabs)/profile';
 import GeneralChatScreen from '@/app/general-chat';
 import { AccessGate } from '@/components/AccessGate';
 import { canUseGeneralChat } from '@/lib/roles';
+import { roleColor } from '@/lib/theme';
 import type { GeneralMessage } from '@/lib/types';
 
 import { fakeStore, users } from './helpers/fakeStore';
@@ -43,13 +45,17 @@ describe('AC1: General chat button on Profile', () => {
 });
 
 describe('AC2–AC6: the chat screen', () => {
-  it('AC2: shows every author with name, role badge and time, newest at the bottom, no Owner badge', async () => {
+  // ARU-236 AC 5: the role badge is gone; the name is coloured by role and read with it.
+  it('AC2: shows every author with name (coloured by role) and time, newest at the bottom, no Owner badge', async () => {
     const page = [msg('g3', 'S1', 'Hi from Sam', 3), msg('g2', 'M', 'Hi from Max', 2), msg('g1', 'T', 'Hi from Tess', 1)];
     setStore(fakeStore('S2', { loadGeneralMessages: jest.fn(async () => ({ messages: page, hasMore: false })) }));
     await render(<GeneralChatScreen />);
     expect(await screen.findByText('Hi from Tess')).toBeTruthy();
     for (const name of ['Student Sam', 'Mentor Max', 'Teacher Tess']) expect(screen.getByText(name)).toBeTruthy();
-    expect(screen.getAllByText(/Student|Mentor|Teacher/).length).toBeGreaterThanOrEqual(6); // names + role badges
+    expect(screen.getAllByText(/Student|Mentor|Teacher/)).toHaveLength(3); // the names only, no role badges
+    const color = (id: string) => StyleSheet.flatten(screen.getByTestId(`chat-author-${id}`).props.style).color;
+    expect(['g3', 'g2', 'g1'].map(color)).toEqual([roleColor.student, roleColor.mentor, roleColor.teacher]);
+    expect(screen.getByTestId('chat-author-g2').props.accessibilityLabel).toBe('Mentor Max, mentor');
     expect(screen.queryByText('Owner')).toBeNull();
   });
 
@@ -130,7 +136,7 @@ describe('AC2–AC6: the chat screen', () => {
     expect(await screen.findByText('Unknown user')).toBeTruthy();
   });
 
-  it('AC9: the role badge follows the current role', async () => {
+  it('AC9: the name colour follows the current role (ARU-236)', async () => {
     const page = [msg('g1', 'S2', 'Hello', 1)];
     const loadGeneralMessages = jest.fn(async () => ({ messages: page, hasMore: false }));
     const asMentor = { ...users.S2, role: 'mentor' as const };
@@ -138,7 +144,8 @@ describe('AC2–AC6: the chat screen', () => {
     setStore({ ...store, getUser: (id?: string) => (id === 'S2' ? asMentor : store.getUser(id)) });
     await render(<GeneralChatScreen />);
     await screen.findByText('Hello');
-    expect(screen.getByText('Mentor')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('chat-author-g1').props.style).color).toBe(roleColor.mentor);
+    expect(screen.getByTestId('chat-author-g1').props.accessibilityLabel).toBe('Student Sue, mentor');
   });
 
   it('the general chat never touches the course chat or its ARU-31 counters', async () => {

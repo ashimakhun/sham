@@ -340,6 +340,7 @@ export default function RolesScreen() {
               count={count}
               testID={`user-${item.id}`}
               name={item.name}
+              role={item.role}
               secondLine={secondLine}
               // AC 15: read as one: name, @username and, if on, Accountant.
               accessibilityLabel={[item.name, username ? `@${username}` : null, accountant ? t('roles.accountant') : null]

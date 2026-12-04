@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { PersonLine } from '@/components/PersonName';
 
 import { AuthorFilter } from '@/components/AuthorFilter';
 import { LikeRow, likesOf } from '@/components/LikeHeart';
@@ -122,9 +123,14 @@ export default function MaterialsScreen() {
                   {item.description}
                 </Text>
               )}
-              <Text style={styles.muted} numberOfLines={1}>
-                {authorName(item.authorId)} · {formatDate(item.createdAt)} · {formatSize(item.sizeBytes, lang)}
-              </Text>
+              <PersonLine
+                style={styles.muted}
+                numberOfLines={1}
+                name={authorName(item.authorId)}
+                role={getUser(item.authorId)?.role}
+                unknown={!getUser(item.authorId)}
+                rest={` · ${formatDate(item.createdAt)} · ${formatSize(item.sizeBytes, lang)}`}
+              />
               {course && (
                 <Text style={styles.muted} numberOfLines={1}>
                   {t('materials.courseLine', { title: course.title })}
@@ -171,10 +177,12 @@ export default function MaterialsScreen() {
               extra={
                 <CommentCount materialId={item.id} count={commentsOf(item.id, materialComments).length} onPress={open} />
               }>
-              <Text style={styles.muted}>
-                {getUser(item.teacherId)?.name} · {formatDate(item.createdAt)}
-                {item.link ? ` · ${t('materials.hasLink')}` : ''}
-              </Text>
+              <PersonLine
+                style={styles.muted}
+                name={getUser(item.teacherId)?.name ?? ''}
+                role={getUser(item.teacherId)?.role}
+                rest={` · ${formatDate(item.createdAt)}${item.link ? ` · ${t('materials.hasLink')}` : ''}`}
+              />
             </LikeRow>
           </Card>
         );

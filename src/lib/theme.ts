@@ -44,10 +44,15 @@ export const roleLabel: Record<Role, string> = {
   student: 'Student',
 };
 
+/**
+ * ARU-236: the colour of a person's name and of their role badge (one source, so the two always match). Mentor dark
+ * blue, student dark yellow-brown (a little off the theme colour, so a name never looks like a link), the teacher in
+ * the normal text colour. Both colours are at least 4.5:1 on white and on `bg`.
+ */
 export const roleColor: Record<Role, string> = {
-  teacher: '#7C3AED',
-  mentor: '#0891B2',
-  student: '#7A5B00',
+  teacher: colors.text,
+  mentor: '#1E3A8A',
+  student: '#8B6914',
 };
 
 /** A date in the app's language (ARU-109 AC 5): "12 May 2026" / "12 мая 2026", whatever the phone's locale. */

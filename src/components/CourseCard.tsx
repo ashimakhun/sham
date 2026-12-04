@@ -104,7 +104,14 @@ export function CourseCard({ course, tag, onOpen }: Props) {
   // Bottom of the card: owner line and rating.
   const bottom = (
     <>
-      {!summaryOnly && <OwnerLine name={ownerName} date={formatDate(course.createdAt)} />}
+      {!summaryOnly && (
+        <OwnerLine
+          name={ownerName}
+          date={formatDate(course.createdAt)}
+          role={getUser(course.createdById)?.role}
+          unknown={!getUser(course.createdById)}
+        />
+      )}
       <RatingSummary items={feedback} style={styles.muted} />
       {/* ARU-161: no payment due / overdue line for listeners (ARU-66 / ARU-148's line and red border removed). */}
     </>

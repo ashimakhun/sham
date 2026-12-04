@@ -8,7 +8,7 @@ import BlockedPeopleScreen from '@/app/blocked';
 import AddListenersScreen from '@/app/courses/[id]/listeners';
 import MeetingAttendanceScreen from '@/app/courses/[id]/meetings/[meetingId]/attendance';
 import ChangeOwnerScreen from '@/app/courses/[id]/owner';
-import { colors } from '@/lib/theme';
+import { colors, roleColor } from '@/lib/theme';
 import type { Meeting } from '@/lib/types';
 
 import { fakeStore, member } from './helpers/fakeStore';
@@ -124,7 +124,9 @@ describe('Meeting attendance (AC 9–10)', () => {
     await render(<MeetingAttendanceScreen />);
     expect(screen.getByRole('header', { name: 'Attended' })).toBeTruthy();
     expect(ids('attendance')).toEqual(['S1', 'N', 'S2']);
-    expect(within(screen.getByTestId('attendance-N')).getByText('Mentor')).toBeTruthy();
+    // ARU-236 AC 6: no muted "Mentor" line any more; the name is coloured by role instead.
+    expect(within(screen.getByTestId('attendance-N')).queryByText('Mentor')).toBeNull();
+    expect(flat(within(screen.getByTestId('attendance-N')).getByText('Mentor Nina')).color).toBe(roleColor.mentor);
     expect(within(screen.getByTestId('attendance-S2')).queryByText('Student')).toBeNull();
     expect(flat(screen.getByTestId('attendance-S1'))).toMatchObject({ borderTopLeftRadius: 12, borderBottomLeftRadius: 12 });
   });

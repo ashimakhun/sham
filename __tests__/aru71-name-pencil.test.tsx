@@ -116,7 +116,8 @@ describe('AC5–AC7: touch area, long names, screen readers', () => {
     setStore(fakeStore('S1'));
     await render(<ProfileScreen />);
     expect(pencil().props.accessibilityRole).toBe('button');
-    expect(screen.getByText('Student Sam').props.accessibilityLabel).toBeUndefined();
+    // ARU-236 AC 2: the name is its own text, read with the role.
+    expect(screen.getByText('Student Sam').props.accessibilityLabel).toBe('Student Sam, student');
   });
 
   it('tapping the name itself does not open the form', async () => {

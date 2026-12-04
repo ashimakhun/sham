@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, SectionList, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { nameColor, nameLabel } from '@/components/PersonName';
 
 import { listGroupItemStyle, listRowStyle } from '@/components/ListGroup';
 import { EmptyState, ErrorText, styles } from '@/components/ui';
@@ -16,7 +17,7 @@ import { useAction } from '@/lib/useAction';
 export default function ChangeOwnerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { currentUser, users, courseMembers, getCourse, changeCourseOwner } = useStore();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { busy, error, run } = useAction();
 
   const course = getCourse(id);
@@ -88,7 +89,11 @@ export default function ChangeOwnerScreen() {
         return (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={isListener ? `${item.name}, ${t('courses.ownerListenerNote')}` : item.name}
+            accessibilityLabel={
+              isListener
+                ? `${nameLabel(item.name, item.role, lang)}, ${t('courses.ownerListenerNote')}`
+                : nameLabel(item.name, item.role, lang)
+            }
             accessibilityState={{ disabled }}
             disabled={disabled}
             testID={`owner-candidate-${item.id}`}
@@ -100,7 +105,7 @@ export default function ChangeOwnerScreen() {
               disabled && { opacity: 0.5 },
             ]}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.body} numberOfLines={2}>
+              <Text style={[styles.body, { color: nameColor(item.role) }]} numberOfLines={2}>
                 {item.name}
               </Text>
               {isListener && <Text style={styles.muted}>{t('courses.ownerListenerNote')}</Text>}

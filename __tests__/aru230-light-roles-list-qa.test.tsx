@@ -64,7 +64,7 @@ describe('AC 16: Russian', () => {
     expect(screen.getByTestId('accountant-mark-N')).toHaveTextContent(' · Бухгалтер');
     expect(screen.getByTestId('accountant-mark-M2')).toHaveTextContent('Бухгалтер');
     expect(screen.getByTestId('accountant-mark-M2')).not.toHaveTextContent('·');
-    expect(screen.getByLabelText('Mentor Nina, @nina, Бухгалтер')).toBeTruthy();
+    expect(screen.getByLabelText('Mentor Nina, ментор, @nina, Бухгалтер') /* ARU-236: role after the name */).toBeTruthy();
     expect(screen.getByTestId('user-menu-S1').props.accessibilityLabel).toBe('Другие действия: Student Sam');
     await fireEvent.press(screen.getByTestId('user-menu-S1'));
     const sheet = screen.getByTestId('action-menu');
@@ -137,7 +137,7 @@ describe('AC 12: after a role change', () => {
     teacher([users.T, { ...users.N, role: 'student', isAccountant: true }, users.S1]);
     await render(<RolesScreen />);
     expect(screen.queryByTestId('accountant-mark-N')).toBeNull();
-    expect(screen.getByLabelText('Mentor Nina, @nina')).toBeTruthy();
+    expect(screen.getByLabelText('Mentor Nina, student, @nina')).toBeTruthy(); // ARU-236: read with the new role
     await fireEvent.press(screen.getByTestId('user-menu-N'));
     expect(menuItems()).toEqual(['action-make-mentor', 'action-reset-password']);
   });

@@ -104,7 +104,8 @@ it("AC 6: the block sits between the course and the author line; the rest of the
     .map((t) => [t.props.children].flat().join(""));
   const iCourse = all.indexOf("Algebra");
   const iAssign = all.indexOf(`Assignment: ${assignment.title}`);
-  const iAuthor = all.findIndex((s) => s.startsWith(`${users.S1.name} · `));
+  // ARU-236: the author's name is its own coloured Text inside the "name · date" line.
+  const iAuthor = all.indexOf(users.S1.name);
   expect(iCourse).toBeGreaterThanOrEqual(0);
   expect(iCourse).toBeLessThan(iAssign);
   expect(iAssign).toBeLessThan(iAuthor);

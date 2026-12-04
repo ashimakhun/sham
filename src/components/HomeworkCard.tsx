@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 
 import { Text } from '@/components/AppText';
+import { nameColor } from '@/components/PersonName';
 
 import { Card, StatusBadge, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
@@ -37,7 +38,13 @@ export function HomeworkCard({ item, showStatus = true }: { item: Homework; show
         {getCourse(item.courseId)?.title ?? t('homework.noCourse')}
       </Text>
       <Text style={styles.muted}>
-        {showStudent ? `${getUser(item.studentId)?.name ?? t('homework.unknownStudent')} · ` : ''}
+        {/* ARU-236: the student's name coloured by role. */}
+        {showStudent ? (
+          <Text style={{ color: nameColor(getUser(item.studentId)?.role, !getUser(item.studentId)) }}>
+            {getUser(item.studentId)?.name ?? t('homework.unknownStudent')}
+          </Text>
+        ) : null}
+        {showStudent ? ' · ' : ''}
         {formatDate(item.createdAt)}
         {/* ARU-191 AC 7: how many photos (stored ones: a missing file has no link); one photo keeps "📎 photo". */}
         {/* ARU-192 AC 7: a PDF homework shows "📎 PDF" instead. */}

@@ -86,7 +86,7 @@ describe('groups and rows (AC 1–8)', () => {
     expect(within(screen.getByTestId('listener-S1')).getByText(/^Added /)).toBeTruthy();
     expect(screen.getByTestId('checker-mark-M2')).toHaveTextContent('Checks homework');
     expect(screen.queryByTestId('checker-mark-N')).toBeNull();
-    expect(screen.getByLabelText(/^Mentor Mo, Added .*, Checks homework$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Mentor Mo, mentor, Added .*, Checks homework$/) /* ARU-236 */).toBeTruthy();
   });
 
   it.each(['M', 'T'] as const)('%s: a ⋯ on every row, labelled with the name', async (who) => {

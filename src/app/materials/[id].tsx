@@ -13,6 +13,7 @@ import { useStore } from '@/lib/store';
 import { useAction } from '@/lib/useAction';
 import { formatDate } from '@/lib/theme';
 import { Text } from '@/components/AppText';
+import { PersonLine } from '@/components/PersonName';
 
 export default function MaterialDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -66,9 +67,12 @@ export default function MaterialDetailScreen() {
         <Text style={styles.h1}>{item.title}</Text>
         {/* ARU-120: the like heart and count sit at the right of the author · date line; its error shows here. */}
         <LikeRow materialId={item.id} liked={liked} count={count}>
-          <Text style={styles.muted}>
-            {getUser(item.teacherId)?.name} · {formatDate(item.createdAt)}
-          </Text>
+          <PersonLine
+            style={styles.muted}
+            name={getUser(item.teacherId)?.name ?? ''}
+            role={getUser(item.teacherId)?.role}
+            rest={` · ${formatDate(item.createdAt)}`}
+          />
         </LikeRow>
         {/* Formatted (ARU-38); old plain-text posts keep their text and line breaks. */}
         <MarkdownText source={item.body} />
@@ -77,7 +81,7 @@ export default function MaterialDetailScreen() {
       {count > 0 && (
         <Card testID="liked-by">
           {likers.map((u) => (
-            <LikerRow key={u.id} name={u.name} />
+            <LikerRow key={u.id} name={u.name} role={u.role} />
           ))}
         </Card>
       )}

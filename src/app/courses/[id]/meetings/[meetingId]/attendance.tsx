@@ -88,8 +88,8 @@ export default function MeetingAttendanceScreen() {
           { heading: t('meetings.notMarked'), people: byName(notMarked) },
         ]
           .filter((g) => g.people.length > 0)
-          // ARU-233 AC 9 / 10: each group's heading above its light-list block (as on Manage roles); no role badge,
-          // a mentor gets a muted "Mentor" line (until ARU-236 colours names by role).
+          // ARU-233 AC 9 / 10: each group's heading above its light-list block (as on Manage roles); no role badge.
+          // ARU-236 AC 6: names coloured by role instead of the muted "Mentor" line.
           .map((g) => (
             <View key={g.heading} style={{ gap: 8 }}>
               <Text accessibilityRole="header" style={[styles.title, { fontSize: 15 }]}>
@@ -103,8 +103,7 @@ export default function MeetingAttendanceScreen() {
                     count={g.people.length}
                     testID={`attendance-${u.id}`}
                     name={u.name}
-                    accessibilityLabel={u.role === 'mentor' ? `${u.name}, ${t('role.mentor')}` : u.name}
-                    secondLine={u.role === 'mentor' ? <Text style={styles.muted}>{t('role.mentor')}</Text> : null}
+                    role={u.role}
                   />
                 ))}
               </View>
