@@ -31,7 +31,7 @@ export default function ReportsScreen() {
     }, [loadReports]),
   );
 
-  if (currentUser?.role !== 'teacher') return <EmptyState title={t('db.report_teacher_only')} />;
+  if (currentUser?.role !== 'teacher') return <EmptyState title={t('db.report_teacher_only_v2')} />;
   const { open, resolved } = sortReports(contentReports);
 
   async function refresh() {

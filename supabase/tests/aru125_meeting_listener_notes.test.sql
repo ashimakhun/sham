@@ -94,7 +94,7 @@ select t.login('T');
 select t.eq(pg_temp.add('00000000-0000-0000-0000-0000000125c1', 'Teacher''s notes'), 'no error', 'ARU-142 AC2 teacher adds');
 select t.login('N');
 select t.eq(pg_temp.add('00000000-0000-0000-0000-0000000125c1', 'x'),
-  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role', 'AC10 other mentor refused');
+  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role_v2', 'AC10 other mentor refused');
 select t.login('S2');
 select t.eq(pg_temp.add('00000000-0000-0000-0000-0000000125c1', 'x'),
   'P0002 | Meeting not found. | sham:meeting_not_found', 'AC10 student not in the course refused');
@@ -184,7 +184,7 @@ select t.login('S3');
 -- ARU-143: an author always reads their own notes; nobody else's once removed.
 select t.eq((select count(*) from meeting_listener_notes), 1::bigint, 'AC11 removed student sees only their own notes');
 select t.eq(pg_temp.upd(pg_temp.note('S3', '00000000-0000-0000-0000-0000000125c1'), 'x'),
-  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role', 'AC11 removed student update refused');
+  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role_v2', 'AC11 removed student update refused');
 select t.eq(pg_temp.del(pg_temp.note('S3', '00000000-0000-0000-0000-0000000125c1')),
   '42501 | You can''t delete these notes. | sham:listener_notes_cant_delete', 'AC11 removed student delete refused');
 select t.login('M2');
@@ -195,9 +195,9 @@ select t.eq((select count(*) from meeting_listener_notes where author_id = t.id(
 select t.eq((select count(*) from meeting_listener_notes where author_id is distinct from t.id('M2')), 0::bigint,
   'ARU-142 AC6 removed mentor reads no one else''s notes');
 select t.eq(pg_temp.upd(pg_temp.note('M2', '00000000-0000-0000-0000-0000000125c1'), 'x'),
-  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role', 'AC11 removed mentor update refused');
+  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role_v2', 'AC11 removed mentor update refused');
 select t.eq(pg_temp.add('00000000-0000-0000-0000-0000000125c2', 'x'),
-  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role', 'AC11 removed mentor add refused');
+  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role_v2', 'AC11 removed mentor add refused');
 select t.eq(pg_temp.del(pg_temp.note('M2', '00000000-0000-0000-0000-0000000125c1')), 'no error', 'AC11 removed mentor deletes own');
 
 -- AC 9: moderation. The owner deletes the removed student's notes; another mentor can't; after a change of owner the

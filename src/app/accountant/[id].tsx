@@ -10,6 +10,7 @@ import { PhotoPreview } from '@/components/PhotoPreview';
 import { Card, EmptyState, ErrorText, HiddenBadge, IconButton, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import {
+  billingOwnership,
   byPaymentRank,
   canSeeBilling,
   inFrozenOrder,
@@ -71,6 +72,12 @@ export default function CoursePaymentsScreen() {
   if (!course || !billing) {
     return <EmptyState title={t('accountant.notPaidTitle')} hint={t('accountant.notPaidHint')} />;
   }
+  // ARU-232 AC 7: an accountant sees the payments of their own courses only (the teacher: every paid course).
+  if (currentUser?.role !== 'teacher') {
+    const own = billingOwnership(billing, currentUser?.id);
+    if (own === 'taken') return <EmptyState title={t('accountant.notMineTitle')} hint={t('accountant.notMineHint')} />;
+    if (own === 'free') return <EmptyState title={t('accountant.freeTitle')} hint={t('accountant.freeHint')} />;
+  }
   const waiting = waitingRequests({
     courseId: course.id,
     month,
@@ -124,13 +131,14 @@ export default function CoursePaymentsScreen() {
   );
 }
 
-/** AC 8: title, period, Change period (accountants and the teacher) and Unselect (accountants only). */
+/** AC 8: title, period, Change period (the course's accountant and the teacher) and Unselect (its accountant only). */
 function CourseHeader({ billing, title, hidden }: { billing: CourseBilling; title: string; hidden: boolean }) {
   const { currentUser, setBillingPeriod, unselectPaidCourse } = useStore();
   const [editing, setEditing] = useState(false);
   const { busy, error, run } = useAction();
   const { t, lang } = useI18n();
-  const accountant = isAccountant(currentUser);
+  // ARU-232 AC 4: only the course's own accountant unselects it.
+  const accountant = isAccountant(currentUser) && billingOwnership(billing, currentUser?.id) === 'mine';
   return (
     <View style={{ gap: 4 }} testID="payments-header">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

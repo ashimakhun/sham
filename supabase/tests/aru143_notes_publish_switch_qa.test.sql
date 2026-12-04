@@ -108,7 +108,7 @@ select t.eq((select count(*) from meeting_listener_notes where author_id = t.id(
   'edge: the removed listener''s private note stays unseen by the owner');
 select t.login('S1');
 select t.eq(pg_temp.err(format('select update_meeting_listener_notes(%L, %L, true)', pg_temp.note('S1', t.q143('a1')), 'Sam private')),
-  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role',
+  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role_v2',
   'edge: while removed, they can''t publish it');
 reset role;
 insert into course_members (course_id, user_id, added_by) values (t.id('A'), t.id('S1'), t.id('M'));

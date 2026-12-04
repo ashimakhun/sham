@@ -121,7 +121,7 @@ select t.eq(pg_temp.add(t.mt('cs'), 'x'),
   '23514 | Notes can be added only to completed meetings. | sham:notes_completed', 'AC2 a scheduled meeting is refused');
 select t.login('N');
 select t.eq(pg_temp.add(t.mt('c1'), 'x'),
-  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role',
+  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role_v2',
   'AC2 a mentor outside the course is refused');
 select t.login('S2');
 select t.eq(pg_temp.add(t.mt('c1'), 'x'), 'P0002 | Meeting not found. | sham:meeting_not_found',
@@ -147,10 +147,10 @@ select t.login('M');
 select t.eq((select count(*) from meeting_listener_notes where author_id is distinct from t.id('M')), 0::bigint,
   'edge: the former owner reads no one else''s notes');
 select t.eq(pg_temp.upd(pg_temp.note('M', t.mt('c1')), 'x'),
-  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role',
+  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role_v2',
   'edge: the former owner can''t edit their notes');
 select t.eq(pg_temp.add(t.mt('c2'), 'x'),
-  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role',
+  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role_v2',
   'edge: the former owner can''t add');
 select t.login('N');
 select t.eq(pg_temp.add(t.mt('c1'), 'Nina''s'), 'no error', 'edge: the new owner adds');

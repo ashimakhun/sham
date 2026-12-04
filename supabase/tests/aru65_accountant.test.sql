@@ -1,4 +1,6 @@
 -- ARU-65: Accountant switch and paid courses. Rules under test: supabase/migrations/0032_accountant.sql.
+-- ARU-232 (0092) changed AC 4 / AC 5: one accountant per paid course, so only the course's own accountant (or the
+-- teacher) changes its period, and only its own accountant unselects it. Updated by QA as agreed on ARU-232.
 -- Fixture: teacher T; mentors M (owns A), N (owns B), M2; students S1, S2. The teacher makes N and M2 accountants.
 -- H is a hidden course owned by M with N as a listener, so N sees it and M2 doesn't. P is a pending mentor.
 select t.seed();
@@ -46,7 +48,7 @@ select t.login('N');
 select t.lives(pg_temp.bill(t.id('A'), 1, 5), 'AC3 N selects A (1-5)');
 select t.lives(pg_temp.bill('00000000-0000-0000-0000-0000000065c1', 10, 12), 'AC3 N selects the hidden course they''re in');
 select t.login('M2');
-select t.throws(pg_temp.bill(t.id('A'), 3, 4), '23505', 'edge: a second select of the same course is a duplicate (the app ignores it)');
+select t.throws(pg_temp.bill(t.id('A'), 3, 4), '23505', 'edge: a second select of the same course is a duplicate (ARU-232: refused)');
 select t.throws(pg_temp.bill('00000000-0000-0000-0000-0000000065c1', 1, 5), '42501', 'AC3 M2 can''t select a hidden course they can''t see');
 select t.lives(pg_temp.bill(t.id('B'), 1, 5), 'AC3 M2 selects B');
 select t.eq((select count(*) from course_billing where course_id = '00000000-0000-0000-0000-0000000065c1'), 0::bigint,
@@ -55,16 +57,21 @@ select t.eq((select count(*) from course_billing), 2::bigint, 'AC2 M2 sees the p
 reset role;
 select t.eq((select start_day || '-' || end_day from course_billing where course_id = t.id('A')), '1-5', 'edge: the first period saved wins');
 
--- AC 4: periods are 1-28 with start <= end; any accountant or the teacher changes them; only the days can change.
+-- AC 4: periods are 1-28 with start <= end; the course's own accountant or the teacher changes them (ARU-232);
+-- only the days can change.
 select t.login('M2');
+select t.eq(t.affected(format('update course_billing set start_day = 10, end_day = 15 where course_id = %L', t.id('A'))), 0::bigint,
+  'AC4 (ARU-232) M2 can''t change the period of N''s course');
+select t.login('N');
 select t.eq(t.affected(format('update course_billing set start_day = 10, end_day = 15 where course_id = %L', t.id('A'))), 1::bigint,
-  'AC4 M2 changes the period N set');
+  'AC4 N changes the period of their own course');
 select t.throws(format('update course_billing set start_day = 16, end_day = 15 where course_id = %L', t.id('A')), '23514', 'AC4 start after end is refused');
 select t.throws(format('update course_billing set start_day = 0 where course_id = %L', t.id('A')), '23514', 'AC4 day 0 is refused');
 select t.throws(format('update course_billing set end_day = 29 where course_id = %L', t.id('A')), '23514', 'AC4 day 29 is refused');
 select t.throws(format('update course_billing set course_id = %L where course_id = %L', t.id('B'), t.id('A')), '42501', 'AC4 course_id can''t change');
 select t.throws(format('update course_billing set selected_by = %L where course_id = %L', t.id('M2'), t.id('A')), '42501', 'AC4 selected_by can''t change');
 select t.throws(pg_temp.bill(t.id('B'), 5, 1), '23514', 'AC4 a new paid course with start after end is refused');
+select t.login('M2');
 select t.eq(t.affected($$update course_billing set start_day = 1 where course_id = '00000000-0000-0000-0000-0000000065c1'$$), 0::bigint,
   'ARU-40: M2 can''t change the hidden course''s period');
 select t.login('T');
@@ -92,10 +99,11 @@ select t.login(null);
 select t.eq((select count(*) from course_billing), 0::bigint, 'anon reads nothing');
 reset role;
 
--- AC 5: any accountant unselects; it can be selected again.
+-- AC 5: only the course's own accountant unselects (ARU-232 AC 4); it can be selected again.
 select t.login('M2');
-select t.eq(t.affected(format('delete from course_billing where course_id = %L', t.id('A'))), 1::bigint, 'AC5 M2 unselects the course N selected');
+select t.throws(format('delete from course_billing where course_id = %L', t.id('A')), '42501', 'AC5 (ARU-232) M2 can''t unselect N''s course');
 select t.login('N');
+select t.eq(t.affected(format('delete from course_billing where course_id = %L', t.id('A'))), 1::bigint, 'AC5 N unselects their own course');
 select t.lives(pg_temp.bill(t.id('A'), 1, 5), 'AC5 N selects it again');
 reset role;
 

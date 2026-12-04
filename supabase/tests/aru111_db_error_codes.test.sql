@@ -34,17 +34,17 @@ select t.eq(
 -- AC 1 / AC 8: the English message and the errcode stay as they were; the code comes with them.
 select t.login('S1');
 select t.eq(pg_temp.err(format('select set_course_discipline(%L, %L)', t.id('A'), gen_random_uuid())),
-  '42501 | Only the course owner can change its discipline. | sham:discipline_owner_only',
+  '42501 | Only the course owner can change its discipline. | sham:discipline_owner_only_v2',
   'AC1 a student changing a discipline: message, errcode and code');
 select t.eq(pg_temp.err(format('select delete_course(%L)', t.id('A'))),
-  '42501 | Only the teacher can delete a course. | sham:only_teacher_delete_course', 'AC1 a student deleting a course');
+  '42501 | Only the teacher can delete a course. | sham:only_teacher_delete_course_v2', 'AC1 a student deleting a course');
 select t.eq(pg_temp.err(format('select mark_attendance(%L)', gen_random_uuid())),
   'P0002 | Meeting not found. | sham:meeting_not_found', 'AC1 P0002 kept (the app''s "already gone" path)');
 
 -- AC 3: values in detail.
 select t.login('T');
 select t.eq(pg_temp.err(format('select set_user_role(%L, %L)', t.id('M'), 'student')),
-  format('23514 | Mentor Max owns 1 course(s): Algebra. Reassign them first | sham:owner_owns_courses_titles | %s',
+  format('23514 | Mentor Max owns 1 course(s): Algebra. Reassign them first | sham:owner_owns_courses_titles_v2 | %s',
     json_build_object('name', 'Mentor Max', 'count', 1, 'titles', 'Algebra')::text),
   'AC3 owner with courses: name, count and titles in detail');
 

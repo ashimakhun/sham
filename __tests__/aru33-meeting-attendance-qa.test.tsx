@@ -70,13 +70,15 @@ describe('AC7: live updates', () => {
     expect(screen.queryByRole('header', { name: 'Attended' })).toBeNull();
   });
 
-  it('a listener sees "✓ You attended" turn back into "I attended" after an undo elsewhere', async () => {
+  // ARU-235: the answer is the chosen ✓ / ✕ (no "✓ You attended" chip); an older app's undo elsewhere still clears it.
+  it('a listener sees their ✓ answer cleared after an undo elsewhere', async () => {
     setStore(store('S1', { attendance: [mark('C', 'S1')] }));
     const view = await render(<CourseDetailScreen />);
-    expect(inMeeting('C').getByText('✓ You attended')).toBeTruthy();
+    const yes = () => inMeeting('C').getByRole('button', { name: 'I attended' });
+    expect(yes().props.accessibilityState).toMatchObject({ selected: true });
     setStore(store('S1'));
     await view.rerender(<CourseDetailScreen />);
-    expect(inMeeting('C').getByRole('button', { name: 'I attended' })).toBeTruthy();
+    expect(yes().props.accessibilityState).toMatchObject({ selected: false });
   });
 
   it('removed while the screen is open: the button disappears', async () => {

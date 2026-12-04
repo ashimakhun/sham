@@ -1,7 +1,9 @@
 // QA ARU-65: the real StoreProvider against a fake Supabase client. AC 8: students and mentors without Accountant
 // never request course_billing; accountants and the teacher load it. Selecting sends only the course and the days
-// (the server sets who and when), a duplicate select (another accountant was first) is a success, a bad period never
-// reaches the network, changing a course that's no longer paid is an error, and the switch calls set_accountant.
+// (the server sets who and when), a bad period never reaches the network, changing a course that's no longer paid is
+// an error, and the switch calls set_accountant.
+// ARU-232 (AC 1-3, AC 5): selecting is now the select_paid_course() call, not an insert, and a duplicate select
+// (another accountant was first) is no longer a quiet success: it is refused with db.billing_taken.
 import { act, render } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
@@ -14,6 +16,7 @@ const mockState = {
   writes: [] as Write[],
   rpcs: [] as [string, unknown][],
   insertError: null as null | { code: string; message: string },
+  rpcError: null as null | { code: string; message: string; hint?: string },
   updateRows: [{ course_id: 'A' }] as unknown[],
   billing: [{ course_id: 'A', start_day: 1, end_day: 5, selected_by: 'MA', selected_at: '2026-11-01T10:00:00Z' }],
 };
@@ -72,6 +75,7 @@ jest.mock('@/lib/supabase', () => {
       from: (table: string) => query(table),
       rpc: (name: string, args: unknown) => {
         mockState.rpcs.push([name, args]);
+        if (mockState.rpcError) return Promise.resolve({ data: null, error: mockState.rpcError });
         return ok([]);
       },
       channel,
@@ -103,6 +107,7 @@ beforeEach(() => {
   mockState.writes = [];
   mockState.rpcs = [];
   mockState.insertError = null;
+  mockState.rpcError = null;
   mockState.updateRows = [{ course_id: 'A' }];
 });
 
@@ -122,18 +127,19 @@ it.each(['T', 'MA'])('AC 2 / AC 6: %s loads the paid courses', async (who) => {
   expect(store.users.find((u) => u.id === 'MA')?.isAccountant).toBe(true);
 });
 
-it('AC 3: selecting sends only the course and the days', async () => {
+it('AC 3: selecting sends only the course and the days (ARU-232: through select_paid_course)', async () => {
   await mount('MA');
   await act(() => store.selectPaidCourse('B', 10, 15));
-  expect(billingWrites()).toEqual([
-    { table: 'course_billing', op: 'insert', row: { course_id: 'B', start_day: 10, end_day: 15 }, eq: [] },
+  expect(mockState.rpcs.filter(([n]) => n === 'select_paid_course')).toEqual([
+    ['select_paid_course', { course: 'B', start_day: 10, end_day: 15 }],
   ]);
+  expect(billingWrites()).toEqual([]);
 });
 
-it('edge: a duplicate select (another accountant was first) is a success', async () => {
+it('edge (ARU-232 AC 5): a duplicate select (another accountant was first) is refused, not a quiet success', async () => {
   await mount('MA');
-  mockState.insertError = { code: '23505', message: 'duplicate key value violates unique constraint "course_billing_pkey"' };
-  await expect(act(() => store.selectPaidCourse('A', 1, 5))).resolves.toBeUndefined();
+  mockState.rpcError = { code: '23505', message: 'This course already has an accountant.', hint: 'sham:billing_taken' };
+  await expect(store.selectPaidCourse('A', 1, 5)).rejects.toThrow();
 });
 
 it.each([
@@ -146,6 +152,7 @@ it.each([
   await expect(store.selectPaidCourse('B', s, e)).rejects.toThrow();
   await expect(store.setBillingPeriod('A', s, e)).rejects.toThrow();
   expect(billingWrites()).toEqual([]);
+  expect(mockState.rpcs.filter(([n]) => n === 'select_paid_course')).toEqual([]);
 });
 
 it('AC 4 / AC 6: the teacher changes a period (only the days); a course no longer paid is an error', async () => {

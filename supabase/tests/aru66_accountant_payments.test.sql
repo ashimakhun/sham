@@ -2,6 +2,8 @@
 -- Fixture: teacher T; mentors M (owns A, Accountant off), N and M2 (Accountant on); students S1, S2, S3.
 -- A is a paid course (days 1-5) with listeners S1, S2 and N. H is a hidden paid course owned by M with listener S3
 -- (M2 and N aren't in it). F is a free course with listener S1. P is a pending student, listener of A.
+-- ARU-232 (0092): A is N's paid course (N selected it), so only N and the teacher see and change its marks and
+-- exemptions; M2 is another accountant. Updated by QA as agreed on ARU-232.
 select t.seed();
 create function pg_temp.id(name text) returns uuid language sql immutable as $$ select md5('aru66-' || name)::uuid $$;
 
@@ -54,19 +56,24 @@ select t.eq((select count(*) from course_payments), 1::bigint, 'AC1 N sees the o
 select t.eq((select marked_by from course_payments), t.id('N'), 'AC1 marked_by is the caller');
 reset role;
 
--- AC 1 / AC 6: any accountant or the teacher undoes any mark; exemptions are set and cleared.
+-- AC 1 / AC 6: the course's own accountant (ARU-232) or the teacher undoes a mark; exemptions are set and cleared.
 select t.login('M2');
-select t.eq((select count(*) from course_payments), 1::bigint, 'AC1 M2 sees N''s mark');
+select t.eq((select count(*) from course_payments), 0::bigint, 'ARU-232 M2 doesn''t see the marks of N''s course');
 select t.eq(t.affected(format('delete from course_payments where course_id = %L and user_id = %L', t.id('A'), t.id('S1'))),
-  1::bigint, 'AC1 M2 undoes N''s mark');
-select t.lives(pg_temp.pay(t.id('A'), t.id('S1')), 'AC1 M2 marks S1 Paid again');
-select t.lives(pg_temp.exempt(t.id('A'), t.id('S2')), 'AC1 M2 sets S2 Exempt');
+  0::bigint, 'ARU-232 M2 can''t undo N''s mark');
+select t.throws(pg_temp.pay(t.id('A'), t.id('S2')), '42501', 'ARU-232 M2 can''t mark on N''s course');
+select t.throws(pg_temp.exempt(t.id('A'), t.id('S2')), '42501', 'ARU-232 M2 can''t set Exempt on N''s course');
+select t.login('N');
+select t.eq(t.affected(format('delete from course_payments where course_id = %L and user_id = %L', t.id('A'), t.id('S1'))),
+  1::bigint, 'AC1 N undoes their mark');
+select t.lives(pg_temp.pay(t.id('A'), t.id('S1')), 'AC1 N marks S1 Paid again');
+select t.lives(pg_temp.exempt(t.id('A'), t.id('S2')), 'AC1 N sets S2 Exempt');
 select t.throws(pg_temp.exempt(t.id('A'), t.id('S2')), '23505', 'edge: setting Exempt twice is a duplicate (the app ignores it)');
-select t.eq(t.affected(format('delete from course_payment_exemptions where user_id = %L', t.id('S2'))), 1::bigint, 'AC1 M2 clears Exempt');
-select t.lives(pg_temp.exempt(t.id('A'), t.id('S2')), 'AC1 M2 sets S2 Exempt again');
+select t.eq(t.affected(format('delete from course_payment_exemptions where user_id = %L', t.id('S2'))), 1::bigint, 'AC1 N clears Exempt');
+select t.lives(pg_temp.exempt(t.id('A'), t.id('S2')), 'AC1 N sets S2 Exempt again');
 reset role;
 select t.login('T');
-select t.eq(t.affected(format('delete from course_payments where user_id = %L', t.id('S1'))), 1::bigint, 'AC6 the teacher undoes M2''s mark');
+select t.eq(t.affected(format('delete from course_payments where user_id = %L', t.id('S1'))), 1::bigint, 'AC6 the teacher undoes N''s mark');
 select t.lives(pg_temp.pay(t.id('A'), t.id('S1')), 'AC6 the teacher marks S1 Paid');
 select t.lives(pg_temp.pay(pg_temp.id('H'), t.id('S3')), 'AC6 the teacher marks on a hidden course');
 select t.eq((select count(*) from course_payments), 2::bigint, 'AC6 the teacher sees every mark');
@@ -91,13 +98,14 @@ select t.throws(pg_temp.pay(t.id('A'), t.id('S1')), '42501', 'AC4 S1 can''t mark
 select t.throws(pg_temp.exempt(t.id('A'), t.id('S1')), '42501', 'AC4 S1 can''t exempt themselves');
 select t.login('S2');
 select t.eq((select count(*) from course_payment_exemptions), 0::bigint, 'AC4/AC9 S2 doesn''t see their own exemption');
-select t.login('M2');
+select t.login('N');
+select t.eq((select count(*) from course_payments where course_id = t.id('A')), 1::bigint, 'access: N sees the marks of their course');
 reset role;
-update profiles set is_accountant = false where id = t.id('M2');
-select t.login('M2');
+update profiles set is_accountant = false where id = t.id('N');
+select t.login('N');
 select t.eq((select count(*) from course_payments), 0::bigint, 'access: an accountant switched off loses access');
 reset role;
-update profiles set is_accountant = true where id = t.id('M2');
+update profiles set is_accountant = true where id = t.id('N');
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('P'), 'role', 'authenticated')::text, false);
 set role authenticated;
 select t.eq((select count(*) from course_payments), 0::bigint, 'AC4 a pending account reads nothing');
@@ -131,6 +139,8 @@ reset role;
 
 -- AC 5 / edge: rows are kept when a course is unselected or a listener is removed, and come back with them.
 select t.login('N');
+-- ARU-232 AC 10: N was switched off above, so A became free; N takes it back before unselecting.
+select t.lives(format('select take_paid_course(%L)', t.id('A')), 'ARU-232 N takes the free A back');
 select t.eq(t.affected(format('delete from course_billing where course_id = %L', t.id('A'))), 1::bigint, 'AC5 N unselects A');
 select t.eq((select count(*) from course_payments where course_id = t.id('A')), 0::bigint, 'AC5 an unselected course''s marks aren''t shown');
 select t.throws(pg_temp.pay(t.id('A'), t.id('S2')), '42501', 'AC5 nor can they be set');

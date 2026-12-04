@@ -3,9 +3,11 @@
 // device-clock edge cases, and notes / attendance on auto-history tiles. Course A owned by mentor M; S1 a student
 // listener and M2 a mentor listener of A; N a mentor not in A; teacher T.
 import { act, render, screen, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import CourseDetailScreen from "@/app/courses/[id]";
 import { AUTO_HISTORY_MS, groupMeetings, isAutoHistory } from "@/lib/meetings";
+import { colors } from "@/lib/theme";
 import type {
   HomeworkAssignment,
   Meeting,
@@ -322,7 +324,8 @@ describe("course page (ARU-190 QA)", () => {
     expect(inMeeting("AU").getByRole("link", { name: "Notes" })).toBeTruthy();
   });
 
-  it('regression: a listener who attended still sees "You attended" on the auto-history tile', async () => {
+  // ARU-235 AC 7: in history the answer is the tile's border and a ⋯ on the date row (no chip, no question).
+  it('regression: a listener who attended still sees their answer on the auto-history tile', async () => {
     const auto = meeting({ id: "AU", statusChangedAt: live(25 * HOUR) });
     const mark: MeetingAttendance = {
       meetingId: "AU",
@@ -341,6 +344,10 @@ describe("course page (ARU-190 QA)", () => {
     expect(
       within(screen.getByTestId("meeting-history")).getByTestId("meeting-AU"),
     ).toBeTruthy();
-    expect(inMeeting("AU").getByText("✓ You attended")).toBeTruthy();
+    expect(
+      StyleSheet.flatten(screen.getByTestId("meeting-AU").props.style).borderTopColor,
+    ).toBe(colors.success);
+    expect(inMeeting("AU").getByTestId("attend-menu-AU")).toBeTruthy();
+    expect(inMeeting("AU").queryByText("Did you attend?")).toBeNull();
   });
 });

@@ -39,10 +39,6 @@ const mark = (meetingId: string, userId: string): MeetingAttendance => ({ meetin
 const inMeeting = (id: string) => within(screen.getByTestId(`meeting-${id}`));
 const store = (who: keyof typeof users, over: Parameters<typeof fakeStore>[1] = {}) =>
   fakeStore(who, { courseMembers: members, meetings, ...over });
-const answer = (choice: string) =>
-  jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
-    buttons?.find((b) => b.text === choice)?.onPress?.();
-  });
 
 beforeEach(() => {
   jest.restoreAllMocks();
@@ -69,7 +65,8 @@ describe('roles helpers', () => {
 
   it('AC9: counts only current listeners', () => {
     const marks = [mark('C', 'S1'), mark('C', 'S2'), mark('S', 'S3')]; // S2 was removed; S3 marked another meeting
-    expect(meetingAttendance('C', 'A', members, marks)).toEqual({ attended: ['S1'], notMarked: ['S3', 'M2'], total: 3 });
+    // ARU-235: the result also has a "didn't attend" group (empty here: every old mark is "attended").
+    expect(meetingAttendance('C', 'A', members, marks)).toEqual({ attended: ['S1'], notAttended: [], notMarked: ['S3', 'M2'], total: 3 });
   });
 });
 
@@ -82,72 +79,61 @@ describe('listener marks attendance (AC1–AC5)', () => {
     expect(screen.queryByRole('link', { name: /^Attended / })).toBeNull();
   });
 
+  // ARU-235: "I attended" is now the ✓ icon's label; it saves the answer "attended" (setAttendance replaces markAttendance).
   it('AC2: tapping marks the meeting', async () => {
-    const markAttendance = jest.fn(async () => {});
-    setStore(store('S1', { markAttendance }));
+    const setAttendance = jest.fn(async () => {});
+    setStore(store('S1', { setAttendance }));
     await render(<CourseDetailScreen />);
     await fireEvent.press(inMeeting('C').getByRole('button', { name: 'I attended' }));
-    expect(markAttendance).toHaveBeenCalledWith('C');
+    expect(setAttendance).toHaveBeenCalledWith('C', true);
   });
 
-  it('AC2: once marked, shows "✓ You attended" and Undo instead of the button', async () => {
+  it('AC2 (ARU-235): once marked, ✓ is the chosen answer; no "✓ You attended" chip and no Undo', async () => {
     setStore(store('S1', { attendance: [mark('C', 'S1')] }));
     await render(<CourseDetailScreen />);
-    expect(inMeeting('C').getByText('✓ You attended')).toBeTruthy();
-    expect(inMeeting('C').getByRole('button', { name: 'Undo attendance' })).toBeTruthy();
-    expect(inMeeting('C').queryByRole('button', { name: 'I attended' })).toBeNull();
+    expect(inMeeting('C').getByRole('button', { name: 'I attended' }).props.accessibilityState).toMatchObject({ selected: true });
+    expect(inMeeting('C').queryByText('✓ You attended')).toBeNull();
+    expect(inMeeting('C').queryByRole('button', { name: 'Undo attendance' })).toBeNull();
   });
 
   it('AC2: another listener\'s mark doesn\'t count as mine', async () => {
     setStore(store('S1', { attendance: [mark('C', 'S3')] }));
     await render(<CourseDetailScreen />);
-    expect(inMeeting('C').getByRole('button', { name: 'I attended' })).toBeTruthy();
+    expect(inMeeting('C').getByRole('button', { name: 'I attended' }).props.accessibilityState).toMatchObject({ selected: false });
   });
 
-  it('AC2/AC4: a failed save keeps the button and shows the error under the card', async () => {
-    const markAttendance = jest.fn(async () => {
+  it('AC2/AC4: a failed save goes back to no answer and shows the error under the card', async () => {
+    const setAttendance = jest.fn(async () => {
       throw new Error('Attendance can be marked only for completed meetings.');
     });
-    setStore(store('S1', { markAttendance }));
+    setStore(store('S1', { setAttendance }));
     await render(<CourseDetailScreen />);
     await fireEvent.press(inMeeting('C').getByRole('button', { name: 'I attended' }));
     expect(await screen.findByText('Attendance can be marked only for completed meetings.')).toBeTruthy();
-    expect(inMeeting('C').getByRole('button', { name: 'I attended' })).toBeTruthy();
+    expect(inMeeting('C').getByRole('button', { name: 'I attended' }).props.accessibilityState).toMatchObject({ selected: false });
   });
 
-  it('AC3: Undo asks first; "Not now" changes nothing', async () => {
-    const alert = answer('Not now');
-    const unmarkAttendance = jest.fn(async () => {});
-    setStore(store('S1', { attendance: [mark('C', 'S1')], unmarkAttendance }));
+  // ARU-235 AC 4: there is no way back to "not answered"; the answer is changed with ✕ instead of an Undo.
+  it('AC3 (ARU-235): no Undo; ✕ changes the answer to "didn\'t attend" without asking', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    const setAttendance = jest.fn(async () => {});
+    setStore(store('S1', { attendance: [mark('C', 'S1')], setAttendance }));
     await render(<CourseDetailScreen />);
-    await fireEvent.press(inMeeting('C').getByRole('button', { name: 'Undo attendance' }));
-    expect(alert).toHaveBeenCalledWith(
-      'Undo attendance',
-      `Remove your attendance for the meeting on ${formatDateTime(C.startsAt)}?`,
-      expect.arrayContaining([expect.objectContaining({ text: 'Remove' }), expect.objectContaining({ text: 'Not now' })]),
-      expect.any(Object),
-    );
-    expect(unmarkAttendance).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Undo attendance' })).toBeNull();
+    await fireEvent.press(inMeeting('C').getByRole('button', { name: "I didn't attend" }));
+    await waitFor(() => expect(setAttendance).toHaveBeenCalledWith('C', false));
+    expect(alert).not.toHaveBeenCalled();
   });
 
-  it('AC3: "Remove" removes the mark', async () => {
-    answer('Remove');
-    const unmarkAttendance = jest.fn(async () => {});
-    setStore(store('S1', { attendance: [mark('C', 'S1')], unmarkAttendance }));
-    await render(<CourseDetailScreen />);
-    await fireEvent.press(inMeeting('C').getByRole('button', { name: 'Undo attendance' }));
-    await waitFor(() => expect(unmarkAttendance).toHaveBeenCalledWith('C'));
-  });
-
-  it('AC3: a rejected Undo shows the error', async () => {
-    answer('Remove');
-    const unmarkAttendance = jest.fn(async () => {
+  it('AC3: a rejected change shows the error and keeps the saved answer', async () => {
+    const setAttendance = jest.fn(async () => {
       throw new Error('Only listeners of this course can mark attendance.');
     });
-    setStore(store('S1', { attendance: [mark('C', 'S1')], unmarkAttendance }));
+    setStore(store('S1', { attendance: [mark('C', 'S1')], setAttendance }));
     await render(<CourseDetailScreen />);
-    await fireEvent.press(inMeeting('C').getByRole('button', { name: 'Undo attendance' }));
+    await fireEvent.press(inMeeting('C').getByRole('button', { name: "I didn't attend" }));
     expect(await screen.findByText('Only listeners of this course can mark attendance.')).toBeTruthy();
+    expect(inMeeting('C').getByRole('button', { name: 'I attended' }).props.accessibilityState).toMatchObject({ selected: true });
   });
 
   it.each(['S2', 'M', 'T', 'N'] as const)('AC5: %s (not a listener) sees no "I attended"', async (who) => {

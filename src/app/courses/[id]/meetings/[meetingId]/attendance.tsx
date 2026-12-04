@@ -15,7 +15,7 @@ import type { User } from '@/lib/types';
 import { useNow } from '@/lib/useNow';
 
 /** Who attended a meeting (ARU-33), from its start time unless canceled (ARU-45): for the course owner, the teacher and mentors who don't listen to the
- *  course. Every current listener is under Attended or Not marked; it follows live store updates. */
+ *  course. Every current listener is under Attended, Didn't attend (ARU-235) or Not marked; it follows live store updates. */
 export default function MeetingAttendanceScreen() {
   const { id: courseId, meetingId } = useLocalSearchParams<{ id: string; meetingId: string }>();
   const { currentUser, courseMembers, getCourse, getUser, meetings, attendance, loading, refresh } = useStore();
@@ -63,7 +63,7 @@ export default function MeetingAttendanceScreen() {
     );
   }
 
-  const { attended, notMarked, total } = meetingAttendance(meeting.id, course.id, courseMembers, attendance);
+  const { attended, notAttended, notMarked, total } = meetingAttendance(meeting.id, course.id, courseMembers, attendance);
   const byName = (ids: string[]) =>
     ids
       .map((id) => getUser(id))
@@ -83,6 +83,8 @@ export default function MeetingAttendanceScreen() {
       ) : (
         [
           { heading: t('meetings.attended'), people: byName(attended) },
+          // ARU-235 AC 10: listeners who answered "didn't attend".
+          { heading: t('meetings.notAttended'), people: byName(notAttended) },
           { heading: t('meetings.notMarked'), people: byName(notMarked) },
         ]
           .filter((g) => g.people.length > 0)

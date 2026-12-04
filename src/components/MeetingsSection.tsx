@@ -4,11 +4,12 @@ import { type ComponentProps, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { ActionMenu, MoreButton } from '@/components/ContentMenu';
 
 import { Button, Card, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import type { TextId } from '@/i18n';
-import { meetingAttendance } from '@/lib/attendance';
+import { meetingAttendance, myAttendance } from '@/lib/attendance';
 import { confirmAction } from '@/lib/confirm';
 import {
   type MeetingBadgeInfo,
@@ -31,6 +32,7 @@ import {
   canSeeHomeworkSent,
   canSeeMeetings,
   canWriteNotes,
+  isCourseListener,
 } from '@/lib/roles';
 import { useStore } from '@/lib/store';
 import { colors, formatDateTime } from '@/lib/theme';
@@ -126,12 +128,15 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     homeworkCheckers,
     setMeetingStatus,
     setMeetingHomeworkChecked,
-    markAttendance,
-    unmarkAttendance,
+    setAttendance,
   } = useStore();
   const { busy, error, run } = useAction();
   const { t } = useI18n();
   const [changing, setChanging] = useState<string>();
+  // ARU-235: the answer being saved (shown at once, AC 3; dropped when the save ends, so a failure goes back to the
+  // saved answer, AC 5), the meeting whose answer is saving (both icons disabled, AC 6), and the history ⋯ sheet.
+  const [pendingAnswer, setPendingAnswer] = useState<{ meetingId: string; attended: boolean }>();
+  const [answerMenu, setAnswerMenu] = useState<Meeting>();
   const now = useNow();
 
   if (!canSeeMeetings(currentUser, course, courseMembers)) return null;
@@ -199,35 +204,44 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     });
   }
 
-  // Attendance (ARU-33): a listener marks or undoes their own attendance once a meeting has started (ARU-45).
-  function markAttended(meeting: Meeting) {
+  // ARU-235: a listener answers "attended" / "didn't attend" once a meeting has started (ARU-45). The same answer
+  // again sends nothing (AC 4); there is no way back to "not answered".
+  const savedAnswer = (meetingId: string) => myAttendance(meetingId, currentUser?.id, attendance);
+  function answer(meeting: Meeting, attended: boolean) {
+    if (pendingAnswer || savedAnswer(meeting.id) === attended) return;
+    setPendingAnswer({ meetingId: meeting.id, attended });
     run(async () => {
-      setChanging(meeting.id);
       try {
-        await markAttendance(meeting.id);
+        await setAttendance(meeting.id, attended);
       } finally {
-        setChanging(undefined);
+        setPendingAnswer(undefined);
       }
     });
   }
 
-  function undoAttended(meeting: Meeting) {
-    run(async () => {
-      const confirmed = await confirmAction(
-        t('meetings.undoAttendance'),
-        t('meetings.confirmUndoAttendance', { when: formatDateTime(meeting.startsAt) }),
-        t('meetings.remove'),
-        { destructive: true, cancelText: t('meetings.notNow') },
-      );
-      if (!confirmed) return;
-      setChanging(meeting.id);
-      try {
-        await unmarkAttendance(meeting.id);
-      } finally {
-        setChanging(undefined);
+  // ARU-235 AC 8: the history ⋯ sheet: the date as its header, the two answers (the current one ticked), Cancel.
+  const menuAnswer = answerMenu ? savedAnswer(answerMenu.id) : null;
+  const answerMenuSheet = (
+    <ActionMenu
+      visible={!!answerMenu}
+      title={answerMenu ? formatDateTime(answerMenu.startsAt) : undefined}
+      onClose={() => setAnswerMenu(undefined)}
+      actions={
+        answerMenu
+          ? [
+              { key: 'attend-yes', label: t('meetings.attendYes'), checked: menuAnswer === true, onPress: () => answer(answerMenu, true) },
+              {
+                key: 'attend-no',
+                label: t('meetings.attendNo'),
+                destructive: true,
+                checked: menuAnswer === false,
+                onPress: () => answer(answerMenu, false),
+              },
+            ]
+          : []
       }
-    });
-  }
+    />
+  );
 
   if (part === 'history') {
     if (history.length === 0) return null;
@@ -240,12 +254,14 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
           <View style={tile.list}>{history.map((m) => renderMeeting(m, 'history'))}</View>
           <ErrorText error={error} />
         </Card>
+        {answerMenuSheet}
       </View>
     );
   }
 
   return (
     <Card style={{ gap: 12 }}>
+      {answerMenuSheet}
       <Text style={styles.label}>{t('meetings.heading', { n: current.length })}</Text>
       {current.length === 0 ? (
         <Text style={styles.muted}>{t(history.length > 0 ? 'meetings.noCurrent' : 'meetings.noneYet')}</Text>
@@ -314,7 +330,23 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     // Attendance (ARU-33): listeners mark their own; the owner, the teacher and non-listener mentors see the count.
     // From the start time until the meeting is canceled (ARU-45); `now` ticks, so it appears without a refresh.
     const canMark = canMarkAttendance(currentUser, course, courseMembers, m, now);
-    const attended = canMark && attendance.some((a) => a.meetingId === m.id && a.userId === currentUser?.id);
+    // ARU-235: my answer (the one being saved first); its colour is the tile's border on every meeting I listen to
+    // that isn't canceled (AC 3, AC 7, AC 9; a meeting rescheduled into the future keeps it).
+    const listener = isCourseListener(currentUser, course, courseMembers);
+    const myAnswer =
+      pendingAnswer?.meetingId === m.id ? pendingAnswer.attended : listener ? savedAnswer(m.id) : null;
+    const answerBorder = listener && m.status !== 'canceled' && myAnswer !== null ? (myAnswer ? colors.success : colors.dangerBorder) : null;
+    // AC 1 / AC 2: the question and ✓ / ✕ on current meetings once started; AC 7: a ⋯ on the date row in history.
+    const asksAnswer = canMark && group !== 'history';
+    const answerMenuButton =
+      canMark && group === 'history' ? (
+        <MoreButton
+          testID={`attend-menu-${m.id}`}
+          accessibilityLabel={t('meetings.attendMenuLabel', { when: formatDateTime(m.startsAt) })}
+          disabled={!!pendingAnswer}
+          onPress={() => setAnswerMenu(m)}
+        />
+      ) : null;
     // ARU-60: completed meetings awaiting the check only (ARU-126 AC 8: no undo, so nothing once it's in history).
     // ARU-190 AC 6: a no-homework meeting that moved to history by itself gets no Mark checked either.
     const canMarkChecked = canCheck && group !== 'history' && m.status === 'completed' && !m.homeworkCheckedAt;
@@ -324,9 +356,16 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
         : null;
 
     // ARU-234 AC 14: the status actions (✓ Mark homework checked, ✓ Mark completed, ✕ Cancel meeting) sit together at
-    // the right end of the footer; every other pill stays on the left in its old order (the attendance Undo too, until
-    // ARU-235).
+    // the right end of the footer; every other pill stays on the left in its old order. ARU-235: the attendance
+    // question on the left, its ✓ / ✕ on the right.
     const footerLeft = [
+      ...(asksAnswer
+        ? [
+            <Text key="attend-question" style={styles.muted} testID={`attend-question-${m.id}`}>
+              {t('meetings.attendQuestion')}
+            </Text>,
+          ]
+        : []),
       ...(canEdit
         ? [
             <ActionPill
@@ -361,17 +400,6 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
             />,
           ]
         : []),
-      ...(canMark && !attended
-        ? [<ActionPill key="attend" title={t('meetings.iAttended')} disabled={busy} onPress={() => markAttended(m)} />]
-        : []),
-      // ARU-88 AC 7: a status chip, not a button, so it doesn't look tappable.
-      ...(attended
-        ? [
-            <View key="attended" style={[tile.pill, { backgroundColor: colors.successSoft }]}>
-              <Text style={[tile.pillText, { color: colors.success }]}>{t('meetings.youAttended')}</Text>
-            </View>,
-          ]
-        : []),
       ...(counts
         ? [
             <ActionPill
@@ -389,20 +417,14 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
             />,
           ]
         : []),
-      ...(attended
-        ? [
-            <ActionPill
-              key="undo"
-              title={t('meetings.undo')}
-              label={t('meetings.undoAttendance')}
-              tone="danger"
-              disabled={busy}
-              onPress={() => undoAttended(m)}
-            />,
-          ]
-        : []),
     ];
     const footerRight = [
+      ...(asksAnswer
+        ? [
+            <AnswerIcon key="attend-yes" meetingId={m.id} yes answer={myAnswer} saving={!!pendingAnswer} onPress={() => answer(m, true)} />,
+            <AnswerIcon key="attend-no" meetingId={m.id} yes={false} answer={myAnswer} saving={!!pendingAnswer} onPress={() => answer(m, false)} />,
+          ]
+        : []),
       ...(canMarkChecked
         ? [
             <ActionPill
@@ -549,7 +571,10 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     // ARU-88 AC 1/2: its own tile, with a left bar in the group's colour (ARU-234: white, no status badge). Not
     // `accessible` as a whole, so screen readers still reach each action (ARU-27).
     return (
-      <View key={m.id} testID={`meeting-${m.id}`} style={[tile.tile, { borderLeftColor: accent }]}>
+      <View
+        key={m.id}
+        testID={`meeting-${m.id}`}
+        style={[tile.tile, answerBorder ? answerBorderStyle(answerBorder) : null, { borderLeftColor: accent }]}>
         {/* ARU-129 AC 4: the date and time is the title. ARU-234 AC 2 / AC 3 / AC 6: regular weight, grey when canceled,
             read with its status; the link pill on the right, moving under the date when they don't fit. */}
         <View style={tile.dateRow}>
@@ -560,6 +585,7 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
             {when}
           </Text>
           {linkPill}
+          {answerMenuButton}
         </View>
         {m.rescheduledAt ? (
           <Text style={tile.rescheduled} testID={`rescheduled-${m.id}`}>
@@ -595,7 +621,62 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
   }
 }
 
+/** ARU-235 AC 3 / AC 7: a thin border all round in the answer's colour; the left bar (ARU-234) keeps its width. */
+function answerBorderStyle(color: string) {
+  return {
+    borderTopColor: color,
+    borderRightColor: color,
+    borderBottomColor: color,
+    borderTopWidth: 1.5,
+    borderRightWidth: 1.5,
+    borderBottomWidth: 1.5,
+  };
+}
+
+/**
+ * ARU-235 AC 1 / AC 3: a 30 pt round ✓ (green tint) or ✕ (red tint) with a 44 pt touch area. The chosen one fills
+ * with its colour and a white mark; once an answer is chosen the other fades. Disabled while an answer saves (AC 6).
+ */
+function AnswerIcon({
+  meetingId,
+  yes,
+  answer,
+  saving,
+  onPress,
+}: {
+  meetingId: string;
+  yes: boolean;
+  answer: boolean | null;
+  saving: boolean;
+  onPress: () => void;
+}) {
+  const { t } = useI18n();
+  const chosen = answer === yes;
+  const faded = answer !== null && !chosen;
+  // The red fill is the warning border colour (ARU-225: the brick text colour is never a fill); the mark is white.
+  const strong = yes ? colors.success : colors.dangerBorder;
+  const soft = yes ? colors.successSoft : colors.dangerSoft;
+  return (
+    <Pressable
+      testID={`attend-${yes ? 'yes' : 'no'}-${meetingId}`}
+      accessibilityRole="button"
+      accessibilityLabel={t(yes ? 'meetings.attendYes' : 'meetings.attendNo')}
+      accessibilityState={{ selected: chosen, disabled: saving }}
+      disabled={saving}
+      hitSlop={7}
+      onPress={onPress}
+      style={({ pressed }) => [
+        tile.answer,
+        { backgroundColor: chosen ? strong : soft, opacity: faded || saving ? 0.4 : 1 },
+        pressed && { opacity: 0.7 },
+      ]}>
+      <Ionicons name={yes ? 'checkmark' : 'close'} size={18} color={chosen ? colors.card : yes ? colors.success : colors.danger} />
+    </Pressable>
+  );
+}
+
 const tile = StyleSheet.create({
+  answer: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   list: { gap: 10 },
   // An icon and its text on one line.
   sent: { flexDirection: 'row', alignItems: 'center', gap: 4 },

@@ -165,7 +165,7 @@ describe('AC3/AC7/AC9/AC10: notes actions on completed meetings', () => {
 
   // ARU-33: S1 (a listener) "I attended". ARU-142: S1 writes notes too, with the same single pencil.
   it('S1 reads notes and gets the pencil', async () => {
-    const others = ['Add notes', 'I attended'];
+    const others = ['Add notes', 'I attended', "I didn't attend"]; // ARU-235: the attendance ✓ / ✕
     setStore(fakeStore('S1', { courseMembers: members, meetings: [C, CN], meetingListenerNotes: notes }));
     await render(<CourseDetailScreen />);
     expect(labels('C')).toEqual(others);
@@ -189,11 +189,11 @@ describe('AC3/AC7/AC9/AC10: notes actions on completed meetings', () => {
   it('AC8: notes saved elsewhere appear on the next store update', async () => {
     setStore(fakeStore('S1', { courseMembers: members, meetings: [C] }));
     const { rerender } = await render(<CourseDetailScreen />);
-    expect(labels('C')).toEqual(['Add notes', 'I attended']); // ARU-33, ARU-142
+    expect(labels('C')).toEqual(['Add notes', 'I attended', "I didn't attend"]); // ARU-33, ARU-142, ARU-235
     const newNote = { ...mNote, meetingId: 'C' };
     setStore(fakeStore('S1', { courseMembers: members, meetings: [C], meetingListenerNotes: [newNote] }));
     await rerender(<CourseDetailScreen />);
-    expect(labels('C')).toEqual(['Notes', 'Add notes', 'I attended']);
+    expect(labels('C')).toEqual(['Notes', 'Add notes', 'I attended', "I didn't attend"]);
   });
 });
 

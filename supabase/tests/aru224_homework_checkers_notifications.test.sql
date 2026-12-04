@@ -332,30 +332,30 @@ select t.eq(pg_temp.access('A', 2), 'true | 5 | 1 | sent', 'AC5 the owner: list 
 reset role;
 select pg_temp.login('C1');
 select t.eq(pg_temp.access('A', 2), 'true | 5 | 1 | sent', 'AC5 a checker: list and Remind');
-select t.eq(pg_temp.access('D', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC5 a checker of another course: nothing for this one');
+select t.eq(pg_temp.access('D', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only_v2', 'AC5 a checker of another course: nothing for this one');
 reset role;
 select pg_temp.login('C2');
 select t.eq(pg_temp.access('A', 2), 'true | 5 | 1 | sent', 'AC5 the second checker: list and Remind');
 reset role;
 select pg_temp.login('M2');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only',
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only_v2',
   'AC5 a mentor listener who isn''t a checker: no rows, refused with the new error');
 reset role;
 select pg_temp.login('C3');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC5 a former checker: the same');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only_v2', 'AC5 a former checker: the same');
 reset role;
 select pg_temp.login('X');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only',
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only_v2',
   'AC5 a mentor who isn''t a listener (allowed before this story): no rows, refused');
 reset role;
 select pg_temp.login('N');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC5 the owner of another course: the same');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only_v2', 'AC5 the owner of another course: the same');
 reset role;
 select pg_temp.login('S1');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC5 a student listener: no rows, refused');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only_v2', 'AC5 a student listener: no rows, refused');
 reset role;
 select pg_temp.login('S3');
-select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only', 'AC5 a student outside the course: no rows, refused');
+select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | 42501 sham:homework_reminder_checkers_only_v2', 'AC5 a student outside the course: no rows, refused');
 reset role;
 select pg_temp.login('XT');
 select t.eq(pg_temp.access('A', 2), 'false | 0 | 0 | P0002 sham:homework_reminder_not_found', 'AC5 another workspace''s teacher: nothing, not found');
