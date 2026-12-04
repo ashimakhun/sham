@@ -264,6 +264,33 @@ describe('owner line and Profile (AC 4, AC 9)', () => {
     for (let e: typeof badge | null = badge; e && !bgOf; e = e.parent) bgOf = flat(e.props.style).backgroundColor as string | undefined;
     expect(bgOf).toBe(bg);
   });
+
+  // QA ARU-246: the badge on the real Profile card, read as shown: its tint laid over the solid background behind it
+  // (the card), and the text at least 4.5:1 on that (11 pt text, so not the 3:1 large-text minimum). The old 10 % student
+  // tint gave 4.46:1 and fails here.
+  it.each(['T', 'M', 'S1'] as const)('QA ARU-246 Profile (%s): the role badge text is at least 4.5:1 on its tint over the card', async (who) => {
+    setStore(fakeStore(who));
+    await render(<ProfileScreen />);
+    const badge = screen.getByText(users[who].role === 'teacher' ? 'Teacher' : users[who].role === 'mentor' ? 'Mentor' : 'Student');
+    const bgs: string[] = [];
+    for (let e: typeof badge | null = badge; e; e = e.parent) {
+      const b = flat(e.props.style).backgroundColor;
+      if (typeof b === 'string') bgs.push(b);
+    }
+    const solid = bgs.find((b) => b.length === 7) ?? colors.card;
+    const rgb = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
+    const tint = bgs[0];
+    const a = tint.length === 9 ? rgb(tint, 7) / 255 : 1;
+    const shown = [1, 3, 5].map((i) => Math.round(rgb(tint, i) * a + rgb(solid, i) * (1 - a)));
+    const lum = (c: number[]) =>
+      c
+        .map((v) => v / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const text = flat(badge.props.style).color as string;
+    const [hi, lo] = [lum([1, 3, 5].map((i) => rgb(text, i))), lum(shown)].sort((x, y) => y - x);
+    expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe('AC 7 and tokens', () => {
