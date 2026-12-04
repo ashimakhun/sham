@@ -194,14 +194,20 @@ describe('footer (AC 6, AC 7, AC 9)', () => {
     expect(flat(screen.getByRole('button', { name: 'Cancel meeting' }).props.style).backgroundColor).toBe(colors.dangerSoft);
   });
 
-  it('listener who attended: a non-button "You attended" chip, then Undo in red and last', async () => {
+  // ARU-235 replaced the "You attended" chip and the red Undo: the question is plain text (not a button), then the
+  // ✓ (chosen, filled green) and the ✕ (red tint, faded), last.
+  it('listener who attended: a non-button question, then ✓ chosen in green and ✕ faded, last', async () => {
     setStore(fakeStore('S1', { courseMembers: members, meetings: [P], attendance: [{ meetingId: 'P', userId: 'S1', markedAt: at(0) }] as never }));
     await render(<CourseDetailScreen />);
-    expect(footerItems('P')).toEqual(['✓ You attended', 'Undo attendance']);
-    const chip = inMeeting('P').getByText('✓ You attended');
-    expect(flat(chip.props.style).color).toBe(colors.success);
-    expect((chip.parent as unknown as { props: Record<string, unknown> }).props.accessibilityRole).toBeUndefined();
-    expect(flat(screen.getByRole('button', { name: 'Undo attendance' }).props.style).backgroundColor).toBe(colors.dangerSoft);
+    expect(footerItems('P')).toEqual(['Did you attend?', 'I attended', "I didn't attend"]);
+    const question = inMeeting('P').getByText('Did you attend?');
+    expect(question.props.accessibilityRole).toBeUndefined();
+    expect(inMeeting('P').queryByText('✓ You attended')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo attendance' })).toBeNull();
+    expect(flat(screen.getByRole('button', { name: 'I attended' }).props.style).backgroundColor).toBe(colors.success);
+    const no = flat(screen.getByRole('button', { name: "I didn't attend" }).props.style);
+    expect(no.backgroundColor).toBe(colors.dangerSoft);
+    expect(no.opacity).toBe(0.4);
   });
 
   it('ARU-126: Mark homework checked is a green ✓ pill; a checked meeting has no Undo check', async () => {

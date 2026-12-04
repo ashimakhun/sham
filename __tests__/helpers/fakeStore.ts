@@ -140,6 +140,7 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     sendMessage: jest.fn(async () => {}),
     markAttendance: jest.fn(async () => {}),
     unmarkAttendance: jest.fn(async () => {}),
+    setAttendance: jest.fn(async () => {}),
     likeMaterial: jest.fn(async () => {}),
     unlikeMaterial: jest.fn(async () => {}),
     saveFeedback: jest.fn(async () => {}),

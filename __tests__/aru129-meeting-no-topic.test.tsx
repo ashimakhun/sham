@@ -126,16 +126,21 @@ describe('AC 3: confirmation messages name the meeting by its date and time', ()
     expect(screen.queryByRole('button', { name: 'Undo check' })).toBeNull();
   });
 
-  it('remove attendance (listener)', async () => {
+  // ARU-235 removed the Undo and its confirmation; the attendance answer in history is named by the date instead
+  // (the ⋯ label and the action sheet's header, AC 7 / AC 8), never by the old topic.
+  it('attendance answer (listener): the history ⋯ and its sheet name the meeting by its date and time', async () => {
+    const H = meeting({ id: 'H', startsAt: at(-50), status: 'completed', homeworkCheckedAt: at(-40), homeworkCheckedById: 'M' });
     setStore(
       fakeStore('S1', {
         courseMembers: members,
-        meetings: [C],
-        attendance: [{ meetingId: 'C', userId: 'S1', markedAt: at(-29) }],
+        meetings: [H],
+        attendance: [{ meetingId: 'H', userId: 'S1', markedAt: at(-49) }],
       }),
     );
     await render(<CourseDetailScreen />);
-    await fireEvent.press(inMeeting('C').getByRole('button', { name: 'Undo attendance' }));
-    await waitFor(() => expect(message()).toBe(`Remove your attendance for the meeting on ${formatDateTime(C.startsAt)}?`));
+    expect(screen.queryByRole('button', { name: 'Undo attendance' })).toBeNull();
+    await fireEvent.press(inMeeting('H').getByRole('button', { name: `Attendance answer, ${formatDateTime(H.startsAt)}` }));
+    expect(screen.getAllByText(formatDateTime(H.startsAt)).length).toBeGreaterThanOrEqual(2); // the tile and the sheet
+    expect(screen.queryByText(TOPIC)).toBeNull();
   });
 });

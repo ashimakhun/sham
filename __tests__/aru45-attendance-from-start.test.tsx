@@ -65,20 +65,21 @@ describe('listeners (AC 1, 3, 5, 6)', () => {
     setStore(s);
     await render(<CourseDetailScreen />);
     await fireEvent.press(inMeeting('R').getByRole('button', { name: 'I attended' }));
-    expect(s.markAttendance).toHaveBeenCalledWith('R');
+    expect(s.setAttendance).toHaveBeenCalledWith('R', true); // ARU-235: the ✓ answer
   });
 
-  it('after marking: "✓ You attended" and Undo, which asks first', async () => {
+  // ARU-235: no "✓ You attended" chip and no Undo; the ✓ is chosen and ✕ changes the answer at once.
+  it('after marking: ✓ is chosen, and ✕ changes the answer without asking', async () => {
     const s = store('S1', { attendance: [mark('R', 'S1')] });
     setStore(s);
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
-      buttons?.find((b) => b.text === 'Remove')?.onPress?.();
-    });
+    const alert = jest.spyOn(Alert, 'alert');
     await render(<CourseDetailScreen />);
-    expect(inMeeting('R').getByText(/You attended/)).toBeTruthy();
-    await fireEvent.press(inMeeting('R').getByRole('button', { name: 'Undo attendance' }));
-    expect(alert).toHaveBeenCalled();
-    await waitFor(() => expect(s.unmarkAttendance).toHaveBeenCalledWith('R'));
+    expect(inMeeting('R').getByRole('button', { name: 'I attended' }).props.accessibilityState).toMatchObject({ selected: true });
+    expect(inMeeting('R').queryByText(/You attended/)).toBeNull();
+    expect(inMeeting('R').queryByRole('button', { name: 'Undo attendance' })).toBeNull();
+    await fireEvent.press(inMeeting('R').getByRole('button', { name: "I didn't attend" }));
+    expect(alert).not.toHaveBeenCalled();
+    await waitFor(() => expect(s.setAttendance).toHaveBeenCalledWith('R', false));
   });
 
   it('a mark on a canceled meeting is not shown and cannot be undone', async () => {
@@ -86,12 +87,13 @@ describe('listeners (AC 1, 3, 5, 6)', () => {
     await render(<CourseDetailScreen />);
     expect(inMeeting('X').queryByText(/You attended/)).toBeNull();
     expect(inMeeting('X').queryByRole('button', { name: 'Undo attendance' })).toBeNull();
+    expect(inMeeting('X').queryByRole('button', { name: /attend/ })).toBeNull(); // ARU-235: no ✓ / ✕ either
   });
 
   it('an early tap (device clock ahead) shows the database error', async () => {
     setStore(
       store('S1', {
-        markAttendance: jest.fn().mockRejectedValue(new Error('Attendance can be marked once the meeting has started.')),
+        setAttendance: jest.fn().mockRejectedValue(new Error('Attendance can be marked once the meeting has started.')),
       }),
     );
     await render(<CourseDetailScreen />);

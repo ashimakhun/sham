@@ -477,6 +477,11 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    «преподаватель» for the course owner and «учитель» for the teacher. The checks, SQL error codes and English
    messages are unchanged, and the old codes stay in the catalogs for older app versions. Changes no table, policy,
    grant or row; no Edge Function needs redeploying).
+   After `0093` (ARU-238) run `0094_attendance_yes_no.sql` (ARU-235: listeners answer "attended" or "didn't attend".
+   Adds `meeting_attendance.attended` (not null, default true, so existing marks read as attended; no row = not
+   answered) and `set_attendance(meeting, attended)` with the same checks and errors as `mark_attendance()` (a null
+   answer is `sham:choose_on_off`; the same answer again changes nothing). `mark_attendance()` now also turns a "no"
+   into "yes" for older app versions; `unmark_attendance()` is unchanged. No new policy; deletes nothing).
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
    so with it on, new accounts could never be confirmed.
