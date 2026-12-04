@@ -13,6 +13,33 @@ export function canSeeBilling(user: User | null | undefined) {
   return isAccountant(user) || user?.role === 'teacher';
 }
 
+export type BillingOwnership = 'mine' | 'free' | 'taken';
+
+/** ARU-232: whose a paid course is, seen by `userId`: their own, nobody's (free), or another accountant's. */
+export function billingOwnership(
+  b: Pick<CourseBilling, 'accountantId' | 'selectedById'>,
+  userId: string | null | undefined,
+): BillingOwnership {
+  const accountant = accountantOf(b);
+  if (!accountant) return 'free';
+  return accountant === userId ? 'mine' : 'taken';
+}
+
+/** ARU-232: the course's accountant id, or null (free). No accountantId at all (data from before 0092): the selector. */
+export function accountantOf(b: Pick<CourseBilling, 'accountantId' | 'selectedById'>): string | null {
+  return b.accountantId === undefined ? b.selectedById : b.accountantId;
+}
+
+/**
+ * ARU-232 AC 6: the paid courses `user` works with. An accountant: only the courses they handle. The teacher: all of
+ * them (unchanged). Anyone else: none.
+ */
+export function ownBilling(billing: CourseBilling[], user: User | null | undefined): CourseBilling[] {
+  if (user?.role === 'teacher') return billing;
+  if (!isAccountant(user)) return [];
+  return billing.filter((b) => accountantOf(b) === user!.id);
+}
+
 /** "Pays 1–5 of each month" (one day: "Pays 5 of each month"). */
 export function periodText(b: Pick<CourseBilling, 'startDay' | 'endDay'>, lang: Language = currentLanguage()) {
   const days = b.startDay === b.endDay ? `${b.startDay}` : `${b.startDay}–${b.endDay}`;

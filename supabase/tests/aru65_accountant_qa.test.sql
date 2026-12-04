@@ -2,6 +2,8 @@
 -- its billing (not just select it), selected_by / selected_at can't be given on insert, a one-day period and the
 -- 28th, set_accountant with no value and from anon, a declined mentor, a course owner change, a course deleted, the
 -- rows another (now switched off) accountant selected, and the teacher setting a period on the hidden course.
+-- ARU-232 (0092): only the course's own accountant changes its period or unselects it, and a switched-off accountant's
+-- course becomes free and must be taken before it can be unselected. Updated by QA as agreed on ARU-232.
 select t.seed();
 -- H: hidden course owned by M; N is its listener (sees it), M2 doesn't.
 insert into courses (id, title, created_by, hidden) values ('00000000-0000-0000-0000-0000000065d1', 'Hidden', t.id('M'), true);
@@ -40,8 +42,11 @@ select t.eq(t.affected($$update course_billing set end_day = 20 where course_id 
   'M2 can''t change H''s period');
 select t.eq(t.affected($$delete from course_billing where course_id = '00000000-0000-0000-0000-0000000065d1'$$), 0::bigint,
   'M2 can''t unselect H');
+select t.eq(t.affected(format('update course_billing set start_day = 2, end_day = 9 where course_id = %L', t.id('A'))), 0::bigint,
+  'ARU-232: M2 can''t change A''s period, which is N''s');
+select t.login('N');
 select t.eq(t.affected(format('update course_billing set start_day = 2, end_day = 9 where course_id = %L', t.id('A'))), 1::bigint,
-  'M2 changes A''s period, which N selected');
+  'ARU-232: N changes the period of their own A');
 reset role;
 select t.ok((select start_day = 1 and end_day = 5 from course_billing where course_id = '00000000-0000-0000-0000-0000000065d1'), 'H unchanged');
 
@@ -70,12 +75,15 @@ reset role;
 select t.ok((select start_day = 2 and end_day = 9 and selected_by = t.id('N') from course_billing where course_id = t.id('A')),
   'edge: billing of A is unchanged after the owner change');
 
--- AC 2: N is switched off; M2 can still change and unselect the rows N selected.
+-- AC 2: N is switched off; the course N selected becomes free (ARU-232 AC 10): M2 takes it, then can unselect it.
 select t.login('T');
 select t.lives(format('select set_accountant(%L, false)', t.id('N')), 'N is switched off');
 select t.login('M2');
+select t.throws(format('delete from course_billing where course_id = %L', t.id('A')), '42501',
+  'ARU-232: M2 can''t unselect the free course without taking it');
+select t.lives(format('select take_paid_course(%L)', t.id('A')), 'ARU-232: M2 takes the course N selected');
 select t.eq(t.affected(format('delete from course_billing where course_id = %L', t.id('A'))), 1::bigint,
-  'AC2 M2 unselects the course N selected after N was switched off');
+  'AC2 M2 unselects the course N selected after N was switched off (once taken)');
 reset role;
 
 -- A course that is deleted takes its billing row with it.

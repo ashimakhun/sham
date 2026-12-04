@@ -23,6 +23,9 @@ export type CourseBilling = {
   /** Null when the accountant who selected it deleted their account (ARU-75). */
   selectedById: string | null;
   selectedAt: string;
+  /** ARU-232: the accountant who handles the course; null when nobody does («без бухгалтера»). Missing (before
+   *  0092 there is no column): the accountant who selected it. */
+  accountantId?: string | null;
 };
 
 /** ARU-66: a listener marked Paid for a month (`month` is the first day, YYYY-MM-01). Accountants and the teacher. */
