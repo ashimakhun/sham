@@ -5,13 +5,16 @@ import { FlatList, Linking, Pressable, RefreshControl, View } from 'react-native
 import { Text } from '@/components/AppText';
 
 import { PeriodEditor } from '@/components/Accountant';
+import { ActionMenu, type MenuAction } from '@/components/ContentMenu';
 import { PhotoPreview } from '@/components/PhotoPreview';
 import { Card, EmptyState, ErrorText, HiddenBadge, IconButton, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import {
+  accountantOf,
   billingOwnership,
   byPaymentRank,
   canSeeBilling,
+  eligibleAccountants,
   inFrozenOrder,
   isAccountant,
   listenersOf,
@@ -26,7 +29,7 @@ import { confirmAction, confirmDestructive } from '@/lib/confirm';
 import { PROOF_LOAD_ERROR, proofFileName } from '@/lib/paymentProof';
 import { useStore } from '@/lib/store';
 import { colors, formatDate } from '@/lib/theme';
-import type { CourseBilling, PaymentRequest } from '@/lib/types';
+import type { Course, CourseBilling, PaymentRequest } from '@/lib/types';
 import { useAction } from '@/lib/useAction';
 import { useNow } from '@/lib/useNow';
 
@@ -113,7 +116,7 @@ export default function CoursePaymentsScreen() {
           }
         />
       }
-      ListHeaderComponent={<CourseHeader billing={billing} title={course.title} hidden={!!course.hidden} />}
+      ListHeaderComponent={<CourseHeader billing={billing} course={course} />}
       renderItem={({ item }) => (
         <ListenerRow
           courseId={course.id}
@@ -130,23 +133,53 @@ export default function CoursePaymentsScreen() {
   );
 }
 
-/** AC 8: title, period, Change period (the course's accountant and the teacher) and Unselect (its accountant only). */
-function CourseHeader({ billing, title, hidden }: { billing: CourseBilling; title: string; hidden: boolean }) {
-  const { currentUser, setBillingPeriod, unselectPaidCourse } = useStore();
+/**
+ * AC 8: title, period, Change period (the course's accountant and the teacher) and Unselect (its accountant only).
+ * ARU-239 AC 1 / AC 3: the teacher also sees the course's accountant under the period and a Change accountant link that
+ * opens a sheet: the accountants who can see the course (A–Z), then «Без бухгалтера»; the current one has «✓ ».
+ */
+function CourseHeader({ billing, course }: { billing: CourseBilling; course: Course }) {
+  const { currentUser, users, courseMembers, getUser, setBillingPeriod, unselectPaidCourse, reassignPaidCourse } = useStore();
   const [editing, setEditing] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const { busy, error, run } = useAction();
   const { t, lang } = useI18n();
+  const title = course.title;
   // ARU-232 AC 4: only the course's own accountant unselects it.
   const accountant = isAccountant(currentUser) && billingOwnership(billing, currentUser?.id) === 'mine';
+  const teacher = currentUser?.role === 'teacher';
+  const current = accountantOf(billing);
+  const currentName = current ? (getUser(current)?.name ?? t('common.unknown')) : null;
+  const choose = (id: string | null) => {
+    // AC 4: the current item changes nothing.
+    if (id === current) return;
+    run(() => reassignPaidCourse(billing.courseId, id));
+  };
+  const mark = (label: string, on: boolean) => (on ? `✓ ${label}` : label);
+  const choices: MenuAction[] = teacher
+    ? [
+        ...eligibleAccountants(course, users, courseMembers).map((u) => ({
+          key: `accountant-${u.id}`,
+          label: mark(u.name, u.id === current),
+          onPress: () => choose(u.id),
+        })),
+        { key: 'accountant-none', label: mark(t('accountant.noAccountant'), current === null), onPress: () => choose(null) },
+      ]
+    : [];
   return (
     <View style={{ gap: 4 }} testID="payments-header">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Text style={[styles.h1, { fontSize: 22, flexShrink: 1 }]} accessibilityRole="header">
           {title}
         </Text>
-        {hidden ? <HiddenBadge /> : null}
+        {course.hidden ? <HiddenBadge /> : null}
       </View>
       <Text style={styles.muted}>{periodText(billing, lang)}</Text>
+      {teacher ? (
+        <Text style={{ color: colors.text }} testID="payments-accountant">
+          {currentName ? t('accountant.accountantLine', { name: currentName }) : t('accountant.noAccountant')}
+        </Text>
+      ) : null}
       {editing ? (
         <PeriodEditor
           initial={billing}
@@ -166,6 +199,19 @@ function CourseHeader({ billing, title, hidden }: { billing: CourseBilling; titl
             onPress={() => setEditing(true)}>
             <Text style={[styles.linkText, { color: colors.primary }]}>{t('accountant.changePeriod')}</Text>
           </Pressable>
+          {teacher && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('accountant.changeAccountant')}
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              hitSlop={8}
+              onPress={() => setChoosing(true)}>
+              <Text style={[styles.linkText, { color: colors.primary, opacity: busy ? 0.4 : 1 }]}>
+                {t('accountant.changeAccountant')}
+              </Text>
+            </Pressable>
+          )}
           {accountant && (
             <Pressable
               accessibilityRole="button"
@@ -190,6 +236,15 @@ function CourseHeader({ billing, title, hidden }: { billing: CourseBilling; titl
         </View>
       )}
       <ErrorText error={error} />
+      {teacher ? (
+        <ActionMenu
+          visible={choosing}
+          title={t('accountant.changeAccountant')}
+          subtitle={title}
+          actions={choices}
+          onClose={() => setChoosing(false)}
+        />
+      ) : null}
     </View>
   );
 }

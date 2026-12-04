@@ -472,6 +472,11 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    exemptions, payment requests and proofs to the course's own accountant (the teacher unchanged). Triggers free a
    course (accountant null) when its accountant is turned off, made a student or otherwise no longer an approved
    accountant, and when they lose access to a hidden course. Deletes nothing; no Edge Function needs redeploying).
+   After `0092` (ARU-232) run `0093_reassign_paid_course.sql` (ARU-239: adds the teacher-only
+   `reassign_paid_course(course, accountant)`, which moves a paid course to another accountant who can handle it, or
+   to nobody (`sham:billing_reassign_teacher_only`, `sham:billing_reassign_not_accountant`,
+   `sham:billing_reassign_not_paid`). Only `course_billing.accountant_id` changes; no table, column or policy change;
+   deletes nothing; no Edge Function needs redeploying).
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
    so with it on, new accounts could never be confirmed.

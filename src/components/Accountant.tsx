@@ -8,6 +8,7 @@ import { Text } from '@/components/AppText';
 import { Button, Card, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import {
+  accountantOf,
   BILLING_DAY_MAX,
   BILLING_DAY_MIN,
   canSeeBilling,
@@ -197,12 +198,26 @@ function UnpaidThisMonth({ now }: { now: number }) {
 }
 
 /**
+ * ARU-239 AC 2: for the teacher, a muted line under a paid course's title: «ведёт <name>» / «без бухгалтера». Outside
+ * the row's button, so the button keeps its label and screen readers read the line on its own.
+ */
+function HandledByLine({ billing, name }: { billing: CourseBilling; name: (id: string) => { name: string } | undefined }) {
+  const { t } = useI18n();
+  const id = accountantOf(billing);
+  return (
+    <Text style={[styles.muted, { paddingBottom: 4 }]} testID={`handled-by-${billing.courseId}`}>
+      {id ? t('accountant.handledBy', { name: name(id)?.name ?? t('common.unknown') }) : t('accountant.handledByNobody')}
+    </Text>
+  );
+}
+
+/**
  * ARU-99 AC 5 / AC 6: one row per paid course: the title with ">" at the right edge; the whole row opens the course's
  * payments page (period, Change period and Unselect live there now). A badge counts this month's waiting requests,
  * live, with the same rule as "Unpaid this month".
  */
 function PaidCourseRow({ billing, title, now }: { billing: CourseBilling; title: string; now: number }) {
-  const { paymentRequests, courseMembers, coursePayments, paymentExemptions } = useStore();
+  const { currentUser, getUser, paymentRequests, courseMembers, coursePayments, paymentExemptions } = useStore();
   const { t } = useI18n();
   const waiting = waitingRequests({
     courseId: billing.courseId,
@@ -235,6 +250,7 @@ function PaidCourseRow({ billing, title, now }: { billing: CourseBilling; title:
         ) : null}
         <Ionicons name="chevron-forward" size={20} color={colors.muted} />
       </Pressable>
+      {currentUser?.role === 'teacher' ? <HandledByLine billing={billing} name={getUser} /> : null}
     </View>
   );
 }

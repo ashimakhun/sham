@@ -155,6 +155,7 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     setAccountant: jest.fn(async () => {}),
     selectPaidCourse: jest.fn(async () => {}),
     takePaidCourse: jest.fn(async () => {}),
+    reassignPaidCourse: jest.fn(async () => {}),
     setBillingPeriod: jest.fn(async () => {}),
     unselectPaidCourse: jest.fn(async () => {}),
     coursePayments: [],
