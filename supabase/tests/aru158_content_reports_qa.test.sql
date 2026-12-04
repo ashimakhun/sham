@@ -180,12 +180,12 @@ select t.eq((select count(*) from course_messages where id = t.q('mA')), 1::bigi
 select t.login('M');
 select t.eq(pg_temp.err(format('select resolve_report(%L, %L)',
   (select id from public.content_reports where content_id = t.q('mA')), 'dismissed')),
-  '42501 | sham:report_teacher_only', 'the course owner can''t resolve reports');
+  '42501 | sham:report_teacher_only_v2', 'the course owner can''t resolve reports');
 reset role;
 select t.login('S1');
 select t.eq(pg_temp.err(format('select resolve_report(%L, %L)',
   (select id from public.content_reports where content_id = t.q('mA')), 'removed')),
-  '42501 | sham:report_teacher_only', 'the reporter can''t resolve their report');
+  '42501 | sham:report_teacher_only_v2', 'the reporter can''t resolve their report');
 select pg_temp.err(format('update content_reports set status = %L', 'dismissed'));
 select pg_temp.err(format('delete from content_reports where content_id = %L', t.q('mA')));
 reset role;

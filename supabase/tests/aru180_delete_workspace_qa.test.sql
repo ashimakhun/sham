@@ -99,12 +99,12 @@ select t.eq((select count(*) from pg_proc where proname = 'delete_workspace'), 1
 
 -- 2. A plain account deletion still refuses the teacher, even with the transaction flag naming another workspace or
 -- set by hand for the teacher's own workspace while they still own a course.
-select t.eq(pg_temp.err(format('delete from auth.users where id = %L', t.id('T'))), 'P0001 | sham:delete_teacher',
+select t.eq(pg_temp.err(format('delete from auth.users where id = %L', t.id('T'))), 'P0001 | sham:delete_teacher_v2',
   'ARU-75: a plain deletion of the teacher is refused');
 select t.eq(pg_temp.err(format($$select set_config('sham.deleting_workspace', %L, false); delete from auth.users where id = %L$$,
-  t.q('W2'), t.id('T'))), 'P0001 | sham:delete_teacher', 'ARU-75: the flag for another workspace doesn''t let the teacher go');
+  t.q('W2'), t.id('T'))), 'P0001 | sham:delete_teacher_v2', 'ARU-75: the flag for another workspace doesn''t let the teacher go');
 select t.eq(pg_temp.err(format($$select set_config('sham.deleting_workspace', %L, false); delete from auth.users where id = %L$$,
-  (select id from ws1), t.id('T'))), 'P0001 | sham:delete_teacher',
+  (select id from ws1), t.id('T'))), 'P0001 | sham:delete_teacher_v2',
   'ARU-75: the flag alone doesn''t let a teacher who still owns a course go');
 select set_config('sham.deleting_workspace', '', false);
 select t.ok(exists (select 1 from auth.users where id = t.id('T')) and exists (select 1 from profiles where id = t.id('T')) and exists (select 1 from workspaces w join ws1 using (id)),
@@ -207,7 +207,7 @@ select t.ok(exists (select 1 from profiles where id = t.q('NEWT') and access_sta
 -- 8. Edge case: a workspace with only the teacher.
 set role service_role;
 select t.lives(format('select delete_workspace(%L)', t.q('ZT')), 'edge case: a workspace with only the teacher is deleted');
-select t.eq(pg_temp.err(format('select delete_workspace(%L)', t.q('ZT'))), '42501 | sham:workspace_delete_teacher_only',
+select t.eq(pg_temp.err(format('select delete_workspace(%L)', t.q('ZT'))), '42501 | sham:workspace_delete_teacher_only_v2',
   'a second call for a deleted teacher changes nothing');
 reset role;
 select t.eq((select count(*) from workspaces where id = t.q('W3')) + (select count(*) from auth.users where id = t.q('ZT')),

@@ -59,16 +59,19 @@ describe("AC 1: codes are stable and one-to-one with messages", () => {
     expect(raises.length).toBeGreaterThanOrEqual(80);
   });
 
-  it("the same message always carries the same code, and a code always one message", () => {
+  // ARU-238: a reworded Russian text gets a new code <code>_v2 with the same English message, so (across all
+  // migrations) one message may carry a code and its own _v2, but never two unrelated codes.
+  it("the same message always carries the same code (or that code and its _v2), and a code always one message", () => {
     const byMessage = new Map<string, Set<string>>();
     const byCode = new Map<string, Set<string>>();
     for (const [msg, code] of raises) {
       byMessage.set(msg, (byMessage.get(msg) ?? new Set()).add(code));
       byCode.set(code, (byCode.get(code) ?? new Set()).add(msg));
     }
+    const sameCode = (c: Set<string>) => new Set([...c].map((x) => x.replace(/_v2$/, ""))).size === 1;
     expect(
       [...byMessage]
-        .filter(([, c]) => c.size > 1)
+        .filter(([, c]) => c.size > 1 && !sameCode(c))
         .map(([m, c]) => `${m} -> ${[...c]}`),
     ).toEqual([]);
     expect(
