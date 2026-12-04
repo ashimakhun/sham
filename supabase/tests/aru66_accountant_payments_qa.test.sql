@@ -3,6 +3,8 @@
 -- a rejected accountant, the course owner who is also an accountant, and anon on the helper.
 -- Fixture: teacher T; mentors M (owns A), N and M2 (Accountant on); students S1, S2, S3. A is paid (days 1-28) with
 -- listeners S1, S2. H is a hidden paid course owned by M with listeners S3 and M2 (N isn't in it).
+-- ARU-232 (0092): A is N's course (N selected it). H was selected by the teacher, so it is free until an accountant
+-- takes it; only a course's own accountant sees and changes its marks. Updated by QA as agreed on ARU-232.
 select t.seed();
 create function pg_temp.id(name text) returns uuid language sql immutable as $$ select md5('aru66qa-' || name)::uuid $$;
 
@@ -65,8 +67,10 @@ select t.login('S1');
 select t.eq(pg_temp.dues('2026-11-03'), '', 'AC9 S1 (paid) owes nothing');
 reset role;
 
--- Hidden course H: M2 is a listener there (a participant), so as an accountant M2 manages H; N can't.
+-- Hidden course H: M2 is a listener there (a participant), so as an accountant M2 can take H and manage it; N can't.
 select t.login('M2');
+select t.throws(pg_temp.pay(pg_temp.id('H'), t.id('S3')), '42501', 'ARU-232 nobody marks on H while it is free');
+select t.lives(format('select take_paid_course(%L)', pg_temp.id('H')), 'ARU-232 M2 (a participant of H) takes H');
 select t.lives(pg_temp.pay(pg_temp.id('H'), t.id('S3')), 'ARU-40 an accountant who is a participant of H marks on H');
 select t.eq((select count(*) from course_payments where course_id = pg_temp.id('H')), 1::bigint, 'ARU-40 and sees the mark');
 select t.eq(pg_temp.dues('2026-11-03'), 'Hidden@2026-11-05', 'edge: M2 (accountant and listener of H) sees their own deadline');
@@ -75,10 +79,11 @@ select t.login('N');
 select t.eq((select count(*) from course_payments where course_id = pg_temp.id('H')), 0::bigint, 'ARU-40 N doesn''t see H''s marks');
 reset role;
 
--- The course owner who is also an accountant sees the marks as an accountant (ANALYSIS note 4).
+-- The course owner who is also an accountant sees the marks only as the course's own accountant (ARU-232 AC 8).
 update profiles set is_accountant = true where id = t.id('M');
 select t.login('M');
-select t.eq((select count(*) from course_payments where course_id = t.id('A')), 1::bigint, 'AC4 the owner who is an accountant sees marks');
+select t.eq((select count(*) from course_payments where course_id = t.id('A')), 0::bigint,
+  'AC4 / ARU-232 the owner who is an accountant, but not A''s accountant, sees no marks');
 reset role;
 update profiles set is_accountant = false where id = t.id('M');
 select t.login('M');

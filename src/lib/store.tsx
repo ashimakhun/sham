@@ -363,11 +363,15 @@ export type Store = {
   courseBilling: CourseBilling[];
   /** Teacher only (ARU-65): turn Accountant on or off for an approved mentor. Takes effect on their next refresh. */
   setAccountant: (userId: string, on: boolean) => Promise<void>;
-  /** An accountant selects a paid course with its period. If another accountant was first, their period stays. */
+  /** An accountant selects a paid course with its period and handles it (ARU-232). If another accountant was first,
+   *  it is refused with db.billing_taken. */
   selectPaidCourse: (courseId: string, startDay: number, endDay: number) => Promise<void>;
+  /** ARU-232: an accountant takes over a paid course nobody handles; another accountant's is db.billing_taken. */
+  takePaidCourse: (courseId: string) => Promise<void>;
   /** An accountant or the teacher changes a paid course's period (applies from this month on). */
   setBillingPeriod: (courseId: string, startDay: number, endDay: number) => Promise<void>;
-  /** An accountant unselects a paid course, for everyone. Already gone counts as done. */
+  /** An accountant unselects a paid course they handle, for everyone. Already gone counts as done; another's or a
+   *  free course is db.billing_unselect_not_yours (ARU-232). */
   unselectPaidCourse: (courseId: string) => Promise<void>;
   /** ARU-66: Paid marks of current listeners of paid courses (accountants and the teacher; empty for others). */
   coursePayments: CoursePayment[];
@@ -451,7 +455,14 @@ type ProfileRow = {
   /** ARU-199: the phone's time zone the app last saved (0086); absent before that migration runs. */
   time_zone?: string | null;
 };
-type BillingRow = { course_id: string; start_day: number; end_day: number; selected_by: string | null; selected_at: string };
+type BillingRow = {
+  course_id: string;
+  start_day: number;
+  end_day: number;
+  selected_by: string | null;
+  selected_at: string;
+  accountant_id?: string | null;
+};
 type PaymentRow = { course_id: string; user_id: string; month: string; marked_by: string | null; marked_at: string };
 type ExemptionRow = { course_id: string; user_id: string };
 type DueRow = { course_id: string; deadline: string; overdue?: boolean | null };
@@ -654,6 +665,8 @@ const toBilling = (r: BillingRow): CourseBilling => ({
   endDay: r.end_day,
   selectedById: r.selected_by,
   selectedAt: r.selected_at,
+  // Before 0092 there is no column: left out, so the accountant who selected it handles it (accountantOf()).
+  ...(r.accountant_id === undefined ? {} : { accountantId: r.accountant_id }),
 });
 
 const toPaymentRequest = (r: PaymentRequestRow): PaymentRequest => ({
@@ -2877,9 +2890,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       requireRole('mentor');
       const problem = periodProblem(startDay, endDay);
       if (problem) throw new Error(problem);
-      // A duplicate means another accountant selected it first: their period stays and nobody gets an error.
-      checkInsert(await supabase.from('course_billing').insert({ course_id: courseId, start_day: startDay, end_day: endDay }));
-      await load();
+      // ARU-232 AC 5: a course already paid (another accountant was first) is refused with db.billing_taken; the
+      // list reloads either way, so it then shows who handles it.
+      const res = await supabase.rpc('select_paid_course', { course: courseId, start_day: startDay, end_day: endDay });
+      await load().catch(() => {});
+      check(res);
+    },
+    takePaidCourse: async (courseId) => {
+      requireRole('mentor');
+      const res = await supabase.rpc('take_paid_course', { course: courseId });
+      await load().catch(() => {});
+      check(res);
     },
     setBillingPeriod: async (courseId, startDay, endDay) => {
       requireRole('teacher', 'mentor');

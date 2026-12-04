@@ -69,7 +69,7 @@ update profiles set access_status = 'approved' where id in (t.x('XT'), t.x('XM')
 select t.eq(pg_temp.err(format('update profiles set role = %L where id = %L', 'teacher', t.x('XT'))), 'no error',
   'AC2 the second workspace gets its own teacher');
 update profiles set role = 'mentor' where id = t.x('XM');
-select t.eq(pg_temp.err(format('update profiles set role = %L where id = %L', 'teacher', t.x('XM'))), '42501 | sham:teacher_exists',
+select t.eq(pg_temp.err(format('update profiles set role = %L where id = %L', 'teacher', t.x('XM'))), '42501 | sham:teacher_exists_v2',
   'AC2 a second teacher in W2 is refused');
 select t.eq((select count(*) from profiles where role = 'teacher'), 2::bigint, 'AC2 one teacher in each workspace');
 

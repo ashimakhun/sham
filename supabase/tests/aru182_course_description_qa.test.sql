@@ -36,14 +36,14 @@ grant execute on function pg_temp.desc_of(uuid) to authenticated, anon;
 -- An accountant mentor who doesn't own A is refused.
 update profiles set is_accountant = true where id = t.id('N');
 select t.login('N');
-select t.eq(pg_temp.set(t.id('A'), 'accountant'), '42501 | sham:course_description_owner_only',
+select t.eq(pg_temp.set(t.id('A'), 'accountant'), '42501 | sham:course_description_owner_only_v2',
   'an accountant mentor who does not own the course is refused');
 reset role;
 update profiles set is_accountant = false where id = t.id('N');
 
 -- A mentor listener of a hidden course they don't own: not found (as for its discipline).
 select t.login('M2');
-select t.eq(pg_temp.set('00000000-0000-0000-0000-0000001821c1', 'peek'), '42501 | sham:course_description_owner_only',
+select t.eq(pg_temp.set('00000000-0000-0000-0000-0000001821c1', 'peek'), '42501 | sham:course_description_owner_only_v2',
   'a mentor listener of a hidden course is refused');
 select t.login('M');
 select t.eq(pg_temp.set('00000000-0000-0000-0000-0000001821c1', 'peek'), 'P0002 | sham:course_not_found',
@@ -79,7 +79,7 @@ set session_replication_role = replica;
 update profiles set access_status = 'rejected' where id = t.id('M');
 set session_replication_role = origin;
 select t.login('M');
-select t.ok(pg_temp.set(t.id('A'), 'declined') in ('42501 | sham:course_description_owner_only', 'P0002 | sham:course_not_found'),
+select t.ok(pg_temp.set(t.id('A'), 'declined') in ('42501 | sham:course_description_owner_only_v2', 'P0002 | sham:course_not_found'),
   'a declined owner is refused');
 reset role;
 select t.eq(pg_temp.desc_of(t.id('A')), E' Spaced ', 'nothing changed for the declined owner');

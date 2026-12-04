@@ -183,11 +183,11 @@ select t.ok(not exists (select 1 from workspace_storage_objects((select id from 
   'files: none of W2''s');
 
 -- Access: only the teacher, and only their own workspace.
-select t.eq(pg_temp.err(format('select delete_workspace(%L)', t.id('M'))), '42501 | sham:workspace_delete_teacher_only',
+select t.eq(pg_temp.err(format('select delete_workspace(%L)', t.id('M'))), '42501 | sham:workspace_delete_teacher_only_v2',
   'access: a mentor can''t delete the workspace');
-select t.eq(pg_temp.err(format('select delete_workspace(%L)', t.id('S1'))), '42501 | sham:workspace_delete_teacher_only',
+select t.eq(pg_temp.err(format('select delete_workspace(%L)', t.id('S1'))), '42501 | sham:workspace_delete_teacher_only_v2',
   'access: a student can''t delete the workspace');
-select t.eq(pg_temp.err(format('select delete_workspace(%L)', gen_random_uuid())), '42501 | sham:workspace_delete_teacher_only',
+select t.eq(pg_temp.err(format('select delete_workspace(%L)', gen_random_uuid())), '42501 | sham:workspace_delete_teacher_only_v2',
   'access: an unknown id deletes nothing');
 
 -- AC 11: files still there → refused, nothing changes.
@@ -199,7 +199,7 @@ select t.ok(exists (select 1 from profiles where id = t.id('T')) and exists (sel
   'AC11 nothing changed');
 
 -- A plain account deletion (ARU-75) of the teacher is still refused, with the unchanged message.
-select t.eq(pg_temp.err(format('delete from auth.users where id = %L', t.x('XT'))), 'P0001 | sham:delete_teacher',
+select t.eq(pg_temp.err(format('delete from auth.users where id = %L', t.x('XT'))), 'P0001 | sham:delete_teacher_v2',
   'ARU-75 a plain deletion still refuses the teacher');
 
 -- AC 11: a failure in the middle of the transaction rolls everything back.

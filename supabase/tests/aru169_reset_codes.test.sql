@@ -37,11 +37,11 @@ select t.ok((select bool_and(prosecdef and exists (select 1 from unnest(proconfi
 
 -- AC 9: refusals, in order, each leaving reset_codes unchanged.
 select t.login('M');
-select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.id('S1'))), '42501 | sham:only_teacher_reset_code',
+select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.id('S1'))), '42501 | sham:only_teacher_reset_code_v2',
   'a mentor can''t make a code');
 reset role;
 select t.login('S2');
-select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.id('S1'))), '42501 | sham:only_teacher_reset_code',
+select t.eq(pg_temp.err(format('select make_reset_code(%L)', t.id('S1'))), '42501 | sham:only_teacher_reset_code_v2',
   'a student can''t make a code');
 reset role;
 select t.login('T');
