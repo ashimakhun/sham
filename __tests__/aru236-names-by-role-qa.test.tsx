@@ -252,7 +252,8 @@ describe('owner line and Profile (AC 4, AC 9)', () => {
   it.each([
     ['T', TEACHER, colors.mutedSoft],
     ['M', MENTOR, `${MENTOR}1A`],
-    ['S1', STUDENT, `${STUDENT}1A`],
+    // ARU-246 (agreed with the product owner, 4 Dec): the student badge uses an 8 % tint for 4.5:1.
+    ['S1', STUDENT, `${STUDENT}14`],
   ] as const)('Profile (%s): own name coloured; the role badge text in the same colour on its tint', async (who, color, bg) => {
     setStore(fakeStore(who));
     await render(<ProfileScreen />);

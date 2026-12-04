@@ -37,6 +37,14 @@ function contrast(a: string, b: string) {
   return (x + 0.05) / (y + 0.05);
 }
 
+// A #RRGGBBAA tint as it looks over the white card.
+function overWhite(rgba: string) {
+  const a = parseInt(rgba.slice(7, 9), 16) / 255;
+  return `#${[1, 3, 5]
+    .map((i) => Math.round(parseInt(rgba.slice(i, i + 2), 16) * a + 255 * (1 - a)).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
 describe('colours (AC 1, AC 8, AC 9)', () => {
   it('one source: mentor blue, student yellow-brown, teacher text; unknown grey; unloaded role normal text', () => {
     expect(roleColor).toEqual({ teacher: colors.text, mentor: MENTOR, student: STUDENT });
@@ -66,8 +74,25 @@ describe('colours (AC 1, AC 8, AC 9)', () => {
     expect(flat(screen.getByText('Mentor').props.style).color).toBe(MENTOR);
     expect(bgOf(screen.getByText('Mentor') as never)).toBe(`${MENTOR}1A`);
     expect(flat(screen.getByText('Student').props.style).color).toBe(STUDENT);
+    expect(bgOf(screen.getByText('Student') as never)).toBe(`${STUDENT}14`);
     expect(flat(screen.getByText('Teacher').props.style).color).toBe(colors.text);
     expect(bgOf(screen.getByText('Teacher') as never)).toBe(colors.mutedSoft);
+  });
+
+  it('ARU-246: each badge text is at least 4.5:1 on its own background', async () => {
+    await render(
+      <>
+        <RoleBadge role="mentor" />
+        <RoleBadge role="student" />
+        <RoleBadge role="teacher" />
+      </>,
+    );
+    for (const label of ['Mentor', 'Student', 'Teacher']) {
+      const text = screen.getByText(label);
+      const bg = bgOf(text as never) as string;
+      const solid = bg.length === 9 ? overWhite(bg) : bg;
+      expect(contrast(flat(text.props.style).color as string, solid)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
 

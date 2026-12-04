@@ -163,11 +163,15 @@ export function StatusBadge({ status }: { status: HomeworkStatus }) {
 }
 
 /** The role in the app's language (ARU-109: role badges on Listeners, Change owner and attendance); `label` overrides it. */
+/** ARU-246: badge tint alpha per role (hex), chosen so the badge text keeps at least 4.5:1 over the white card. */
+const BADGE_TINT: Record<Exclude<Role, 'teacher'>, string> = { mentor: '1A', student: '14' };
+
 export function RoleBadge({ role, label }: { role: Role; label?: string }) {
   const { t } = useI18n();
   return (
     // ARU-236 AC 9: the name colours on a light tint; the teacher's 10 % tint of the text colour is too faint, so grey.
-    <View style={[styles.badge, { backgroundColor: role === 'teacher' ? colors.mutedSoft : roleColor[role] + '1A' }]}>
+    // ARU-246: the student's yellow-brown needs a lighter tint (8 %) to keep 4.5:1; the mentor keeps 10 %.
+    <View style={[styles.badge, { backgroundColor: role === 'teacher' ? colors.mutedSoft : roleColor[role] + BADGE_TINT[role] }]}>
       <Text style={[styles.badgeText, { color: roleColor[role] }]}>{label ?? t(`role.${role}`)}</Text>
     </View>
   );
