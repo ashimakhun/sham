@@ -1,4 +1,4 @@
--- ARU-239: the teacher moves a paid course to another accountant, or to nobody («Без бухгалтера»). Run after 0092.
+-- ARU-239: the teacher moves a paid course to another accountant, or to nobody («Без бухгалтера»). Run after 0094.
 -- Adds one function; no table, column or policy change. Only course_billing.accountant_id changes: the period,
 -- selected_by / selected_at and the whole payment history stay with the course.
 --

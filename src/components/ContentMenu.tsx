@@ -12,7 +12,14 @@ import { useStore } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import type { ContentKind } from '@/lib/types';
 
-export type MenuAction = { key: string; label: string; destructive?: boolean; onPress: () => void };
+export type MenuAction = {
+  key: string;
+  label: string;
+  destructive?: boolean;
+  /** ARU-235: the current choice, shown with a ✓ and read as selected. */
+  checked?: boolean;
+  onPress: () => void;
+};
 
 /** ARU-158: opens the Report screen for one piece of content. */
 export function openReport(kind: ContentKind, id: string) {
@@ -95,11 +102,25 @@ export function ActionMenu({
             testID={`action-${a.key}`}
             accessibilityRole="button"
             accessibilityLabel={a.label}
+            accessibilityState={a.checked === undefined ? undefined : { selected: a.checked }}
             onPress={() => {
               onClose();
               a.onPress();
             }}
-            style={({ pressed }) => [menuStyles.item, pressed && { opacity: 0.6 }]}>
+            style={({ pressed }) => [
+              menuStyles.item,
+              a.checked !== undefined && { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 },
+              pressed && { opacity: 0.6 },
+            ]}>
+            {a.checked ? (
+              <Ionicons
+                name="checkmark"
+                size={18}
+                color={a.destructive ? colors.danger : colors.text}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            ) : null}
             <Text style={[menuStyles.itemText, a.destructive && { color: colors.danger }]}>{a.label}</Text>
           </Pressable>
         ))}

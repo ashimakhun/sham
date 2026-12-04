@@ -117,8 +117,8 @@ describe('AC 15: accessibility', () => {
     for (const g of ['mentors', 'students']) {
       expect(screen.getByTestId(`listeners-group-${g}`).props.accessibilityRole).toBe('header');
     }
-    expect(screen.getByLabelText(/^Mentor Mo, Added .+, Checks homework$/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Mentor Nina, Added [^,]+$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Mentor Mo, mentor, Added .+, Checks homework$/) /* ARU-236 */).toBeTruthy();
+    expect(screen.getByLabelText(/^Mentor Nina, mentor, Added [^,]+$/)).toBeTruthy();
   });
 
   it('sheet items are read with their visible text', async () => {

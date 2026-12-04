@@ -327,9 +327,15 @@ describe('AC 14: ✓ / ✕ in the right group', () => {
     expect(within(footer).getByRole('button', { name: 'Edit meeting' })).toBeTruthy();
   });
 
-  it('a listener has no ✓ / ✕ and so no right group', async () => {
+  // ARU-235 AC 1 / AC 2: a listener's right group holds only the attendance ✓ / ✕ on started meetings; none before
+  // the start.
+  it('a listener has no status ✓ / ✕: only the attendance answer on started meetings, no right group before the start', async () => {
     await show('S1');
-    for (const id of ['P', 'F', 'C']) expect(screen.queryByTestId(`actions-right-${id}`)).toBeNull();
+    for (const id of ['P', 'C']) {
+      const right = within(screen.getByTestId(`actions-right-${id}`));
+      expect(right.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['I attended', "I didn't attend"]);
+    }
+    expect(screen.queryByTestId('actions-right-F')).toBeNull();
   });
 });
 

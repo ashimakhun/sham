@@ -1,4 +1,4 @@
--- ARU-239: the teacher changes a paid course's accountant. Rules under test: supabase/migrations/0093_reassign_paid_course.sql.
+-- ARU-239: the teacher changes a paid course's accountant. Rules under test: supabase/migrations/0095_reassign_paid_course.sql.
 -- Fixture (as the TEST DESIGN): teacher T; accountants A1 = N, A2 = M2, A3 (not a participant of hidden H); M is a
 -- mentor without Accountant; S1 a student. P1 = A (paid, handled by N), P2 = B (paid, free), H (hidden, paid, owned by
 -- M, N a listener), U = C (unpaid). X* live in another workspace.

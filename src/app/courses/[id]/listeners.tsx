@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, SectionList, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { nameColor, nameLabel } from '@/components/PersonName';
 
 import { listGroupItemStyle, listRowStyle } from '@/components/ListGroup';
 import { Button, EmptyState, ErrorText, styles } from '@/components/ui';
@@ -16,7 +17,7 @@ import { useAction } from '@/lib/useAction';
 export default function AddListenersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { currentUser, users, courseMembers, getCourse, addListeners } = useStore();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [selected, setSelected] = useState<string[]>([]);
   const { busy, error, run } = useAction();
 
@@ -89,7 +90,7 @@ export default function AddListenersScreen() {
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isSelected }}
-              accessibilityLabel={item.name}
+              accessibilityLabel={nameLabel(item.name, item.role, lang)}
               testID={`candidate-${item.id}`}
               onPress={() => toggle(item.id)}
               style={[
@@ -100,7 +101,7 @@ export default function AddListenersScreen() {
               <Text style={{ color: isSelected ? colors.primary : colors.muted, fontSize: 18 }}>
                 {isSelected ? '☑' : '☐'}
               </Text>
-              <Text style={[styles.body, { flex: 1 }]} numberOfLines={2}>
+              <Text style={[styles.body, { flex: 1, color: nameColor(item.role) }]} numberOfLines={2}>
                 {item.name}
               </Text>
             </Pressable>

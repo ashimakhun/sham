@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { PersonName } from '@/components/PersonName';
 
 import { Button, Card, ErrorText, Field, RoleBadge, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
@@ -62,7 +63,7 @@ export function ProfileNameCard() {
       {/* The stored name stays on the card while editing, so a failed save still shows it (AC 9). ARU-71: the pencil
           sits right after the name; the name shrinks and wraps so the pencil is never pushed off the card. */}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
-        <Text style={[styles.h1, { flexShrink: 1 }]}>{currentUser.name}</Text>
+        <PersonName style={[styles.h1, { flexShrink: 1 }]} name={currentUser.name} role={currentUser.role} testID="profile-name" />
         {editing ? null : (
           <Pressable
             accessibilityRole="button"

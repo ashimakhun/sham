@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { PersonName } from '@/components/PersonName';
 
 import { ReportMenu } from '@/components/ContentMenu';
 import { RatingSummary } from '@/components/RatingSummary';
@@ -70,7 +71,12 @@ export function FeedbackSection({ course }: { course: Course }) {
           testID={`feedback-${f.id}`}
           style={[{ gap: 2, paddingTop: 8 }, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <Text style={[styles.body, { flexShrink: 1 }]}>{getUser(f.userId)?.name ?? t('common.unknown')}</Text>
+            <PersonName
+              style={[styles.body, { flexShrink: 1 }]}
+              name={getUser(f.userId)?.name ?? t('common.unknown')}
+              role={getUser(f.userId)?.role}
+              unknown={!getUser(f.userId)}
+            />
             {/* ARU-158 AC 1: Report on someone else's review. */}
             <ReportMenu kind="review" id={f.id} authorId={f.userId} />
           </View>

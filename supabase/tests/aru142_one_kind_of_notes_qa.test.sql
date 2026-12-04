@@ -113,12 +113,12 @@ select t.login('S1');
 -- ARU-143: an author always reads their own notes (and nobody else's once removed).
 select t.eq(pg_temp.seen(t.q('a1')), 1::bigint, 'edge: a removed student reads only their own (ARU-143)');
 select t.eq(pg_temp.upd(pg_temp.note(t.id('S1'), t.q('a1')), 'x'),
-  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role',
+  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role_v2',
   'edge: a removed student can''t edit their notes');
 select t.login('M2');
 select t.eq(pg_temp.seen(t.q('a1')), 1::bigint, 'edge: a removed mentor reads only their own (ARU-143; no "any mentor" rule)');
 select t.eq(pg_temp.add(t.q('a2'), 'x'),
-  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role',
+  '42501 | Only the course''s listeners, its owner and the teacher can add notes. | sham:notes_add_role_v2',
   'edge: a removed mentor can''t add');
 select t.login('M');
 select t.eq(pg_temp.seen(t.q('a1')), 2::bigint, 'edge: the owner still reads the removed listeners'' notes');

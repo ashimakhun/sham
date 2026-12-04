@@ -123,7 +123,7 @@ update courses set created_by = t.id('N') where id = t.id('A');
 select t.login('M');
 select t.eq(pg_temp.seen(t.m143('c2')), 1::bigint, 'edge: the former owner reads their own private note');
 select t.eq(pg_temp.err(format('select update_meeting_listener_notes(%L, %L, true)', pg_temp.note('M', t.m143('c2')), 'Max private')),
-  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role',
+  '42501 | Only the course''s listeners, its owner and the teacher can edit notes. | sham:notes_edit_role_v2',
   'edge: the former owner can''t publish it');
 select t.login('N');
 select t.eq(pg_temp.seen(t.m143('c2')), 0::bigint, 'edge: the new owner doesn''t read it');

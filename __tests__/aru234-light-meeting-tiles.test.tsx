@@ -225,8 +225,10 @@ describe('footer (AC 14)', () => {
     expect(within(screen.getByTestId('actions-right-C')).getByRole('button', { name: 'Mark homework checked' })).toBeTruthy();
   });
 
-  it('a student has no right group', async () => {
+  // ARU-235 AC 1: a listening student's right group holds only the attendance ✓ / ✕ (no status actions).
+  it('a student has no status actions on the right, only the attendance ✓ / ✕', async () => {
     await open('S1');
-    expect(screen.queryByTestId('actions-right-P')).toBeNull();
+    const right = within(screen.getByTestId('actions-right-P'));
+    expect(right.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['I attended', "I didn't attend"]);
   });
 });

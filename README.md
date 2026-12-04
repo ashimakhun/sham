@@ -472,7 +472,17 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    exemptions, payment requests and proofs to the course's own accountant (the teacher unchanged). Triggers free a
    course (accountant null) when its accountant is turned off, made a student or otherwise no longer an approved
    accountant, and when they lose access to a hidden course. Deletes nothing; no Edge Function needs redeploying).
-   After `0092` (ARU-232) run `0093_reassign_paid_course.sql` (ARU-239: adds the teacher-only
+   After `0092` (ARU-232) run `0093_ru_db_error_role_words.sql` (ARU-238: 36 functions are redefined from their
+   latest bodies with only the error hint changed, so 38 error codes become `<code>_v2`, whose Russian texts say
+   «преподаватель» for the course owner and «учитель» for the teacher. The checks, SQL error codes and English
+   messages are unchanged, and the old codes stay in the catalogs for older app versions. Changes no table, policy,
+   grant or row; no Edge Function needs redeploying).
+   After `0093` (ARU-238) run `0094_attendance_yes_no.sql` (ARU-235: listeners answer "attended" or "didn't attend".
+   Adds `meeting_attendance.attended` (not null, default true, so existing marks read as attended; no row = not
+   answered) and `set_attendance(meeting, attended)` with the same checks and errors as `mark_attendance()` (a null
+   answer is `sham:choose_on_off`; the same answer again changes nothing). `mark_attendance()` now also turns a "no"
+   into "yes" for older app versions; `unmark_attendance()` is unchanged. No new policy; deletes nothing).
+   After `0094` (ARU-235) run `0095_reassign_paid_course.sql` (ARU-239: adds the teacher-only
    `reassign_paid_course(course, accountant)`, which moves a paid course to another accountant who can handle it, or
    to nobody (`sham:billing_reassign_teacher_only`, `sham:billing_reassign_not_accountant`,
    `sham:billing_reassign_not_paid`). Only `course_billing.accountant_id` changes; no table, column or policy change;

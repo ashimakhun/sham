@@ -306,6 +306,8 @@ export type Store = {
   markAttendance: (meetingId: string) => Promise<void>;
   /** A listener removes their own attendance mark (ARU-33). */
   unmarkAttendance: (meetingId: string) => Promise<void>;
+  /** ARU-235: a listener answers "attended" (true) or "didn't attend" (false) for a started meeting. */
+  setAttendance: (meetingId: string, attended: boolean) => Promise<void>;
   /** Likes a Blog post as the current user (ARU-52). Liking again is a no-op. */
   likeMaterial: (materialId: string) => Promise<void>;
   /** Removes the current user's like (ARU-52). Removing a like that is already gone is a no-op. */
@@ -544,7 +546,7 @@ type MeetingRow = {
   homework_checked_at?: string | null;
   homework_checked_by?: string | null;
 };
-type AttendanceRow = { meeting_id: string; user_id: string; marked_at: string };
+type AttendanceRow = { meeting_id: string; user_id: string; marked_at: string; attended?: boolean | null };
 type ListenerNoteRow = {
   id: string;
   meeting_id: string;
@@ -796,6 +798,8 @@ const toAttendance = (r: AttendanceRow): MeetingAttendance => ({
   meetingId: r.meeting_id,
   userId: r.user_id,
   markedAt: r.marked_at,
+  // Before 0094 there is no column: left out, which reads as attended.
+  ...(r.attended === false ? { attended: false } : r.attended === true ? { attended: true } : {}),
 });
 
 const toMaterialLike = (r: MaterialLikeRow): MaterialLike => ({
@@ -2737,6 +2741,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     unmarkAttendance: async (meetingId) => {
       check(await supabase.rpc('unmark_attendance', { meeting: meetingId }));
+      await load();
+    },
+    setAttendance: async (meetingId, attended) => {
+      check(await supabase.rpc('set_attendance', { meeting: meetingId, attended }));
       await load();
     },
     likeMaterial: async (materialId) => {

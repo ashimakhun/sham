@@ -171,21 +171,21 @@ reset role;
 
 -- AC 10: who can't send. Nothing is recorded or queued.
 select pg_temp.login('S1');
-select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only', 'AC10 a student listener is refused');
+select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only_v2', 'AC10 a student listener is refused');
 select t.eq((select count(*) from homework_reminder_status(t.assignment(t.id('A'), 1))), 0::bigint, 'AC10 and gets no status');
 reset role;
 select pg_temp.login('M2');
-select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only', 'AC10 a listener mentor is refused');
+select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only_v2', 'AC10 a listener mentor is refused');
 select t.eq(pg_temp.err(pg_temp.remind('B', 1)), 'P0002 | sham:homework_reminder_not_found', 'AC10 a hidden course: not found for a mentor outside it');
 reset role;
 select pg_temp.login('F');
-select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only', 'AC10 a student outside the course is refused');
+select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only_v2', 'AC10 a student outside the course is refused');
 reset role;
 select pg_temp.login('P');
-select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only', 'AC10 a pending account is refused');
+select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only_v2', 'AC10 a pending account is refused');
 reset role;
 select pg_temp.login('R');
-select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only', 'AC10 a declined mentor is refused');
+select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only_v2', 'AC10 a declined mentor is refused');
 reset role;
 select pg_temp.login('D');
 select t.eq(pg_temp.err(pg_temp.remind('A', 1)), 'P0002 | sham:homework_reminder_not_found', 'AC10 a deactivated mentor is refused');
@@ -203,7 +203,7 @@ select t.eq(pg_temp.calls(), 0::bigint, 'AC10 refused calls queue nothing');
 -- AC 5 / AC 9: the owner reminds (ARU-224: a non-listener mentor who isn't the owner no longer can); the answer is the
 -- number missing now (P counts, AC 8 / note 2).
 select pg_temp.login('N');
-select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only', 'ARU-224 a non-listener mentor who isn''t the owner is refused');
+select t.eq(pg_temp.err(pg_temp.remind('A', 1)), '42501 | sham:homework_reminder_checkers_only_v2', 'ARU-224 a non-listener mentor who isn''t the owner is refused');
 reset role;
 select pg_temp.login('M');
 select t.eq((select remind_missing_homework(t.assignment(t.id('A'), 1))), 3, 'AC5 returns the 3 listeners who didn''t send');

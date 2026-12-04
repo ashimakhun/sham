@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { nameLabel, PersonName } from '@/components/PersonName';
 
 import { ReportMenu } from '@/components/ContentMenu';
 import { KeyboardForm } from '@/components/KeyboardForm';
@@ -144,10 +145,11 @@ function NotesView({
 function NoteCard({ note, canDelete }: { note: MeetingListenerNote; canDelete: boolean }) {
   const { currentUser, getUser, deleteMeetingListenerNotes } = useStore();
   const { busy, error, run } = useAction();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const own = !!currentUser && note.authorId === currentUser.id;
   // AC 12: no author any more means they deleted their account.
-  const author = note.authorId ? (getUser(note.authorId)?.name ?? t('common.unknown')) : t('common.deletedAccount');
+  const authorUser = note.authorId ? getUser(note.authorId) : undefined;
+  const author = note.authorId ? (authorUser?.name ?? t('common.unknown')) : t('common.deletedAccount');
   const edited = new Date(note.updatedAt).getTime() > new Date(note.createdAt).getTime();
 
   function remove() {
@@ -169,13 +171,13 @@ function NoteCard({ note, canDelete }: { note: MeetingListenerNote; canDelete: b
         <View style={{ gap: 2, flex: 1 }}>
           {/* ARU-143 AC 6 / 11: my own private notes carry a "Private" badge, read together with my name. */}
           {note.isPublic ? (
-            <Text style={{ ...font(600), color: colors.text }}>{author}</Text>
+            <PersonName style={{ ...font(600) }} name={author} role={authorUser?.role} unknown={!authorUser} />
           ) : (
             <View
               accessible
-              accessibilityLabel={`${author}, ${t('notes.privateBadge')}`}
+              accessibilityLabel={`${authorUser ? nameLabel(author, authorUser.role, lang) : author}, ${t('notes.privateBadge')}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <Text style={{ ...font(600), color: colors.text }}>{author}</Text>
+              <PersonName style={{ ...font(600) }} name={author} role={authorUser?.role} unknown={!authorUser} />
               <View testID="private-badge" style={{ backgroundColor: colors.primarySoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
                 <Text style={[styles.caps, { fontSize: 11, color: colors.primary }]}>{t('notes.privateBadge')}</Text>
               </View>

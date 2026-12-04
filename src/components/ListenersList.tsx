@@ -152,6 +152,8 @@ export function ListenersList({ course }: { course: Course }) {
                 count={g.rows.length}
                 testID={`listener-${member.userId}`}
                 name={name}
+                role={user?.role}
+                unknown={!user}
                 accessibilityLabel={[name, added, checker ? t('listeners.checksHomework') : null].filter(Boolean).join(', ')}
                 secondLine={
                   <>

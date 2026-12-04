@@ -96,7 +96,12 @@ export default function CourseDetailScreen() {
               {canEdit ? <EditCoursePencil courseId={course.id} /> : null}
             </View>
             {completedLine}
-            <OwnerLine name={getUser(course.createdById)?.name ?? t('common.unknown')} date={formatDate(course.createdAt)} />
+            <OwnerLine
+              name={getUser(course.createdById)?.name ?? t('common.unknown')}
+              date={formatDate(course.createdAt)}
+              role={getUser(course.createdById)?.role}
+              unknown={!getUser(course.createdById)}
+            />
             {/* ARU-63 AC 6: only a discipline the viewer can see. */}
             <DisciplineLabel course={course} />
             {/* ARU-195: formatted, as meeting notes. */}

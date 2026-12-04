@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, Pressable, ScrollView } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { PersonLine } from '@/components/PersonName';
 
 import { ReportMenu } from '@/components/ContentMenu';
 import { Button, Card, EmptyState, ErrorText, styles } from '@/components/ui';
@@ -67,9 +68,13 @@ export default function MaterialFileScreen() {
       <Stack.Screen options={{ headerRight: () => <ReportMenu kind="pdf" id={item.id} authorId={item.authorId} /> }} />
       <Card>
         <Text style={styles.h1}>{item.name}</Text>
-        <Text style={styles.muted}>
-          {getUser(item.authorId)?.name ?? t('common.unknown')} · {formatDate(item.createdAt)} · {formatSize(item.sizeBytes, lang)}
-        </Text>
+        <PersonLine
+          style={styles.muted}
+          name={getUser(item.authorId)?.name ?? t('common.unknown')}
+          role={getUser(item.authorId)?.role}
+          unknown={!getUser(item.authorId)}
+          rest={` · ${formatDate(item.createdAt)} · ${formatSize(item.sizeBytes, lang)}`}
+        />
         {course && (
           <Pressable
             accessibilityRole="link"

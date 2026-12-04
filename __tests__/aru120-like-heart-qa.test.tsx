@@ -133,8 +133,9 @@ describe('post page', () => {
     await render(<MaterialDetailScreen />);
     const card = screen.getByTestId('liked-by');
     expect(within(card).queryAllByRole('button')).toHaveLength(0);
-    expect(within(card).getByLabelText(users.M.name)).toBeTruthy();
-    expect(within(card).getByLabelText(users.T.name)).toBeTruthy();
+    // ARU-236 AC 2: read with the role after the name.
+    expect(within(card).getByLabelText(`${users.M.name}, mentor`)).toBeTruthy();
+    expect(within(card).getByLabelText(`${users.T.name}, teacher`)).toBeTruthy();
     // The decorative hearts are only found when hidden elements are included.
     expect(within(card).queryAllByTestId('icon-heart')).toHaveLength(0);
     expect(within(card).getAllByTestId('icon-heart', hidden)).toHaveLength(2);

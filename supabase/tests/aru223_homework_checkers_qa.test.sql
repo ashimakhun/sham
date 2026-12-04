@@ -84,10 +84,10 @@ select t.eq((select added_by from course_homework_checkers where course_id = t.i
 select t.eq((select count(*) from course_homework_checkers where workspace_id <> default_workspace()), 0::bigint,
   'workspace: the row gets the workspace');
 select t.login('N');
-select t.eq(t.hint($$select set_homework_checker(t.id('A'), t.id('M2'), false)$$), 'sham:homework_checker_role',
+select t.eq(t.hint($$select set_homework_checker(t.id('A'), t.id('M2'), false)$$), 'sham:homework_checker_role_v2',
   'AC1 checker N (not owner) can''t remove another checker');
 select t.login('S1');
-select t.eq(t.hint($$select set_homework_checker(t.id('A'), t.id('M2'), false)$$), 'sham:homework_checker_role',
+select t.eq(t.hint($$select set_homework_checker(t.id('A'), t.id('M2'), false)$$), 'sham:homework_checker_role_v2',
   'AC1 a student listener is refused');
 
 -- AC 2: who reads the checker rows (the app shows the mark only to owner, teacher, checkers). --------------------------
@@ -108,18 +108,18 @@ select t.eq((select count(*) from homework_pdfs), 1::bigint, 'AC4 checker M2 rea
 select t.eq((select count(*) from storage.objects where bucket_id = 'homework-files'), 1::bigint, 'AC4 checker M2 opens the PDF file');
 select t.throws($$update homework set status = 'checked', checked_by = t.id('M') where id = t.id('HW_A1')$$, '42501',
   'AC4 a checker can''t sign a check with someone else''s name');
-select t.eq(t.hint($$select * from listener_homework_pdfs(t.id('A'), t.id('S1'))$$), 'sham:listener_remove_owner_only',
+select t.eq(t.hint($$select * from listener_homework_pdfs(t.id('A'), t.id('S1'))$$), 'sham:listener_remove_owner_only_v2',
   'AC5 a checker can''t list a listener''s PDFs (owner/teacher only)');
 select t.eq(t.affected($$delete from storage.objects where bucket_id = 'homework-files'$$), 0::bigint, 'AC5 a checker can''t delete the PDF');
-select t.eq(t.hint($$select change_course_owner(t.id('A'), t.id('M2'))$$), 'sham:owner_change_owner_only', 'AC8 a checker can''t change the owner');
+select t.eq(t.hint($$select change_course_owner(t.id('A'), t.id('M2'))$$), 'sham:owner_change_owner_only_v2', 'AC8 a checker can''t change the owner');
 select t.lives($$insert into course_members (course_id, user_id, added_by) values (t.id('A'), t.id('S3'), auth.uid())$$,
   'AC9 a checker still adds listeners');
-select t.eq(t.hint($$select remove_listener(t.id('A'), t.id('S3'))$$), 'sham:listener_remove_owner_only', 'AC9 but can''t remove them');
+select t.eq(t.hint($$select remove_listener(t.id('A'), t.id('S3'))$$), 'sham:listener_remove_owner_only_v2', 'AC9 but can''t remove them');
 
 -- Teacher-owned course: owner = teacher; a mentor checker works the same. ---------------------------------------------
 select t.login('M');
 select t.eq((select count(*) from homework where course_id = t.q('TC')), 0::bigint, 'edge: another mentor sees none of the teacher''s course');
-select t.eq(t.hint($$select set_homework_checker(t.q('TC'), t.id('N'), true)$$), 'sham:homework_checker_role',
+select t.eq(t.hint($$select set_homework_checker(t.q('TC'), t.id('N'), true)$$), 'sham:homework_checker_role_v2',
   'edge: a mentor can''t pick checkers on the teacher''s course');
 select t.login('N');
 select t.eq((select count(*) from homework where course_id = t.q('TC')), 0::bigint, 'AC3 listener N sees none before being picked');

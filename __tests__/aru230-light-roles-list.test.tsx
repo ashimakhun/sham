@@ -97,7 +97,7 @@ describe('rows (AC 1–4, 15)', () => {
     const more = screen.getByTestId('user-menu-S1');
     expect(more.props.accessibilityLabel).toBe('More actions for Student Sam');
     expect(flat(more)).toMatchObject({ minWidth: 44, minHeight: 44 });
-    expect(screen.getByLabelText('Mentor Nina, @nina, Accountant')).toBeTruthy();
+    expect(screen.getByLabelText('Mentor Nina, mentor, @nina, Accountant') /* ARU-236: role after the name */).toBeTruthy();
   });
 });
 

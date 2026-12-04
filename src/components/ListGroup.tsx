@@ -2,8 +2,11 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { nameColor, withRole } from '@/components/PersonName';
 import { styles } from '@/components/ui';
+import { useI18n } from '@/i18n/context';
 import { colors } from '@/lib/theme';
+import type { Role } from '@/lib/types';
 
 const RADIUS = 12;
 
@@ -44,6 +47,7 @@ export const listRowStyle: ViewStyle = {
  * ARU-230: one person in a light list. The name (wraps to two lines), an optional second line (e.g. "@username ·
  * Accountant") and an optional trailing control (e.g. the ⋯ button). The name and second line are read together as
  * one element; the trailing control stays its own button.
+ * ARU-236: the name is coloured by `role` (muted when `unknown`) and the role is read right after the name.
  */
 export function PersonRow({
   index,
@@ -53,19 +57,25 @@ export function PersonRow({
   accessibilityLabel,
   trailing,
   testID,
+  role,
+  unknown,
 }: {
   index: number;
   count: number;
   name: string;
+  role?: Role | null;
+  unknown?: boolean;
   secondLine?: ReactNode;
   accessibilityLabel?: string;
   trailing?: ReactNode;
   testID?: string;
 }) {
+  const { lang } = useI18n();
+  const label = unknown ? (accessibilityLabel ?? name) : withRole(accessibilityLabel ?? name, name, role, lang);
   return (
     <View testID={testID} style={[listGroupItemStyle(index, count), listRowStyle]}>
-      <View style={{ flex: 1, gap: 2 }} accessible accessibilityLabel={accessibilityLabel}>
-        <Text style={styles.body} numberOfLines={2}>
+      <View style={{ flex: 1, gap: 2 }} accessible accessibilityLabel={label}>
+        <Text style={[styles.body, { color: nameColor(role, unknown) }]} numberOfLines={2}>
           {name}
         </Text>
         {secondLine}

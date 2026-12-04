@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Image, Linking, Pressable, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { PersonLine } from '@/components/PersonName';
 
 import { dueText } from '@/components/AssignmentCard';
 import { KeyboardForm } from '@/components/KeyboardForm';
@@ -78,9 +79,7 @@ export default function HomeworkDetailScreen() {
               ) : null}
             </View>
           ) : null}
-          <Text style={styles.muted}>
-            {student?.name} · {formatDate(item.createdAt)}
-          </Text>
+          <PersonLine style={styles.muted} name={student?.name ?? ''} role={student?.role} rest={` · ${formatDate(item.createdAt)}`} />
           {item.description ? <Text style={styles.body}>{item.description}</Text> : null}
           {!photos.length && item.photoRemovedAt ? (
             // ARU-112 AC 6 / ARU-191 AC 9: the daily job removed them; one note instead of the photos, with no preview

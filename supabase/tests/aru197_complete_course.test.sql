@@ -89,13 +89,13 @@ select t.ok(pg_temp.done_at(t.id('A')) is null, 'the course is still active');
 
 -- AC 12: everyone but the owner and the teacher is refused, and nothing changes.
 select t.login('N');
-select t.eq(pg_temp.complete(t.id('A')), '42501 | sham:course_complete_role', 'AC12 another mentor can''t complete');
+select t.eq(pg_temp.complete(t.id('A')), '42501 | sham:course_complete_role_v2', 'AC12 another mentor can''t complete');
 select t.login('M2');
-select t.eq(pg_temp.complete(t.id('A')), '42501 | sham:course_complete_role', 'AC12 a mentor listener can''t complete');
+select t.eq(pg_temp.complete(t.id('A')), '42501 | sham:course_complete_role_v2', 'AC12 a mentor listener can''t complete');
 select t.login('S1');
-select t.eq(pg_temp.complete(t.id('A')), '42501 | sham:course_complete_role', 'AC12 a student listener can''t complete');
+select t.eq(pg_temp.complete(t.id('A')), '42501 | sham:course_complete_role_v2', 'AC12 a student listener can''t complete');
 select t.login('S3');
-select t.eq(pg_temp.complete(t.id('A')), '42501 | sham:course_complete_role', 'AC12 a student outside the course can''t complete');
+select t.eq(pg_temp.complete(t.id('A')), '42501 | sham:course_complete_role_v2', 'AC12 a student outside the course can''t complete');
 select t.login(null);
 select t.ok(pg_temp.complete(t.id('A')) like '42501%', 'AC12 signed out: refused');
 select t.login('M');
@@ -151,7 +151,7 @@ select t.eq(pg_temp.err(pg_temp.new_assignment(t.m('MC'), 'M')), '23514 | sham:c
 select t.login('T');
 select t.eq(pg_temp.err(pg_temp.new_assignment(t.m('MC'), 'T')), '23514 | sham:course_completed_no_homework', 'AC6 the teacher can''t assign');
 select t.login('S1');
-select t.eq(pg_temp.err(pg_temp.new_assignment(t.m('MC'), 'S1')), '42501 | sham:assign_homework_role',
+select t.eq(pg_temp.err(pg_temp.new_assignment(t.m('MC'), 'S1')), '42501 | sham:assign_homework_role_v2',
   'AC6 a listener still gets the role refusal first');
 
 -- AC 7: no new listener; removing works as today.
@@ -209,9 +209,9 @@ select t.lives($$insert into course_feedback (course_id, rating, body) values (t
 
 -- AC 12 / access: reopen is for the same people.
 select t.login('N');
-select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role', 'AC12 another mentor can''t reopen');
+select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role_v2', 'AC12 another mentor can''t reopen');
 select t.login('S1');
-select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role', 'AC12 a listener can''t reopen');
+select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role_v2', 'AC12 a listener can''t reopen');
 select t.login(null);
 select t.ok(pg_temp.reopen(t.id('A')) like '42501%', 'AC12 signed out: refused');
 select t.ok(pg_temp.done_at(t.id('A')) is not null, 'AC12 the course is still completed');
@@ -220,7 +220,7 @@ select t.ok(pg_temp.done_at(t.id('A')) is not null, 'AC12 the course is still co
 select t.login('T');
 select t.lives(format('select change_course_owner(%L, %L)', t.id('A'), t.id('N')), 'AC10 the owner of a completed course is changed');
 select t.login('M');
-select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role', 'access: the former owner can''t reopen');
+select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role_v2', 'access: the former owner can''t reopen');
 select t.login('N');
 select t.eq(pg_temp.reopen(t.id('A')), 'no error', 'AC11 the new owner reopens');
 
@@ -249,8 +249,8 @@ select t.eq(pg_temp.done_by(t.id('A')), t.id('T'), 'access: completed_by is the 
 reset role;
 update profiles set access_status = 'pending' where id = t.id('N');
 select t.login('N');
-select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role', 'access: a pending owner is refused');
-select t.eq(pg_temp.complete(t.id('B')), '42501 | sham:course_complete_role', 'access: completing too');
+select t.eq(pg_temp.reopen(t.id('A')), '42501 | sham:course_reopen_role_v2', 'access: a pending owner is refused');
+select t.eq(pg_temp.complete(t.id('B')), '42501 | sham:course_complete_role_v2', 'access: completing too');
 reset role;
 update profiles set access_status = 'approved' where id = t.id('N');
 

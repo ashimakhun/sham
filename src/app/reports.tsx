@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { TextWithName } from '@/components/PersonName';
 import { Button, Card, EmptyState, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { confirmDestructive } from '@/lib/confirm';
@@ -30,7 +31,7 @@ export default function ReportsScreen() {
     }, [loadReports]),
   );
 
-  if (currentUser?.role !== 'teacher') return <EmptyState title={t('db.report_teacher_only')} />;
+  if (currentUser?.role !== 'teacher') return <EmptyState title={t('db.report_teacher_only_v2')} />;
   const { open, resolved } = sortReports(contentReports);
 
   async function refresh() {
@@ -107,10 +108,21 @@ function ReportCard({ report }: { report: ContentReport }) {
         ) : null}
         {report.text ? <Text style={styles.body}>{report.text}</Text> : null}
       </View>
-      <Text style={styles.body}>{t('reports.author', { name: nameOf(report.authorId) })}</Text>
-      <Text style={styles.muted}>
-        {t('reports.reportedBy', { name: nameOf(report.reporterId), date: formatDateTime(report.createdAt) })}
-      </Text>
+      {/* ARU-236: the names coloured by role (grey for a deleted or unknown account). */}
+      <TextWithName
+        style={styles.body}
+        text={(name) => t('reports.author', { name })}
+        name={nameOf(report.authorId)}
+        role={report.authorId ? getUser(report.authorId)?.role : undefined}
+        unknown={!report.authorId || !getUser(report.authorId)}
+      />
+      <TextWithName
+        style={styles.muted}
+        text={(name) => t('reports.reportedBy', { name, date: formatDateTime(report.createdAt) })}
+        name={nameOf(report.reporterId)}
+        role={report.reporterId ? getUser(report.reporterId)?.role : undefined}
+        unknown={!report.reporterId || !getUser(report.reporterId)}
+      />
       <Text style={styles.body}>{t('reports.reason', { reason: reason ? t(reason.label) : report.reason })}</Text>
       {report.comment ? <Text style={styles.body}>{t('reports.comment', { comment: report.comment })}</Text> : null}
       {report.status === 'open' ? (
