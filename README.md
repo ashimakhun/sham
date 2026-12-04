@@ -33,7 +33,8 @@ An educational mobile app where teachers, mentors and students work together:
   A discipline can have a **description** (ARU-196), formatted like a course description: the teacher writes it on New
   discipline and changes it on the discipline page; its card shows 2 plain lines and, when cut short, **Show description**.
 - **Accountants** (ARU-65): the teacher turns Accountant on for mentors; accountants pick the paid courses and give
-  each a monthly payment period (Profile tab).
+  each a monthly payment period (Profile tab). Each paid course has one accountant, who alone sees and changes its
+  payments (ARU-232); a course without one can be taken over.
 - **Payments** (ARU-66): accountants and the teacher open a paid course from the Accountant section and mark each
   listener Paid for the month, undo it, or set them Exempt; "Unpaid this month" lists who still owes during the
   payment period. Since ARU-161 listeners see no payment deadline, overdue line or red border in the app (on iOS,
@@ -462,6 +463,15 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    the restrictive workspace policy and guard of 0059 and are not in the realtime publication. Changes no existing
    row and deletes nothing. **Redeploy the Edge Function `new-material-notifications` after running it**, see
    [Comments and likes](#comments-and-likes-aru-227); no new secret or Vault value).
+   After `0091` (ARU-227) run `0092_one_accountant_per_course.sql` (ARU-232: each paid course has at most one
+   accountant. Adds `course_billing.accountant_id` (on delete set null; filled from `selected_by` when that person is
+   still an approved mentor accountant who can see the course, otherwise null = no accountant) and covers it in the
+   workspace guard; adds `select_paid_course()` and `take_paid_course()` (`sham:billing_taken`,
+   `sham:billing_accountant_only`); unselecting a course that isn't yours raises `sham:billing_unselect_not_yours`;
+   only the course's accountant (or the teacher) changes its period; `can_manage_payment()` limits payments,
+   exemptions, payment requests and proofs to the course's own accountant (the teacher unchanged). Triggers free a
+   course (accountant null) when its accountant is turned off, made a student or otherwise no longer an approved
+   accountant, and when they lose access to a hidden course. Deletes nothing; no Edge Function needs redeploying).
    After `0092` (ARU-232) run `0093_ru_db_error_role_words.sql` (ARU-238: 36 functions are redefined from their
    latest bodies with only the error hint changed, so 38 error codes become `<code>_v2`, whose Russian texts say
    «преподаватель» for the course owner and «учитель» for the teacher. The checks, SQL error codes and English
@@ -1406,12 +1416,13 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | Get "New notes on a … meeting" (ARU-151; **Meeting notes** on) | courses they're in, not their own notes | courses they own or are in, not their own notes | all courses, not their own notes |
 | Get the daily homework reminder at 18:00 their time (ARU-199; **Daily homework reminder** on; only with something to report) | homework still to send | homework still to send + homework waiting to be checked in the courses they check and in the courses they own that have no checkers (ARU-224) | homework waiting to be checked (all courses) |
 | Turn Accountant on / off for a mentor (ARU-65) | |         | ✓       |
-| Select / unselect paid courses |         | accountants (any course they can see) |  |
-| See paid courses, change their payment period | | accountants (all they can see) | ✓ (all) |
-| See / set / undo Paid marks and exemptions, see "Unpaid this month" (ARU-66) | | accountants (paid courses they can see) | ✓ (all paid courses) |
+| Take over a paid course nobody handles (ARU-232) |         | accountants (courses they can see) |  |
+| Select / unselect paid courses |         | accountants (select any unpaid course they can see; unselect only their own, ARU-232) |  |
+| See paid courses, change their payment period | | accountants (see all they can see with who handles each; change only their own, ARU-232) | ✓ (all) |
+| See / set / undo Paid marks and exemptions, see "Unpaid this month" (ARU-66) | | accountants (the paid courses they handle, ARU-232) | ✓ (all paid courses) |
 | See own payment deadline or overdue line on a course card (`my_payment_dues`, ARU-66 / ARU-148) | not in the app since ARU-161 | not in the app since ARU-161 |  |
 | Send / replace own payment request with a proof (ARU-99) | not in the app since ARU-161 (the database still accepts one) | not in the app since ARU-161 |  |
-| See payment requests and proofs, request count (ARU-99) | none in the app (ARU-161) | accountants (current listeners of paid courses they can see) | ✓ (all) |
+| See payment requests and proofs, request count (ARU-99) | none in the app (ARU-161) | accountants (current listeners of the paid courses they handle, ARU-232) | ✓ (all) |
 | Delete payment proofs (only by deleting a course or discipline, ARU-99) | | | ✓ |
 | Choose the app language (Profile → Language, saved in `profiles.language`, ARU-108) | own | own | own |
 | Change own password (Supabase Auth, current password required, ARU-76) | own | own | own |

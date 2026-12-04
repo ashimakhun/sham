@@ -192,7 +192,8 @@ describe('AC3/AC5: Select courses', () => {
       'Biology',
       'Chemistry',
     ]);
-    expect(within(screen.getByTestId('select-B')).getByText('Paid course · Pays 1–5 of each month')).toBeTruthy();
+    // ARU-232 AC 1: B is M's own paid course now, so it says "handled by you".
+    expect(within(screen.getByTestId('select-B')).getByText('Paid course · Pays 1–5 of each month · handled by you')).toBeTruthy();
     await fireEvent.press(within(screen.getByTestId('select-C')).getByRole('button', { name: 'Select' }));
     const row = within(screen.getByTestId('select-C'));
     expect(row.getByLabelText('First day').props.accessibilityValue.now).toBe(1);
@@ -201,11 +202,13 @@ describe('AC3/AC5: Select courses', () => {
     await waitFor(() => expect(store.selectPaidCourse).toHaveBeenCalledWith('C', 1, 5));
   });
 
-  it('unselecting (any accountant\'s course) asks first; Keep changes nothing', async () => {
+  // ARU-232 AC 4: only the course's own accountant unselects; another accountant's course has no Unselect.
+  it('unselecting (own course) asks first; Keep changes nothing; another accountant\'s course has no Unselect', async () => {
     answer('Keep');
-    const store = forUser('M', { courseBilling: [{ ...bill('B'), selectedById: 'N' }] });
+    const store = forUser('M', { courseBilling: [bill('B'), { ...bill('C'), selectedById: 'N', accountantId: 'N' }] });
     setStore(store);
     await render(<SelectPaidCoursesScreen />);
+    expect(within(screen.getByTestId('select-C')).queryByRole('button', { name: 'Unselect' })).toBeNull();
     await fireEvent.press(within(screen.getByTestId('select-B')).getByRole('button', { name: 'Unselect' }));
     await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
     expect(store.unselectPaidCourse).not.toHaveBeenCalled();

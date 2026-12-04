@@ -13,6 +13,7 @@ import {
   canSeeBilling,
   isAccountant,
   localMonth,
+  ownBilling,
   periodProblem,
   unpaidThisMonth,
   waitingRequests,
@@ -130,8 +131,9 @@ export function AccountantSection() {
   const now = useNow();
   if (!canSeeBilling(currentUser)) return null;
   const accountant = isAccountant(currentUser);
-  // A billing row whose course the user can't read isn't listed (RLS already hides those, ARU-40).
-  const paid = courseBilling
+  // A billing row whose course the user can't read isn't listed (RLS already hides those, ARU-40). ARU-232 AC 6: an
+  // accountant sees only the courses they handle; the teacher all of them.
+  const paid = ownBilling(courseBilling, currentUser)
     .map((b) => ({ billing: b, course: getCourse(b.courseId) }))
     .filter((p): p is { billing: CourseBilling; course: NonNullable<typeof p.course> } => !!p.course)
     .sort((a, b) => a.course.title.localeCompare(b.course.title));
@@ -163,10 +165,10 @@ export function AccountantSection() {
  * names sorted. "Everyone has paid" when some course is in its period but nobody owes; nothing when none is.
  */
 function UnpaidThisMonth({ now }: { now: number }) {
-  const { courseBilling, getCourse, courseMembers, getUser, coursePayments, paymentExemptions } = useStore();
+  const { currentUser, courseBilling, getCourse, courseMembers, getUser, coursePayments, paymentExemptions } = useStore();
   const { t } = useI18n();
   const unpaid = unpaidThisMonth({
-    billing: courseBilling,
+    billing: ownBilling(courseBilling, currentUser),
     getCourse,
     members: courseMembers,
     getUser,
