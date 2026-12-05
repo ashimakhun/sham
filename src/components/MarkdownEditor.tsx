@@ -1,3 +1,5 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { isLoaded } from 'expo-font';
 import { useRef, useState } from 'react';
 import { Keyboard, Pressable, type TextInputInstance, useWindowDimensions, View } from 'react-native';
 
@@ -40,17 +42,24 @@ type Props = {
 };
 
 // ARU-109: `label` is a catalog ID, translated when rendered.
+// ARU-252: Bold is «B» (Inter SemiBold) and Italic a slanted «A» (Inter Light Italic), both 16 pt; the two list
+// buttons show list icons (MaterialCommunityIcons, coloured from code so ARU-250 can recolour them).
 const TOOLS = [
-  { key: 'bold', label: 'notes.bold', glyph: 'B', glyphStyle: { ...font(600) } },
-  {
-    key: 'italic',
-    label: 'notes.italic',
-    glyph: 'I',
-    glyphStyle: { fontStyle: 'italic' as const, fontFamily: 'serif' },
-  },
-  { key: 'bullets', label: 'notes.bullets', glyph: '•', glyphStyle: { fontSize: 22 } },
-  { key: 'numbers', label: 'notes.numbers', glyph: '1.', glyphStyle: {} },
+  { key: 'bold', label: 'notes.bold', glyph: 'B', italic: false, icon: null },
+  { key: 'italic', label: 'notes.italic', glyph: 'A', italic: true, icon: null },
+  { key: 'bullets', label: 'notes.bullets', glyph: null, italic: false, icon: 'format-list-bulleted' },
+  { key: 'numbers', label: 'notes.numbers', glyph: null, italic: false, icon: 'format-list-numbered' },
 ] as const;
+const ICON_SIZE = 22;
+
+/** The letter on a text button: «B» SemiBold, or «A» Light Italic, hidden from screen readers (the label is read). */
+function glyphStyle(italic: boolean) {
+  if (!italic) return font(600);
+  const face = font(300, true);
+  // ARU-252: if Inter didn't load, the system font draws it; only then ask for a slant, so it is never slanted twice.
+  return isLoaded(face.fontFamily) ? face : { ...face, fontStyle: 'italic' as const };
+}
+
 type Tool = (typeof TOOLS)[number]['key'];
 
 /** Room for everything but the field with the keyboard open: header, topic line, toolbar, gaps and padding, Save. */
@@ -159,7 +168,19 @@ export function MarkdownEditor({
               borderColor: colors.border,
               backgroundColor: pressed ? colors.primarySoft : colors.card,
             })}>
-            <Text style={[{ fontSize: 16, color: colors.text }, tool.glyphStyle]}>{tool.glyph}</Text>
+            {/* ARU-252 AC 7: the letter or icon is not read; only the button's label is. */}
+            <View
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              aria-hidden
+              style={{ minWidth: ICON_SIZE, minHeight: ICON_SIZE, alignItems: 'center', justifyContent: 'center' }}>
+              {tool.icon ? (
+                <MaterialCommunityIcons testID={`tool-icon-${tool.key}`} name={tool.icon} size={ICON_SIZE} color={colors.text} />
+              ) : (
+                <Text style={[{ fontSize: 16, color: colors.text }, glyphStyle(tool.italic)]}>{tool.glyph}</Text>
+              )}
+            </View>
           </Pressable>
         ))}
         {/* Return adds a line in a multiline field, so this is the explicit way out while typing (ARU-58). */}
