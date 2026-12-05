@@ -358,14 +358,20 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     // ARU-234 AC 14: the status actions (✓ Mark homework checked, ✓ Mark completed, ✕ Cancel meeting) sit together at
     // the right end of the footer; every other pill stays on the left in its old order. ARU-235: the attendance
     // question on the left, its ✓ / ✕ on the right.
+    // ARU-248: when the question is asked, it and its ✓ / ✕ get their own row at the bottom of the footer, so nothing
+    // sits between the question and its answers; every other item goes on the row above.
+    const attendQuestion = asksAnswer ? (
+      <Text style={[styles.muted, tile.attendQuestion]} testID={`attend-question-${m.id}`}>
+        {t('meetings.attendQuestion')}
+      </Text>
+    ) : null;
+    const attendIcons = asksAnswer
+      ? [
+          <AnswerIcon key="attend-yes" meetingId={m.id} yes answer={myAnswer} saving={!!pendingAnswer} onPress={() => answer(m, true)} />,
+          <AnswerIcon key="attend-no" meetingId={m.id} yes={false} answer={myAnswer} saving={!!pendingAnswer} onPress={() => answer(m, false)} />,
+        ]
+      : [];
     const footerLeft = [
-      ...(asksAnswer
-        ? [
-            <Text key="attend-question" style={styles.muted} testID={`attend-question-${m.id}`}>
-              {t('meetings.attendQuestion')}
-            </Text>,
-          ]
-        : []),
       ...(canEdit
         ? [
             <ActionPill
@@ -419,12 +425,6 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
         : []),
     ];
     const footerRight = [
-      ...(asksAnswer
-        ? [
-            <AnswerIcon key="attend-yes" meetingId={m.id} yes answer={myAnswer} saving={!!pendingAnswer} onPress={() => answer(m, true)} />,
-            <AnswerIcon key="attend-no" meetingId={m.id} yes={false} answer={myAnswer} saving={!!pendingAnswer} onPress={() => answer(m, false)} />,
-          ]
-        : []),
       ...(canMarkChecked
         ? [
             <ActionPill
@@ -462,7 +462,8 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
           />
         )),
     ];
-    const hasFooter = footerLeft.length + footerRight.length > 0;
+    const hasOtherActions = footerLeft.length + footerRight.length > 0;
+    const hasFooter = asksAnswer || hasOtherActions;
 
     // ARU-130 / ARU-234: the sent count ("sent 5 of 8"); hidden when it didn't load (ARU-130 AC 6), so a wrong number
     // is never shown.
@@ -601,9 +602,38 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
         {homeworkBlock}
         {/* AC 6: no divider and no footer when the meeting has no actions. "Saving…" replaces the footer. */}
         {hasFooter && (
-          <View testID={`actions-${m.id}`} style={tile.footer}>
+          <View
+            testID={`actions-${m.id}`}
+            style={[
+              tile.footer,
+              asksAnswer && changing !== m.id && (hasOtherActions ? tile.footerColumn : tile.attendRow),
+            ]}>
             {changing === m.id ? (
               <Text style={styles.muted}>{t('common.saving')}</Text>
+            ) : asksAnswer && !hasOtherActions ? (
+              // ARU-248 AC 4: no other actions (an In progress meeting): the footer is the attendance row alone, as
+              // today (question left, ✓ / ✕ right), but it never wraps (AC 10).
+              <>
+                {attendQuestion}
+                <View testID={`actions-right-${m.id}`} style={tile.footerRight}>
+                  {attendIcons}
+                </View>
+              </>
+            ) : asksAnswer ? (
+              // ARU-248 AC 1–3: one divider, then the other actions on top and the attendance row below, 8 pt apart.
+              // The natural order gives the screen-reader order of AC 11.
+              <>
+                <View style={tile.footerRow}>
+                  {footerLeft}
+                  {footerRight.length > 0 ? <View style={tile.footerRight}>{footerRight}</View> : null}
+                </View>
+                <View testID={`attend-row-${m.id}`} style={tile.attendRow}>
+                  {attendQuestion}
+                  <View testID={`actions-right-${m.id}`} style={tile.footerRight}>
+                    {attendIcons}
+                  </View>
+                </View>
+              </>
             ) : (
               <>
                 {footerLeft}
@@ -729,6 +759,12 @@ const tile = StyleSheet.create({
   },
   // ARU-234 AC 14: ✓ / ✕ together at the right end of the (last) row.
   footerRight: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
+  // ARU-248: with the attendance question the footer is a column of rows (8 pt apart) under the one divider.
+  footerColumn: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
+  footerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  // ARU-248 AC 10: never wraps, so ✓ / ✕ stay at the right; the question wraps onto more lines instead.
+  attendRow: { flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', gap: 8 },
+  attendQuestion: { flexShrink: 1 },
   pill: {
     minHeight: 30,
     borderRadius: 999,
