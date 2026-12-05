@@ -167,23 +167,24 @@ export default function MaterialsScreen() {
             <Pressable accessibilityRole="button" onPress={open}>
               <Text style={styles.title}>{item.title}</Text>
             </Pressable>
+            {/* ARU-249: the author · date line under the title, as on the post page. */}
+            <PersonLine
+              style={styles.muted}
+              name={getUser(item.teacherId)?.name ?? ''}
+              role={getUser(item.teacherId)?.role}
+              rest={` · ${formatDate(item.createdAt)}${item.link ? ` · ${t('materials.hasLink')}` : ''}`}
+            />
             <MarkdownText source={item.body} />
-            {/* ARU-120: the heart on the right likes or unlikes without opening the post. */}
-            {/* ARU-226: the comment icon and count sit left of the heart; a tap on it opens the post. */}
+            {/* ARU-249: the last row, aligned right: the comment icon and count (ARU-226, a tap opens the post), then
+                the heart and count (ARU-120, likes or unlikes without opening the post). */}
             <LikeRow
               materialId={item.id}
               liked={liked}
               count={count}
               extra={
                 <CommentCount materialId={item.id} count={commentsOf(item.id, materialComments).length} onPress={open} />
-              }>
-              <PersonLine
-                style={styles.muted}
-                name={getUser(item.teacherId)?.name ?? ''}
-                role={getUser(item.teacherId)?.role}
-                rest={` · ${formatDate(item.createdAt)}${item.link ? ` · ${t('materials.hasLink')}` : ''}`}
-              />
-            </LikeRow>
+              }
+            />
           </Card>
         );
       }}

@@ -155,7 +155,8 @@ export function MaterialComments({ post }: { post: Material }) {
  * One comment (AC 1): the author, the date and time, "Edited <date and time>" once changed, and the formatted text.
  * Its ⋯ menu: Edit and Delete on my own comment; Delete, Report and Block for the post's author and the teacher on
  * someone else's; Report and Block for anyone else; only Delete (post's author, teacher) on a deleted account's.
- * ARU-227: the like heart and count sit left of the ⋯ menu; a failed like shows in the card's error line.
+ * ARU-249: the ⋯ menu stays at the top right; the like heart and count sit in the last row, aligned right; a failed
+ * like shows in the card's error line under it.
  */
 function CommentCard({
   post,
@@ -216,8 +217,6 @@ function CommentCard({
             <Text style={styles.muted}>{t('notes.edited', { when: formatDateTime(comment.updatedAt) })}</Text>
           ) : null}
         </View>
-        {/* ARU-227: the heart and like count, at the right of the author · date line. */}
-        <CommentLikes comment={comment} busy={like.busy} run={like.run} />
         {actions.length > 0 && !busy && (
           <>
             <MoreButton onPress={() => setOpen(true)} testID={`comment-menu-${comment.id}`} />
@@ -226,6 +225,8 @@ function CommentCard({
         )}
       </View>
       <MarkdownText source={comment.body} />
+      {/* ARU-249: the heart and like count, in their own last row at the bottom right (nothing on the name line). */}
+      <CommentLikes comment={comment} busy={like.busy} run={like.run} />
       <ErrorText error={error} />
       <ErrorText error={like.error} />
     </Card>

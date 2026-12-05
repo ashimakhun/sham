@@ -1167,11 +1167,5 @@
   "db.comment_not_found": "Этого комментария больше нет.",
   "db.comment_post_not_found": "Этого поста больше нет.",
   "notifications.switch.comments": "Комментарии и лайки",
-  "comments.likedBy": "Понравилось",
-  "comments.likedByOpen_one": "Понравилось, {count} лайк",
-  "comments.likedByOpen_few": "Понравилось, {count} лайка",
-  "comments.likedByOpen_many": "Понравилось, {count} лайков",
-  "comments.likedByOpen_other": "Понравилось, {count} лайков",
-  "comments.likedByClose": "Закрыть",
   "db.comment_like_own": "Нельзя поставить лайк своему комментарию."
 }
