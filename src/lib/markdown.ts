@@ -219,6 +219,62 @@ const BULLET = /^(\s*)[-*•] (.*)$/;
 const NUMBER = /^(\s*)(\d{1,4})[.)] (.*)$/;
 const LIST_PREFIX = /^\s*(?:[-*•]|\d{1,4}[.)]) /;
 
+// ARU-251: a backslash escape. `\*` and `\_` anywhere in a line are a plain "*" / "_", never a mark; `\\` right before
+// "*" or "_" is a plain "\" and the mark after it is read as usual (a run of backslashes before a mark is read left to
+// right in pairs, so `\\\*` is "\" and a plain "*"). At the start of a line (after any spaces), `\- `, `\* `, `\• `,
+// `N\. ` and `N\) ` are a plain line, not a list item. Every other backslash shows as typed.
+//
+// The parser reads a stand-in of each line (`escapeScan`), the same length, so every offset stays the offset in the
+// stored text: the backslash that only escapes becomes DROPPED (not shown), an escaped "*" / "_" becomes ESCAPED
+// (plain text to every rule that looks for marks), and a "\" shown from `\\` before a mark becomes PAIRED_BACKSLASH
+// (which, like an opening bracket, may stand right before an opening underscore). What is shown comes from the text.
+
+const DROPPED = '\uE000';
+const PAIRED_BACKSLASH = '\uE001';
+const ESCAPED = '\uE002';
+/** These private-use characters typed by someone stand in for themselves as a fourth one, so they keep no meaning. */
+const STAND_INS = /[\uE000-\uE002]/g;
+/** An escaped list start: `\- `, `\* `, `\• ` (the backslash at group 1's end) or `N\. `, `N\) `. */
+const ESCAPED_LIST_START = /^(\s*)(?:\\[-*•]|(\d{1,4})\\[.)]) /;
+
+/** The stand-in of a line (or of a list item's text when `lineStart` is false) that the parser reads. */
+function escapeScan(text: string, lineStart: boolean): string {
+  const hasStandIns = STAND_INS.test(text);
+  STAND_INS.lastIndex = 0;
+  if (!text.includes('\\') && !hasStandIns) return text;
+  const out = (hasStandIns ? text.replace(STAND_INS, '\uE003') : text).split('');
+  if (lineStart) {
+    const m = ESCAPED_LIST_START.exec(text);
+    if (m) out[m[1].length + (m[2]?.length ?? 0)] = DROPPED;
+  }
+  let i = text.indexOf('\\');
+  while (i >= 0) {
+    let end = i;
+    while (text[end] === '\\') end++;
+    const next = text[end];
+    if (next === '*' || next === '_') {
+      for (let k = i; k + 1 < end; k += 2) {
+        out[k] = DROPPED;
+        out[k + 1] = PAIRED_BACKSLASH;
+      }
+      if ((end - i) % 2 === 1) {
+        out[end - 1] = DROPPED;
+        out[end] = ESCAPED;
+      }
+    }
+    i = text.indexOf('\\', end);
+  }
+  return out.join('');
+}
+
+/** The text of `text` as shown: without the backslashes that only escape (`scan` is its `escapeScan`). */
+function unescaped(text: string, scan: string) {
+  if (scan === text) return text;
+  let out = '';
+  for (let k = 0; k < text.length; k++) if (scan[k] !== DROPPED) out += text[k];
+  return out;
+}
+
 /** Only web links open (same rule as a meeting's location). */
 export function isWebUrl(url: string | undefined): url is string {
   return !!url && /^https?:\/\/\S+$/i.test(url.trim());
@@ -359,7 +415,8 @@ export type Shown = {
 /** Bold and italic inside each other more than this deep show as typed. Real text has two or three levels. */
 const DEEPEST = 12;
 
-function parseAt(text: string, base: number, formats: number, shown?: Shown, depth = 0): Inline[] {
+/** `scan` is `escapeScan` of the whole line, cut like `text` (ARU-251): marks are looked for in it, text shown from `text`. */
+function parseAt(text: string, scan: string, base: number, formats: number, shown?: Shown, depth = 0): Inline[] {
   const out: Inline[] = [];
   let plain = '';
   const flush = () => {
@@ -375,16 +432,22 @@ function parseAt(text: string, base: number, formats: number, shown?: Shown, dep
   };
   if (depth >= DEEPEST) {
     // Thousands of marks nested in each other would take long to read, and deeper than the phone can go.
-    for (let k = 0; k < text.length; k++) show(text[k], base + k);
-    return text ? [{ type: 'text', text }] : [];
+    for (let k = 0; k < text.length; k++) if (scan[k] !== DROPPED) show(text[k], base + k);
+    const plainText = unescaped(text, scan);
+    return plainText ? [{ type: 'text', text: plainText }] : [];
   }
-  const stars = starPairs(text);
-  const lastMiddle = text.lastIndexOf('](');
+  const stars = starPairs(scan);
+  const lastMiddle = scan.lastIndexOf('](');
   // From here on no underscore closes italic: an opening one need not look for its partner again.
   let noCloserFrom = Infinity;
   let i = 0;
   while (i < text.length) {
-    const c = text[i];
+    const c = scan[i];
+    if (c === DROPPED) {
+      // ARU-251: the backslash of an escape is not shown.
+      i += 1;
+      continue;
+    }
     let close = -1;
     let len = 1;
     if (c === '*') {
@@ -392,17 +455,21 @@ function parseAt(text: string, base: number, formats: number, shown?: Shown, dep
       if (pair) ({ close, len } = pair);
     } else if (c === '_') {
       // ARU-208, ARU-215: an underscore is a mark only at the edge of a word; "snake_case_names" keeps its own.
-      if (i + 1 < noCloserFrom && underscoreOpens(text, i)) {
-        close = findSingle(text, i + 1);
+      if (i + 1 < noCloserFrom && underscoreOpens(scan, i)) {
+        close = findSingle(scan, i + 1);
         if (close === -1) noCloserFrom = i + 1;
       }
       if (close <= i + 1) close = -1;
     } else if (c === '[') {
-      const m = linkAt(text, i, lastMiddle);
+      const m = linkAt(scan, i, lastMiddle);
       if (m) {
         flush();
-        out.push({ type: 'link', text: m[1], url: m[2] });
-        for (let k = 0; k < m[1].length; k++) show(m[1][k], base + i + 1 + k, m[2]);
+        // ARU-251: escapes in the link text are read too (`[a\*b](…)` shows "a*b"); the address stays as typed.
+        const from = i + 1;
+        const to = from + m[1].length;
+        const url = text.slice(to + 2, i + m[0].length - 1);
+        out.push({ type: 'link', text: unescaped(text.slice(from, to), scan.slice(from, to)), url });
+        for (let k = from; k < to; k++) if (scan[k] !== DROPPED) show(text[k], base + k, url);
         i += m[0].length;
         continue;
       }
@@ -410,14 +477,21 @@ function parseAt(text: string, base: number, formats: number, shown?: Shown, dep
     if (close >= 0) {
       flush();
       const format = len === 2 ? BOLD : ITALIC;
-      const children = parseAt(text.slice(i + len, close), base + i + len, formats | format, shown, depth + 1);
+      const children = parseAt(
+        text.slice(i + len, close),
+        scan.slice(i + len, close),
+        base + i + len,
+        formats | format,
+        shown,
+        depth + 1,
+      );
       out.push({ type: len === 2 ? 'bold' : 'italic', children });
       shown?.spans.push({ format, open: base + i, close: base + close, len });
       i = close + len;
       continue;
     }
-    plain += c;
-    show(c, base + i);
+    plain += text[i];
+    show(text[i], base + i);
     i += 1;
   }
   flush();
@@ -426,7 +500,12 @@ function parseAt(text: string, base: number, formats: number, shown?: Shown, dep
 
 /** Inline formatting of one line. Unclosed markers stay as plain text. */
 export function parseInline(text: string): Inline[] {
-  return parseAt(text, 0, 0);
+  return parseAt(text, escapeScan(text, false), 0, 0);
+}
+
+/** A paragraph line: as `parseInline`, and an escaped list start (`\- `, `1\. ` …) shows without its backslash. */
+function parseLine(line: string): Inline[] {
+  return parseAt(line, escapeScan(line, true), 0, 0);
 }
 
 /**
@@ -435,7 +514,7 @@ export function parseInline(text: string): Inline[] {
  */
 export function showLine(text: string): Shown {
   const shown: Shown = { chars: [], at: [], formats: [], links: [], spans: [] };
-  parseAt(text, 0, 0, shown);
+  parseAt(text, escapeScan(text, false), 0, 0, shown);
   return shown;
 }
 
@@ -444,7 +523,8 @@ export function showLine(text: string): Shown {
 // lost their underscores. Now the neighbours are listed.
 
 /** What may stand right before an opening underscore, besides the start of the line or run and a space. */
-const BEFORE_OPENING = new Set(['(', '[', '{', '"', "'", '«', '“', '„', '‘', '*']);
+// ARU-251: and a "\" shown from `\\` (`\\_курсив_` is "\" and italic).
+const BEFORE_OPENING = new Set(['(', '[', '{', '"', "'", '«', '“', '„', '‘', '*', PAIRED_BACKSLASH]);
 /** What may stand between a closing underscore and the space or line end that must follow. */
 const AFTER_CLOSING = new Set(['.', ',', ';', ':', '!', '?', '…', ')', ']', '}', '"', "'", '»', '”', '’', '*']);
 
@@ -585,10 +665,10 @@ export function parseMarkdown(source: string): Block[] {
       if (last && !(last.type === 'paragraph' && last.lines.length === 0))
         blocks.push({ type: 'paragraph', lines: [] });
     } else if (last?.type === 'paragraph' && last.lines.length > 0) {
-      last.lines.push(parseInline(line));
+      last.lines.push(parseLine(line));
     } else {
       if (last?.type === 'paragraph') blocks.pop();
-      blocks.push({ type: 'paragraph', lines: [parseInline(line)] });
+      blocks.push({ type: 'paragraph', lines: [parseLine(line)] });
     }
   }
   // Drop the empty separator blocks; they only split lists and paragraphs.
