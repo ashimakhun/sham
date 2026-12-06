@@ -49,7 +49,7 @@ export const COUNT_SLOT = 9;
  * Blog card's comment icon, ARU-226) about 16 pt left of the heart, then the heart with its count about 4 pt after
  * it, then the like error under the row. The count keeps a one-digit slot even at 0 likes, so hearts line up and
  * don't move when liking. The heart and count are one button (a plain icon, no background or border); the row is
- * 44 pt high and the button has side hitSlop, so its touch area is at least 44×44 on iOS and Android. It always
+ * 44 pt high and the button has side hitSlop (9 on the left, because Android ignores the right one outside the row), so its touch area is at least 44×44 on iOS and Android. It always
  * takes the touch, even while saving, so a tap on it never falls through to the Blog card and opens the post.
  */
 export function LikeRow({
@@ -79,7 +79,7 @@ export function LikeRow({
           accessibilityRole="button"
           accessibilityLabel={likeTexts.label(liked, count, lang)}
           accessibilityState={{ selected: liked, disabled: busy }}
-          hitSlop={{ left: 8, right: 8 }}
+          hitSlop={{ left: 9, right: 8 }}
           onPress={() => {
             if (busy) return;
             run(() => (liked ? unlikeMaterial(materialId) : likeMaterial(materialId)));
