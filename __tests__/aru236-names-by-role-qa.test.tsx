@@ -157,7 +157,7 @@ describe('content authors (AC 4)', () => {
     expect(flat(line.props.style).color).not.toBe(MENTOR);
   });
 
-  it('post page: author, likers and comment authors coloured', async () => {
+  it('post page: author and comment authors coloured; likers are not named (ARU-249)', async () => {
     params.id = 'P2';
     const likes: MaterialLike[] = [
       { materialId: 'P2', userId: 'S1', createdAt: '2026-10-25T10:00:00.000Z' },
@@ -171,8 +171,9 @@ describe('content authors (AC 4)', () => {
     await render(<MaterialDetailScreen />);
     await flush();
     expect(colorOf('Mentor Max')).toBe(MENTOR);
-    expect(colorOf('Student Sam')).toBe(STUDENT);
-    expect(colorOf('Mentor Nina')).toBe(MENTOR);
+    // ARU-249 AC 2 / AC 8: the likers (Student Sam, Mentor Nina) are no longer listed.
+    expect(screen.queryByText('Student Sam')).toBeNull();
+    expect(screen.queryByText('Mentor Nina')).toBeNull();
     expect(colorOf('Student Sue')).toBe(STUDENT);
     expect(colorOf('Deleted account')).toBe(colors.muted);
   });

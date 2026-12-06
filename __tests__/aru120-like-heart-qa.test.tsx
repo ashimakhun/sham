@@ -1,8 +1,8 @@
 // QA ARU-120: gaps in aru120-like-heart.test.tsx: every role likes and unlikes from the card and the post page,
 // including the author on their own post; a tap on the card's author line (not the heart) still opens the post; on
 // the post page a post liked only by others shows the hollow grey heart with a grey count, a failed unlike keeps the
-// filled heart and shows the error in the first card, and the busy heart ignores a second tap; liker rows have no
-// role and their heart is hidden from screen readers; Open link and Delete stay; a long author name keeps the heart.
+// filled heart and shows the error in the first card, and the busy heart ignores a second tap; likes show only as a
+// count, with no likers' names (ARU-249); Open link and Delete stay; a long author name keeps the heart.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import MaterialsScreen from '@/app/(tabs)/materials';
@@ -64,7 +64,9 @@ describe('access: every role likes and unlikes', () => {
     await render(<MaterialDetailScreen />);
     const heart = screen.getByTestId('like-A');
     expect(heart).toHaveAccessibleName('Unlike, 1 like');
-    expect(within(screen.getByTestId('liked-by')).getByText(users.T.name)).toBeTruthy();
+    expect(within(heart).getByText('1')).toBeTruthy();
+    // ARU-249 AC 2 / AC 8: only the count, no Liked by card.
+    expect(screen.queryByTestId('liked-by')).toBeNull();
   });
 });
 
@@ -128,17 +130,14 @@ describe('post page', () => {
     await waitFor(() => expect(screen.getByTestId('like-A')).toBeEnabled());
   });
 
-  it('AC 9 / AC 11: liker rows are not buttons, and their heart is hidden from screen readers', async () => {
+  it('ARU-249 AC 2 / AC 8: likes show only as a count: no Liked by card and no likers\' names', async () => {
     setStore(store('S1', [like('A', 'M'), like('A', 'T', 1)]));
     await render(<MaterialDetailScreen />);
-    const card = screen.getByTestId('liked-by');
-    expect(within(card).queryAllByRole('button')).toHaveLength(0);
-    // ARU-236 AC 2: read with the role after the name.
-    expect(within(card).getByLabelText(`${users.M.name}, mentor`)).toBeTruthy();
-    expect(within(card).getByLabelText(`${users.T.name}, teacher`)).toBeTruthy();
-    // The decorative hearts are only found when hidden elements are included.
-    expect(within(card).queryAllByTestId('icon-heart')).toHaveLength(0);
-    expect(within(card).getAllByTestId('icon-heart', hidden)).toHaveLength(2);
+    expect(screen.getByTestId('like-A')).toHaveAccessibleName('Like, 2 likes');
+    expect(screen.queryByTestId('liked-by')).toBeNull();
+    // M liked but isn't the author, so their name shows nowhere on the page.
+    expect(screen.queryByText(users.M.name, hidden)).toBeNull();
+    expect(screen.queryByLabelText(`${users.M.name}, mentor`)).toBeNull();
   });
 
   it('regression: Open link stays, and the author still sees Delete', async () => {

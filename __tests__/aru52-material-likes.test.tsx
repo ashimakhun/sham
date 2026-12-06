@@ -1,5 +1,5 @@
-// ARU-52: likes on Blog posts, updated for ARU-120 (a heart with its count on the post page and the Blog cards; the
-// likers card lists names newest first and is hidden at 0 likes). Database rules: supabase/tests/aru52_material_likes.test.sql.
+// ARU-52: likes on Blog posts, updated for ARU-120 (a heart with its count on the post page and the Blog cards) and
+// ARU-249 (only the count shows; the likers card is gone). Database rules: supabase/tests/aru52_material_likes.test.sql.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import MaterialsScreen from '@/app/(tabs)/materials';
@@ -21,10 +21,11 @@ const like = (materialId: string, userId: string, minute: number): MaterialLike 
 });
 const store = (who: keyof typeof users, materialLikes: MaterialLike[] = [], over: Parameters<typeof fakeStore>[1] = {}) =>
   fakeStore(who, { materials: [A, B], materialLikes, ...over });
-const likedBy = () =>
-  within(screen.getByTestId('liked-by'))
-    .queryAllByText(/^(Teacher|Mentor|Student|Abby)/)
-    .map((n) => n.props.children);
+// ARU-249: no names of likers anywhere on the page.
+const noLikers = () => {
+  expect(screen.queryByTestId('liked-by')).toBeNull();
+  expect(screen.queryByText(/^(Mentor Max|Student Sam|Student Sue|Abby)/)).toBeNull();
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -52,10 +53,10 @@ describe('post screen', () => {
     expect(s.likeMaterial).not.toHaveBeenCalled();
   });
 
-  it('AC3 shows the count and the names, newest like first; only this post\'s likes', async () => {
+  it('AC3 shows the count of this post\'s likes only (ARU-249: no names)', async () => {
     setStore(store('S2', [like('A', 'S1', 1), like('A', 'T', 3), like('A', 'M', 2), like('B', 'N', 4)]));
     await render(<MaterialDetailScreen />);
-    expect(likedBy()).toEqual(['Teacher Tess', 'Mentor Max', 'Student Sam']);
+    noLikers();
     expect(screen.getByRole('button', { name: 'Like, 3 likes' })).toBeTruthy();
   });
 
@@ -74,14 +75,14 @@ describe('post screen', () => {
     setStore(store('S2', [like('A', 'S1', 1)]));
     await view.rerender(<MaterialDetailScreen />);
     expect(screen.getByRole('button', { name: 'Like, 1 like' })).toBeTruthy();
-    expect(likedBy()).toEqual(['Student Sam']);
+    noLikers();
   });
 
   it('AC8 likes of accounts that are not loaded (waiting or declined) are not shown or counted', async () => {
     setStore(store('S2', [like('A', 'S1', 1), like('A', 'P-pending', 2)]));
     await render(<MaterialDetailScreen />);
     expect(screen.getByRole('button', { name: 'Like, 1 like' })).toBeTruthy();
-    expect(likedBy()).toEqual(['Student Sam']);
+    noLikers();
   });
 
   it('AC10 a failed like shows the error and keeps the previous state', async () => {

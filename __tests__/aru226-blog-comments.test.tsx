@@ -123,11 +123,11 @@ describe('AC 1: the Comments section', () => {
     expect(screen.queryByText('No comments yet')).toBeNull();
   });
 
-  it('the section sits below the post and the likers', async () => {
+  it('the section sits below the post (ARU-249: no likers card in between)', async () => {
     setStore(store('S1', all, { materialLikes: [{ materialId: 'A', userId: 'S2', createdAt: '2026-10-25T09:00:00.000Z' }] }));
     await render(<MaterialDetailScreen />);
-    const order = screen.getAllByTestId(/^(liked-by|comments)$/).map((n) => n.props.testID);
-    expect(order).toEqual(['liked-by', 'comments']);
+    const order = screen.getAllByTestId(/^(like-A|liked-by|comments)$/).map((n) => n.props.testID);
+    expect(order).toEqual(['like-A', 'comments']);
   });
 
   it('the text is formatted like a Blog post (bold, list)', async () => {

@@ -1170,11 +1170,5 @@
   "db.comment_not_found": "This comment no longer exists.",
   "db.comment_post_not_found": "This post no longer exists.",
   "notifications.switch.comments": "Comments and likes",
-  "comments.likedBy": "Liked by",
-  "comments.likedByOpen_one": "Liked by, {count} like",
-  "comments.likedByOpen_few": "Liked by, {count} likes",
-  "comments.likedByOpen_many": "Liked by, {count} likes",
-  "comments.likedByOpen_other": "Liked by, {count} likes",
-  "comments.likedByClose": "Close",
   "db.comment_like_own": "You can't like your own comment."
 }

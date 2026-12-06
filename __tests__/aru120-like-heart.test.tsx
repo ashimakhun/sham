@@ -1,5 +1,5 @@
-// ARU-120: like a Blog post with a heart on its card; on the post page the heart sits by the author, and the likers
-// card lists names with a decorative heart (no "Liked by" heading, hidden at 0 likes).
+// ARU-120: like a Blog post with a heart on its card and on the post page. ARU-249 moved the heart to the card's last
+// row and removed the likers card (only the count shows).
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import MaterialsScreen from '@/app/(tabs)/materials';
@@ -91,7 +91,11 @@ describe('Blog card', () => {
     setStore(store('S1'));
     await render(<MaterialsScreen />);
     const heart = screen.getByTestId('like-A');
-    expect(heart.props.hitSlop).toBe(12); // 22pt icon (min 24) + 2×12 slop ≥ 44 each way
+    // ARU-249: 44pt tall inside a 44pt row (Android hit-tests inside the parent), and 22pt heart + 4 + 9pt count slot
+    // + 2×8 side slop ≥ 44 wide.
+    expect(heart).toHaveStyle({ minHeight: 44 });
+    expect(heart.props.hitSlop).toEqual({ left: 9, right: 8 });
+    expect(screen.getByTestId('like-row-A')).toHaveStyle({ minHeight: 44 });
     expect(heart).not.toHaveStyle({ borderWidth: expect.anything() });
     expect(heart).not.toHaveStyle({ backgroundColor: expect.anything() });
   });
@@ -140,22 +144,14 @@ describe('post page', () => {
     expect(s.likeMaterial).toHaveBeenCalledWith('A');
   });
 
-  // ARU-236 AC 2: each row is read as the name and then the role.
-  it('AC 8, 9, 11: likers newest first, each with a decorative heart, no heading, rows read as the name and role', async () => {
+  // ARU-249 AC 2, 8 replace AC 8, 9, 11: only the count shows; no list of likers.
+  it('ARU-249: with likes, no likers card and no names', async () => {
     setStore(store('S2', [like('A', 'S1', 1), like('A', 'T', 3), like('A', 'M', 2)]));
     await render(<MaterialDetailScreen />);
-    const card = screen.getByTestId('liked-by');
-    expect(within(card).queryByText('Liked by')).toBeNull();
-    expect(within(card).getAllByLabelText(/./).map((n) => n.props.accessibilityLabel)).toEqual([
-      'Teacher Tess, teacher',
-      'Mentor Max, mentor',
-      'Student Sam, student',
-    ]);
-    expect(within(card).queryAllByTestId('icon-heart')).toHaveLength(0); // not read by screen readers
-    const hearts = within(card).getAllByTestId('icon-heart', hidden);
-    expect(hearts).toHaveLength(3);
-    expect(hearts[0].props.color).toBe(colors.primary);
-    expect(within(card).queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByTestId('liked-by')).toBeNull();
+    expect(screen.getByTestId('like-A')).toHaveAccessibleName('Like, 3 likes');
+    expect(screen.queryByText('Student Sam')).toBeNull();
+    expect(screen.queryByText('Mentor Max')).toBeNull();
   });
 
   it('AC 10: at 0 likes there is no likers card and no "No likes yet"; a like error still shows', async () => {
@@ -167,12 +163,12 @@ describe('post page', () => {
     expect(await screen.findByText('Network request failed')).toBeTruthy();
   });
 
-  it('a like from another device updates the heart, count and list live', async () => {
+  it('a like from another device updates the heart and count live', async () => {
     setStore(store('S1'));
     const view = await render(<MaterialDetailScreen />);
     setStore(store('S1', [like('A', 'S1'), like('A', 'M', 1)]));
     await view.rerender(<MaterialDetailScreen />);
     expect(screen.getByTestId('like-A')).toHaveAccessibleName('Unlike, 2 likes');
-    expect(within(screen.getByTestId('liked-by')).getByText('Mentor Max')).toBeTruthy();
+    expect(within(screen.getByTestId('like-A')).getByText('2')).toBeTruthy();
   });
 });

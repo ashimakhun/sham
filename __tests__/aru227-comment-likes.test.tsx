@@ -1,6 +1,6 @@
 // ARU-227: likes on Blog comments, and the Comments and likes switch. Each comment has a heart with its count (hidden
-// at 0) next to its author; the heart likes or unlikes someone else's comment; on my own it is not a button; the
-// count opens Liked by (newest first). One new switch right after New materials for every role; a tap on either push
+// at 0) in the comment's last row (ARU-249); the heart likes or unlikes someone else's comment; on my own it is not a
+// button; the count is plain text (ARU-249 removed Liked by). One new switch right after New materials for every role; a tap on either push
 // opens the post.
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
@@ -48,7 +48,9 @@ const hidden = { includeHiddenElements: true };
 const heart = (id: string) => screen.getByTestId(`comment-like-${id}`, hidden);
 // jest.setup.js mocks Ionicons as a Text with testID icon-<name>.
 const icon = (node: ReturnType<typeof screen.getByTestId>, name: string) => within(node).getByTestId(`icon-${name}`, hidden).props;
-const count = (id: string) => screen.queryByTestId(`comment-likes-${id}`);
+// ARU-249: on someone else's comment the count is hidden from screen readers (the heart's label says it), so it is
+// looked up with hidden elements included.
+const count = (id: string) => screen.queryByTestId(`comment-likes-${id}`, hidden);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -80,8 +82,8 @@ describe('AC 1: a heart on each comment', () => {
     for (const c of all) expect(within(screen.getByTestId(`comment-${c.id}`)).getByTestId(`comment-like-${c.id}`, hidden)).toBeTruthy();
     expect(count('cS')).toBeNull();
     expect(count('cT')).toBeNull();
-    expect(within(count('cN')!).getByText('1')).toBeTruthy();
-    expect(within(count('cGone')!).getByText('2')).toBeTruthy();
+    expect(within(count('cN')!).getByText('1', hidden)).toBeTruthy();
+    expect(within(count('cGone')!).getByText('2', hidden)).toBeTruthy();
   });
 
   it('the heart is an outline in the muted colour, and filled in the theme colour once I liked it', async () => {
@@ -93,13 +95,13 @@ describe('AC 1: a heart on each comment', () => {
     expect(heart('cT').props.accessibilityState).toMatchObject({ selected: false });
   });
 
-  it('the heart sits in the comment\'s author row, before the ⋯ menu', async () => {
+  it('ARU-249: the ⋯ menu stays at the top; the heart sits in the last row, after the comment text', async () => {
     setStore(store('S2'));
     await render(<MaterialDetailScreen />);
     const ids = within(screen.getByTestId('comment-cN'))
-      .getAllByTestId(/^comment-(like|menu)-cN$/)
+      .getAllByTestId(/^(comment-(like|menu)-cN|markdown)$/, hidden)
       .map((n) => n.props.testID);
-    expect(ids).toEqual(['comment-like-cN', 'comment-menu-cN']);
+    expect(ids).toEqual(['comment-menu-cN', 'markdown', 'comment-like-cN']);
   });
 });
 
@@ -198,56 +200,44 @@ describe('AC 3: not my own comment', () => {
   });
 });
 
-describe('AC 4: who liked', () => {
+// ARU-249 AC 8 supersedes AC 4: only the count shows; nothing lists who liked a comment.
+describe('AC 4 (replaced by ARU-249 AC 8): only the count', () => {
   const likes = [like('cS', 'N', 1), like('cS', 'T', 3), like('cS', 'S2', 2)];
 
-  it.each(['S2', 'M', 'T'] as const)('%s: a tap on the count opens Liked by, newest first, with filled hearts', async (who) => {
+  it.each(['S2', 'M', 'T'] as const)('%s: the count is plain text; a tap on it opens nothing and likes nothing', async (who) => {
     const s = store(who, likes);
     setStore(s);
     await render(<MaterialDetailScreen />);
-    expect(screen.queryByTestId('comment-liked-by')).toBeNull();
-    expect(count('cS')!.props.accessibilityRole).toBe('button');
-    expect(count('cS')!.props.accessibilityLabel).toBe('Liked by, 3 likes');
-    await fireEvent.press(count('cS')!);
-    const sheet = within(screen.getByTestId('comment-liked-by'));
-    expect(sheet.getByRole('header', { name: 'Liked by' })).toBeTruthy();
-    const names = sheet.getAllByText(/Teacher Tess|Student Sue|Mentor Nina/).map((n) => n.props.children as string);
-    expect(names).toEqual(['Teacher Tess', 'Student Sue', 'Mentor Nina']);
-    const hearts = sheet.getAllByTestId('icon-heart', hidden);
-    expect(hearts).toHaveLength(3);
-    for (const h of hearts) expect(h.props.color).toBe(colors.primary);
-    // Opening the list likes nothing.
+    expect(within(count('cS')!).getByText('3', hidden)).toBeTruthy();
+    expect(count('cS')!.props.accessibilityRole).toBeUndefined();
+    expect(count('cS')!.props.onPress).toBeUndefined();
+    await fireEvent.press(count('cS')!).catch(() => {});
+    expect(screen.queryByTestId('comment-liked-by', hidden)).toBeNull();
+    expect(screen.queryByTestId('liked-by-close', hidden)).toBeNull();
+    expect(screen.queryByTestId('liked-by-backdrop', hidden)).toBeNull();
+    expect(screen.queryByText('Liked by')).toBeNull();
     expect(s.likeComment).not.toHaveBeenCalled();
     expect(s.unlikeComment).not.toHaveBeenCalled();
   });
 
-  it('Close and a tap outside close it', async () => {
+  it('on someone else\'s comment the number is not read twice: only the heart\'s label says it', async () => {
     setStore(store('S2', likes));
     await render(<MaterialDetailScreen />);
-    await fireEvent.press(count('cS')!);
-    await fireEvent.press(screen.getByTestId('liked-by-close'));
-    expect(screen.queryByTestId('comment-liked-by')).toBeNull();
-    await fireEvent.press(count('cS')!);
-    await fireEvent.press(screen.getByTestId('liked-by-backdrop'));
-    expect(screen.queryByTestId('comment-liked-by')).toBeNull();
+    expect(heart('cS').props.accessibilityLabel).toBe('Unlike, 3 likes');
+    expect(screen.queryByTestId('comment-likes-cS')).toBeNull();
   });
 
-  it('works on my own comment too', async () => {
+  it('on my own comment the count is read as "N likes"', async () => {
     setStore(store('S1', likes));
     await render(<MaterialDetailScreen />);
-    await fireEvent.press(count('cS')!);
-    expect(within(screen.getByTestId('comment-liked-by')).getByText('Mentor Nina')).toBeTruthy();
+    expect(screen.getByTestId('comment-likes-cS').props.accessibilityLabel).toBe('3 likes');
   });
 
   it('in Russian', async () => {
-    setStore(store('S2', likes));
+    setStore(store('S1', likes));
     await render(inRussian(<MaterialDetailScreen />));
-    expect(heart('cS').props.accessibilityLabel).toBe('Убрать лайк, 3 лайка');
-    expect(count('cS')!.props.accessibilityLabel).toBe('Понравилось, 3 лайка');
-    await fireEvent.press(count('cS')!);
-    const sheet = within(screen.getByTestId('comment-liked-by'));
-    expect(sheet.getByRole('header', { name: 'Понравилось' })).toBeTruthy();
-    expect(sheet.getByRole('button', { name: 'Закрыть' })).toBeTruthy();
+    expect(screen.getByTestId('comment-likes-cS').props.accessibilityLabel).toBe('3 лайка');
+    expect(screen.queryByText('Понравилось')).toBeNull();
   });
 });
 
@@ -315,12 +305,6 @@ describe('AC 9: a tap on either push opens the post', () => {
 describe('AC 11: every new text is in both catalogs, with a note', () => {
   it.each([
     'notifications.switch.comments',
-    'comments.likedBy',
-    'comments.likedByOpen_one',
-    'comments.likedByOpen_few',
-    'comments.likedByOpen_many',
-    'comments.likedByOpen_other',
-    'comments.likedByClose',
     'db.comment_like_own',
   ] as const)('%s', (id) => {
     expect(en[id]).toBeTruthy();
@@ -329,9 +313,9 @@ describe('AC 11: every new text is in both catalogs, with a note', () => {
     expect(notes[id]).toBeTruthy();
   });
 
-  it('the count\'s label follows Russian plurals', () => {
-    expect(translate('ru', 'comments.likedByOpen', { count: 1 })).toBe('Понравилось, 1 лайк');
-    expect(translate('ru', 'comments.likedByOpen', { count: 5 })).toBe('Понравилось, 5 лайков');
-    expect(translate('en', 'comments.likedByOpen', { count: 1 })).toBe('Liked by, 1 like');
+  it('ARU-249: the Liked by texts are gone from every catalog', () => {
+    for (const cat of [en, ru, notes] as Record<string, string>[]) {
+      expect(Object.keys(cat).filter((k) => k.startsWith('comments.likedBy'))).toEqual([]);
+    }
   });
 });

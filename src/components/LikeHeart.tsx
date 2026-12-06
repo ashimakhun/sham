@@ -7,10 +7,9 @@ import { useI18n } from '@/i18n/context';
 import { type Language, translate } from '@/i18n';
 import { useStore } from '@/lib/store';
 import { colors } from '@/lib/theme';
-import type { MaterialLike, Role, User } from '@/lib/types';
+import type { MaterialLike, User } from '@/lib/types';
 import { useAction } from '@/lib/useAction';
 import { Text } from '@/components/AppText';
-import { nameColor, nameLabel } from '@/components/PersonName';
 
 // User-visible texts of the like heart (ARU-120), from the EN/RU catalog (ARU-132), with Russian plurals.
 export const likeTexts = {
@@ -42,24 +41,27 @@ export function likesOf(
   return { likers, count: likers.length, liked: likers.some((u) => u.id === currentUserId) };
 }
 
+/** ARU-249: the room kept for a one-digit count after a heart, so the heart doesn't move at 0 ↔ 1 likes. */
+export const COUNT_SLOT = 9;
+
 /**
- * ARU-120: a row with `children` ("author · date") on the left and the like heart with its count on the right, plus
- * the like error under it. The heart is a plain icon (no background or border) with a 44×44 touch area. It always
+ * ARU-120 / ARU-249: the post's like row, the last row of the Blog card and the post page, aligned right: `extra` (the
+ * Blog card's comment icon, ARU-226) about 16 pt left of the heart, then the heart with its count about 4 pt after
+ * it, then the like error under the row. The count keeps a one-digit slot even at 0 likes, so hearts line up and
+ * don't move when liking. The heart and count are one button (a plain icon, no background or border); the row is
+ * 44 pt high and the button has side hitSlop (9 on the left, because Android ignores the right one outside the row), so its touch area is at least 44×44 on iOS and Android. It always
  * takes the touch, even while saving, so a tap on it never falls through to the Blog card and opens the post.
- * ARU-226: `extra` (the Blog card's comment icon) sits just left of the heart.
  */
 export function LikeRow({
   materialId,
   liked,
   count,
   extra,
-  children,
 }: {
   materialId: string;
   liked: boolean;
   count: number;
   extra?: ReactNode;
-  children: ReactNode;
 }) {
   const { likeMaterial, unlikeMaterial } = useStore();
   const { busy, error, run } = useAction();
@@ -68,45 +70,31 @@ export function LikeRow({
 
   return (
     <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <View style={{ flex: 1, flexShrink: 1 }}>{children}</View>
+      <View
+        testID={`like-row-${materialId}`}
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minHeight: 44 }}>
         {extra}
         <Pressable
           testID={`like-${materialId}`}
           accessibilityRole="button"
           accessibilityLabel={likeTexts.label(liked, count, lang)}
           accessibilityState={{ selected: liked, disabled: busy }}
-          hitSlop={12}
+          hitSlop={{ left: 9, right: 8 }}
           onPress={() => {
             if (busy) return;
             run(() => (liked ? unlikeMaterial(materialId) : likeMaterial(materialId)));
           }}
           style={({ pressed }) => [
-            { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 24, minWidth: 24 },
+            { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
             (pressed || busy) && { opacity: busy ? 0.4 : 0.7 },
           ]}>
           <Ionicons name={liked ? 'heart' : 'heart-outline'} size={22} color={color} />
-          {count > 0 && <Text style={[styles.muted, { color }]}>{count}</Text>}
+          <Text testID={`like-count-${materialId}`} style={[styles.muted, { color, minWidth: COUNT_SLOT }]}>
+            {count > 0 ? count : ''}
+          </Text>
         </Pressable>
       </View>
       <ErrorText error={error} />
-    </View>
-  );
-}
-
-/** ARU-120: one liker in the post page's list: the name, and a filled heart that is only decoration. */
-export function LikerRow({ name, role }: { name: string; role?: Role | null }) {
-  const { lang } = useI18n();
-  // ARU-236: the name coloured by role, read with the role.
-  return (
-    <View
-      accessible
-      accessibilityLabel={nameLabel(name, role, lang)}
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <Text style={[styles.body, { flexShrink: 1, color: nameColor(role) }]}>{name}</Text>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Ionicons name="heart" size={18} color={colors.primary} />
-      </View>
     </View>
   );
 }

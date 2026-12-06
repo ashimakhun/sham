@@ -1170,11 +1170,5 @@
   "db.comment_not_found": "Database error · Blog comments · the comment was deleted meanwhile",
   "db.comment_post_not_found": "Database error · Blog comments · the post was deleted meanwhile",
   "notifications.switch.comments": "Notifications (ARU-227) · switch for every role, right after New materials: pushes for a new comment on my Blog post and a like on my comment",
-  "comments.likedBy": "Blog post page · comment · title of the list of people who liked the comment",
-  "comments.likedByOpen_one": "Blog post page · comment · the like count, screen reader label of the button that opens Liked by",
-  "comments.likedByOpen_few": "Blog post page · comment · the like count, screen reader label of the button that opens Liked by",
-  "comments.likedByOpen_many": "Blog post page · comment · the like count, screen reader label of the button that opens Liked by",
-  "comments.likedByOpen_other": "Blog post page · comment · the like count, screen reader label of the button that opens Liked by",
-  "comments.likedByClose": "Blog post page · comment · Liked by list · the button that closes it",
   "db.comment_like_own": "Database error · Blog comments · liking one's own comment"
 }

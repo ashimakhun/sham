@@ -86,15 +86,16 @@ it.each([
   expect(router.push).toHaveBeenCalledWith({ pathname: '/materials/[id]', params: { id: 'A' } });
 });
 
-it('AC6: title above the body; author · date, link marker and likes below it', async () => {
+// ARU-249 changed the order: title, author · date (with the link marker), body, then the likes row.
+it('AC6 (ARU-249): title, then author · date and link marker, then the body, then the likes', async () => {
   const likes: MaterialLike[] = [{ materialId: 'A', userId: 'S1', createdAt: '2026-10-25T10:00:00.000Z' }];
   setStore(fakeStore('S1', { materials: [post('A', 'Body', { link: 'https://x.y' })], materialLikes: likes }));
   await render(<MaterialsScreen />);
   // Matches come back in screen order.
   const order = screen.getAllByText(/^(Post A|Body)$|^Teacher Tess · /);
-  expect(order).toEqual([screen.getByText('Post A'), screen.getByText('Body'), screen.getByText(/^Teacher Tess · /)]);
+  expect(order).toEqual([screen.getByText('Post A'), screen.getByText(/^Teacher Tess · /), screen.getByText('Body')]);
   expect(screen.getByText(/Teacher Tess · .* · 🔗 link/)).toBeTruthy();
-  // ARU-120: the likes are the heart at the right of that line.
+  // ARU-120 / ARU-249: the likes are the heart in the card's last row.
   expect(screen.getByRole('button', { name: 'Unlike, 1 like' })).toBeTruthy();
 });
 
