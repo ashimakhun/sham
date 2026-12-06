@@ -256,6 +256,29 @@ describe('AC 6: characters typed by hand stay as typed', () => {
     const saved = last()!.trim();
     expect(markdownToPlainText(saved)).toBe(plain);
   });
+
+  // Re-test after ARU-258 (f004145): the fix writes a bare list start without its trailing space.
+  it.each(['- ', '1. ', '2) ', '• ', '* '])(
+    'ARU-258 re-test: a bare %j line, saved trimmed and reopened, is plain text (no bullet, no "\\") in the read view and the field',
+    async (start) => {
+      const { last } = await setup('');
+      await fireEvent.changeText(field(), `Итоги:\n${start}`);
+      const saved = last()!.trim();
+      expect(saved).not.toContain('\\');
+      expect(parseMarkdown(saved).every((b) => b.type === 'paragraph')).toBe(true);
+      expect(markdownToPlainText(saved)).toBe(`Итоги: ${start.trim()}`);
+      await render(<Harness initial={saved} />);
+      expect(fieldText(screen.getAllByLabelText('Notes').at(-1)!)).toBe(`Итоги:\n${start.trim()}`);
+    },
+  );
+
+  it('ARU-258 re-test: a bare "- " in the middle and a "- x" after it both stay plain, and "- x" is still escaped', async () => {
+    const { last } = await setup('');
+    await fireEvent.changeText(field(), 'a\n- \n- x');
+    const saved = last()!.trim();
+    expect(saved).toBe('a\n-\n\\- x');
+    expect(markdownToPlainText(saved)).toBe('a - - x');
+  });
 });
 
 describe('AC 7: existing texts', () => {
