@@ -7,11 +7,13 @@ import { Alert, Linking } from 'react-native';
 import CourseDetailScreen from '@/app/courses/[id]';
 import MeetingNotesScreen from '@/app/courses/[id]/meetings/[meetingId]/notes';
 import { MarkdownText } from '@/components/MarkdownText';
+import { font } from '@/lib/fonts';
 import { insertLink, notesCounter, parseMarkdown, toggleList, toggleWrap } from '@/lib/markdown';
 import type { Meeting, MeetingListenerNote } from '@/lib/types';
 
 import { courseA, fakeStore, member } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
+import { fieldText, GAP, pieceFont } from './helpers/richField';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -280,11 +282,15 @@ describe('AC3-AC6: editor', () => {
     setStore(store);
     await render(<MeetingNotesScreen />);
     const input = screen.getByLabelText('Notes');
-    expect(input.props.value).toBe(mNote.body);
+    // ARU-250 AC 7: the stored note opens formatted, with no marks.
+    expect(fieldText(input)).toBe(`Covered ch 1\n•${GAP}one\n•${GAP}two`);
+    expect(pieceFont(input, 'Covered')).toBe(font(600).fontFamily);
     await fireEvent.changeText(input, 'hello');
     await fireEvent(input, 'selectionChange', { nativeEvent: { selection: { start: 0, end: 5 } } });
     await fireEvent.press(screen.getByRole('button', { name: 'Bold' }));
-    expect(screen.getByLabelText('Notes').props.value).toBe('**hello**');
+    // ARU-250 AC 1: the field shows "hello" bold with no asterisks; the saved text below still has the marks.
+    expect(fieldText(screen.getByLabelText('Notes'))).toBe('hello');
+    expect(pieceFont(screen.getByLabelText('Notes'), 'hello')).toBe(font(600).fontFamily);
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(store.saveMyMeetingNotes).toHaveBeenCalledWith('CN', '**hello**', true);
     expect(router.back).toHaveBeenCalled();

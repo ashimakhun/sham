@@ -1,11 +1,12 @@
 // ARU-214: Bold and Italic from the toolbar always write marks that show as intended, and a second press takes them
 // away again. Three asterisks in a row read as bold and italic together. The edits are checked against what the
 // parser shows, in named cases and for random texts and selections.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
 
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { MarkdownText } from '@/components/MarkdownText';
+import { font } from '@/lib/fonts';
 import {
   type Inline,
   markdownToPlainText,
@@ -17,6 +18,7 @@ import {
   toggleWrap,
 } from '@/lib/markdown';
 
+import { fieldText, pieceFont } from './helpers/richField';
 import { seeded } from './helpers/seeded';
 import { afterPress, markerLength, picture, shownChars } from './helpers/shown';
 
@@ -645,8 +647,12 @@ describe('ARU-219: the cursor or a selection edge inside a mark', () => {
 });
 
 describe('with the real toolbar', () => {
+  // ARU-250: the field shows the text with no marks (offsets below are in the shown text), and the Markdown the
+  // editor writes is checked through `saved` and the read view.
+  let saved: string;
   function Editor({ start }: { start: string }) {
     const [value, setValue] = useState(start);
+    saved = value;
     return (
       <>
         <MarkdownEditor value={value} onChange={setValue} testID="editor" />
@@ -657,20 +663,29 @@ describe('with the real toolbar', () => {
   const field = () => screen.getByTestId('editor');
   const select = (start: number, end: number) => fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start, end } } });
   const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  const boldItalicFace = font(600, true).fontFamily;
+  const boldFace = font(600).fontFamily;
 
   it('ARU-219: Italic with the cursor between the two asterisks of a bold mark keeps the bold text; pressed again, the text is as it was', async () => {
+    // ARU-250: there are no asterisks in the field; the cursor before the bold word is the place the mark started.
     await render(<Editor start="**one** _two_ **three**" />);
-    await select(1, 1);
+    expect(fieldText(field())).toBe('one two three');
+    await select(0, 0);
     await press('Italic');
-    expect(field().props.value).toBe('****one** _two_ **three**');
-    expect(field().props.selection).toEqual({ start: 1, end: 1 });
-    await fireEvent.changeText(field(), '*x***one** _two_ **three**');
+    expect(saved).toBe('**one** _two_ **three**');
+    expect(fieldText(field())).toBe('one two three');
+    await fireEvent.changeText(field(), 'xone two three');
     expect(screen.getByTestId('markdown')).toHaveTextContent('xone two three', { exact: true });
-    expect(runs('*x***one** _two_ **three**')).toEqual([['x', 'i'], ['one ', 'b'], ['two ', 'i'], ['three', 'b']]);
-    await fireEvent.changeText(field(), '****one** _two_ **three**');
-    await select(1, 1);
+    expect(runs(saved)[0][0]).toBe('x');
+    expect(runs(saved)[0][1]).toContain('i');
+    expect(runs(saved).slice(-3)).toEqual([['one ', 'b'], ['two ', 'i'], ['three', 'b']]);
+    // Pressed twice with no typing, nothing changes.
+    await render(<Editor start="**one** _two_ **three**" />);
+    await select(0, 0);
     await press('Italic');
-    expect(field().props.value).toBe('**one** _two_ **three**');
+    await press('Italic');
+    await fireEvent.changeText(field(), 'yone two three');
+    expect(runs(saved)).toEqual([['yone ', 'b'], ['two ', 'i'], ['three', 'b']]);
   });
 
   it('Italic then Bold on part of a word shows bold italic and no asterisk; each button takes its own format off', async () => {
@@ -678,33 +693,38 @@ describe('with the real toolbar', () => {
     await select(2, 6);
     await press('Italic');
     await press('Bold');
-    expect(field().props.value).toBe('re***work***ed');
+    expect(runs(saved)).toEqual([['re', ''], ['work', 'bi'], ['ed', '']]);
+    expect(fieldText(field())).toBe('reworked');
+    expect(pieceFont(field(), 'work')).toBe(boldItalicFace);
     expect(screen.getByTestId('markdown')).toHaveTextContent('reworked', { exact: true });
-    expect(JSON.stringify(screen.getByText('work').props.style)).toMatch(/Italic/);
+    expect(JSON.stringify(within(screen.getByTestId('markdown')).getByText('work').props.style)).toMatch(/Italic/);
     await press('Italic');
-    expect(field().props.value).toBe('re**work**ed');
+    expect(runs(saved)).toEqual([['re', ''], ['work', 'b'], ['ed', '']]);
+    expect(pieceFont(field(), 'work')).toBe(boldFace);
     await press('Bold');
-    expect(field().props.value).toBe('reworked');
+    expect(saved).toBe('reworked');
   });
 
   it('Italic on the end of a bold word, twice', async () => {
     await render(<Editor start="**bold**" />);
-    await select(4, 6);
+    await select(2, 4);
     await press('Italic');
-    expect(field().props.value).toBe('**bo*ld***');
+    expect(runs(saved)).toEqual([['bo', 'b'], ['ld', 'bi']]);
     expect(screen.getByTestId('markdown')).toHaveTextContent('bold', { exact: true });
+    expect(pieceFont(field(), 'ld')).toBe(boldItalicFace);
     await press('Italic');
-    expect(field().props.value).toBe('**bold**');
+    expect(runs(saved)).toEqual([['bold', 'b']]);
   });
 
   it('Italic at the cursor in a bold word, then typing', async () => {
     await render(<Editor start="**bold**" />);
-    await select(6, 6);
+    await select(4, 4);
     await press('Italic');
-    expect(field().props.value).toBe('**bold****');
-    expect(field().props.selection).toEqual({ start: 7, end: 7 });
-    await fireEvent.changeText(field(), '**bold*x***');
+    expect(saved).toBe('**bold**');
+    await fireEvent.changeText(field(), 'boldx');
     expect(screen.getByTestId('markdown')).toHaveTextContent('boldx', { exact: true });
-    expect(JSON.stringify(screen.getByText('x').props.style)).toMatch(/Italic/);
+    expect(runs(saved)).toEqual([['bold', 'b'], ['x', 'bi']]);
+    expect(JSON.stringify(within(screen.getByTestId('markdown')).getByText('x').props.style)).toMatch(/Italic/);
+    expect(pieceFont(field(), 'x')).toBe(boldItalicFace);
   });
 });

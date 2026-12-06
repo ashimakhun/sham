@@ -9,11 +9,13 @@ import EditCourseScreen from '@/app/courses/[id]/edit';
 import NewCourseScreen from '@/app/courses/new';
 import { CourseCard } from '@/components/CourseCard';
 import { I18nContext, make } from '@/i18n/context';
+import { font } from '@/lib/fonts';
 import { isWebUrl, markdownToPlainText, parseMarkdown } from '@/lib/markdown';
 import type { Course } from '@/lib/types';
 
 import { courseA, fakeStore, member } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
+import { fieldText, GAP, pieceFont } from './helpers/richField';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
@@ -200,8 +202,10 @@ describe('AC 8: the limit on New course', () => {
     await fireEvent.changeText(field(), `${'a'.repeat(9_990)}${'P'.repeat(30)}`);
     expect(field().props.value).toBe(`${'a'.repeat(9_990)}${'P'.repeat(10)}`);
     expect(screen.getByText(TOO_LONG)).toBeTruthy();
-    // 9,994 letters + "**" + " " + "\n" + "- " = 10,000: fits exactly; one more character doesn't.
-    const exact = `**${'a'.repeat(9_994)} \n- `;
+    // ARU-250 AC 6 / AC 10: a line typed starting with "- " is saved escaped ("\\- ", 3 characters), and the escape
+    // counts. 9,993 letters + "**" (unpaired, not escaped) + " " + "\n" + "\\- " = 10,000: fits exactly; one more
+    // character doesn't.
+    const exact = `**${'a'.repeat(9_993)} \n- `;
     await fireEvent.changeText(field(), '');
     await fireEvent.changeText(field(), exact);
     expect(field().props.value).toBe(exact);
@@ -277,11 +281,21 @@ describe('AC 1 / AC 9: who gets the editor, and a failed save', () => {
     });
     setStore(s);
     await render(<EditCourseScreen />);
-    await fireEvent.changeText(screen.getByTestId('edit-course-description'), '  **New** text\n- item  ');
+    // ARU-250 AC 6: marks typed by hand are plain characters now, so the bold and the bullet come from the toolbar.
+    const desc = () => screen.getByTestId('edit-course-description');
+    const select = (start: number, end = start) =>
+      fireEvent(desc(), 'selectionChange', { nativeEvent: { selection: { start, end } } });
+    await fireEvent.changeText(desc(), '  New text\nitem  ');
+    await select(2, 5);
+    await fireEvent.press(screen.getByRole('button', { name: 'Bold' }));
+    await select(12);
+    await fireEvent.press(screen.getByRole('button', { name: 'Bulleted list' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(s.setCourseDescription).toHaveBeenCalledWith('A', '**New** text\n- item'));
-    await waitFor(() => expect(screen.getByTestId('edit-course-description').props.editable).toBe(true));
-    expect(screen.getByTestId('edit-course-description').props.value).toBe('  **New** text\n- item  ');
+    await waitFor(() => expect(desc().props.editable).toBe(true));
+    // The field still shows the typed text with its formatting (bold, bullet), untrimmed.
+    expect(fieldText(desc())).toBe(`  New text\n•${GAP}item  `);
+    expect(pieceFont(desc(), 'New')).toBe(font(600).fontFamily);
     expect(isDisabled(screen.getByRole('button', { name: 'Bold' }))).toBe(false);
     expect(isDisabled(screen.getByRole('button', { name: 'Save' }))).toBe(false);
   });

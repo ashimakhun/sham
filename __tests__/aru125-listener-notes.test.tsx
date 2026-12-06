@@ -6,10 +6,12 @@ import { Alert } from 'react-native';
 
 import CourseDetailScreen from '@/app/courses/[id]';
 import MeetingNotesScreen from '@/app/courses/[id]/meetings/[meetingId]/notes';
+import { font } from '@/lib/fonts';
 import type { Meeting, MeetingListenerNote } from '@/lib/types';
 
 import { fakeStore, member } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
+import { fieldText, pieceFont } from './helpers/richField';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -234,7 +236,9 @@ describe('AC 1-3: the editor', () => {
     Object.assign(params, { meetingId: 'C', edit: '1' });
     setStore(fakeStore('S1', { courseMembers: members, meetings: [C], meetingListenerNotes: [samNote, moNote] }));
     await render(<MeetingNotesScreen />);
-    expect(screen.getByLabelText('Notes').props.value).toBe('Sam **wrote**');
+    // ARU-250 AC 7: my entry opens formatted, with no marks.
+    expect(fieldText(screen.getByLabelText('Notes'))).toBe('Sam wrote');
+    expect(pieceFont(screen.getByLabelText('Notes'), 'wrote')).toBe(font(600).fontFamily);
   });
 
   it('a failed save keeps the text and shows the error', async () => {
