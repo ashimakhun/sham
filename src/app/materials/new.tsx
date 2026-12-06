@@ -56,7 +56,8 @@ export default function NewMaterialScreen() {
       <Button
         title={busy ? t('materials.sharing') : t('materials.shareWithClass')}
         onPress={submit}
-        disabled={!title.trim() || !body.trim() || busy}
+        // ARU-256: only the text is required; the title is optional.
+        disabled={!body.trim() || busy}
       />
     </KeyboardForm>
   );

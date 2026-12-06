@@ -64,7 +64,8 @@ export default function MaterialDetailScreen() {
         }}
       />
       <Card>
-        <Text style={styles.h1}>{item.title}</Text>
+        {/* ARU-256: a post without a title starts with the author · date line (no empty heading). */}
+        {item.title ? <Text style={styles.h1}>{item.title}</Text> : null}
         <PersonLine
           style={styles.muted}
           name={getUser(item.teacherId)?.name ?? ''}

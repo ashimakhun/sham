@@ -49,6 +49,12 @@ export const NOTIFICATION_TEXTS = {
     ru: 'Новая запись в блоге: {title}',
     note: 'New materials · to everyone who may read it when a blog post is published (push; names no person, ARU-166)',
   },
+  // ARU-256: a Blog post without a title.
+  newBlogPostNoTitle: {
+    en: 'New blog post',
+    ru: 'Новая запись в блоге',
+    note: 'New materials · to everyone who may read it when a blog post without a title is published (push; names no person)',
+  },
   newKnowledgeFile: {
     en: 'New file in the knowledge base: {title}',
     ru: 'Новый файл в базе знаний: {title}',
@@ -118,9 +124,23 @@ export const NOTIFICATION_TEXTS = {
     ru: 'Ваш комментарий к посту {title} понравился',
     note: 'Comments and likes · to the comment\'s author when someone likes their comment, once per person and comment (push; names no person)',
   },
+  // ARU-256: the same two for a post without a title.
+  newCommentNoTitle: {
+    en: 'New comment on your post',
+    ru: 'Новый комментарий к вашему посту',
+    note: 'Comments and likes · to the post\'s author when someone else comments on their Blog post that has no title (push; names no person, no comment text)',
+  },
+  commentLikedNoTitle: {
+    en: 'Your comment on a post got a like',
+    ru: 'Ваш комментарий к посту понравился',
+    note: 'Comments and likes · to the comment\'s author when someone likes their comment on a post without a title (push; names no person)',
+  },
 } satisfies Record<string, Entry>;
 
 export type NotificationTextId = keyof typeof NOTIFICATION_TEXTS;
+
+/** ARU-256: a Blog post's title is optional; null, missing or only spaces counts as no title. */
+export const hasTitle = (title: string | null | undefined): title is string => !!title && title.trim().length > 0;
 
 /**
  * A text with its {placeholders} filled in one pass, so a value that itself contains "{course}" is shown as typed.

@@ -9,12 +9,13 @@
 // comment's text. No Deno-only imports, so Jest can test it.
 
 import { localizedMessage, type NotificationMessage, withTapData } from './notification.ts';
-import { notificationTexts } from './notification-texts.ts';
+import { hasTitle, notificationTexts } from './notification-texts.ts';
 
 export type CommentNotificationType = 'comment' | 'comment_like';
 
 /** One row of comment_notification_recipients(). */
-export type CommentRecipient = { user_id: string; material_id: string; post_title: string };
+/** post_title is null for a post without a title (ARU-256). */
+export type CommentRecipient = { user_id: string; material_id: string; post_title: string | null };
 
 export const isCommentNotificationType = (type: unknown): type is CommentNotificationType =>
   type === 'comment' || type === 'comment_like';
@@ -30,7 +31,10 @@ export function commentMessages(type: CommentNotificationType, rows: CommentReci
         localizedMessage(
           r.user_id,
           'comments',
-          notificationTexts(type === 'comment' ? 'newComment' : 'commentLiked', { title: r.post_title }),
+          // ARU-256: a post without a title gets the text that names no title.
+          hasTitle(r.post_title)
+            ? notificationTexts(type === 'comment' ? 'newComment' : 'commentLiked', { title: r.post_title })
+            : notificationTexts(type === 'comment' ? 'newCommentNoTitle' : 'commentLikedNoTitle'),
         ),
       ],
       { material_id: r.material_id },

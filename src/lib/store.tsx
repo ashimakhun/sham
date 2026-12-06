@@ -645,7 +645,7 @@ const pushRpc: PushRpc = (fn, args) => supabase.rpc(fn, args);
 type MaterialRow = {
   id: string;
   teacher_id: string;
-  title: string;
+  title: string | null;
   body: string;
   link: string | null;
   created_at: string;
@@ -877,7 +877,8 @@ const toMessage = (r: MessageRow): CourseMessage => ({
 const toMaterial = (r: MaterialRow): Material => ({
   id: r.id,
   teacherId: r.teacher_id,
-  title: r.title,
+  // ARU-256: a post without a title (null, or blank from an older row) has no title here.
+  title: r.title?.trim() ? r.title : undefined,
   body: r.body,
   link: r.link ?? undefined,
   createdAt: r.created_at,
@@ -2441,7 +2442,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       check(
         await supabase.from('materials').insert({
           teacher_id: author.id,
-          title: input.title.trim(),
+          // ARU-256: the title is optional; empty or only spaces is saved as no title (null, never '').
+          title: input.title?.trim() || null,
           body: input.body.trim(),
           link: input.link?.trim() || null,
         }),

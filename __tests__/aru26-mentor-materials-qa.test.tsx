@@ -48,13 +48,23 @@ describe('New material (AC 2 / AC 10 / edge cases)', () => {
     expect(addMaterial).toHaveBeenCalledTimes(1);
   });
 
-  it('AC10: a whitespace-only title keeps the button disabled; a link is passed as typed', async () => {
-    const addMaterial = jest.fn(async () => {});
+  // ARU-256 replaced the rule "a title is required": a whitespace-only title with text can be published (no title is
+  // sent), and a title with blank text keeps the button disabled.
+  it('AC10: a whitespace-only title with text enables the button (ARU-256), blank text keeps it disabled; a link is passed as typed', async () => {
+    const addMaterial = jest.fn(async (_input: { title?: string; body: string; link?: string }) => {});
     setStore(fakeStore('M', { addMaterial }));
     await render(<NewMaterialScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText(TITLE), 'Notes');
+    await fireEvent.changeText(screen.getByPlaceholderText(CONTENT), '   ');
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
     await fireEvent.changeText(screen.getByPlaceholderText(TITLE), '   ');
     await fireEvent.changeText(screen.getByPlaceholderText(CONTENT), 'Read ch. 2');
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Publish' })).not.toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    expect(addMaterial).toHaveBeenCalledTimes(1);
+    expect((addMaterial.mock.calls[0][0].title ?? '').trim()).toBe('');
+    expect(addMaterial.mock.calls[0][0].body).toBe('Read ch. 2');
+    addMaterial.mockClear();
     await fireEvent.changeText(screen.getByPlaceholderText(TITLE), 'Notes');
     await fireEvent.changeText(screen.getByPlaceholderText(LINK), 'https://example.com/notes');
     await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
