@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 
-import { Button, Card, ErrorText, styles } from '@/components/ui';
+import { Button, Card, ErrorText, styles, ThemedSwitch } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import {
   accountantOf,
@@ -84,17 +84,22 @@ function DayStepper({ label, value, onChange, disabled }: {
   );
 }
 
-/** ARU-65: a payment period editor (start and end day, 1-28) with Save and Cancel. */
+/**
+ * ARU-65: a payment period editor (start and end day, 1-28) with Save and Cancel. ARU-254: `children` renders more
+ * fields under the steppers (given whether it is saving, so they can be disabled meanwhile).
+ */
 export function PeriodEditor({
   initial,
   saveTitle,
   onSave,
   onCancel,
+  children,
 }: {
   initial: { startDay: number; endDay: number };
   saveTitle: string;
   onSave: (startDay: number, endDay: number) => Promise<void>;
   onCancel: () => void;
+  children?: (busy: boolean) => ReactNode;
 }) {
   const [startDay, setStartDay] = useState(initial.startDay);
   const [endDay, setEndDay] = useState(initial.endDay);
@@ -107,6 +112,7 @@ export function PeriodEditor({
         <DayStepper label={t('accountant.firstDay')} value={startDay} onChange={setStartDay} disabled={busy} />
         <DayStepper label={t('accountant.lastDay')} value={endDay} onChange={setEndDay} disabled={busy} />
       </View>
+      {children?.(busy)}
       {problem ? <Text style={{ color: colors.danger }}>{te(problem)}</Text> : null}
       <ErrorText error={error} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -121,6 +127,50 @@ export function PeriodEditor({
           <Button title={t('common.cancel')} variant="secondary" disabled={busy} onPress={onCancel} />
         </View>
       </View>
+    </View>
+  );
+}
+
+/**
+ * ARU-254 AC 1 / AC 7 / AC 12: «Освобождены от оплаты» with one switch per current listener (A–Z, as given). On =
+ * exempt. «Слушателей пока нет» when the course has none. Each row is at least 44 pt; long names wrap, the switch
+ * stays on the right.
+ */
+export function ExemptList({
+  courseId,
+  listeners,
+  exempt,
+  onChange,
+  disabled,
+}: {
+  courseId: string;
+  listeners: { id: string; name: string }[];
+  exempt: ReadonlySet<string>;
+  onChange: (userId: string, on: boolean) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <View style={{ gap: 2, paddingTop: 4 }} testID={`exempt-list-${courseId}`}>
+      <Text style={styles.muted} accessibilityRole="header">
+        {t('accountant.exemptListTitle')}
+      </Text>
+      {listeners.length === 0 ? (
+        <Text style={styles.muted}>{t('accountant.noListeners')}</Text>
+      ) : (
+        listeners.map((l) => (
+          <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+            <Text style={{ flex: 1, color: colors.text }}>{l.name}</Text>
+            <ThemedSwitch
+              testID={`exempt-switch-${l.id}`}
+              accessibilityLabel={t('accountant.exemptSwitchLabel', { name: l.name })}
+              value={exempt.has(l.id)}
+              disabled={disabled}
+              onValueChange={(on) => onChange(l.id, on)}
+            />
+          </View>
+        ))
+      )}
     </View>
   );
 }
