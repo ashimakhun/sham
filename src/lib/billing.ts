@@ -140,8 +140,17 @@ export function listenersOf(courseId: string, members: CourseMember[], getUser: 
 export type UnpaidCourse = { courseId: string; title: string; names: string[] };
 
 /**
- * AC 3: "Unpaid this month". null when no paid course is in its period today (the block isn't shown); otherwise the
- * courses in their period with unpaid listeners, sorted by title, each with the names sorted (empty: everyone paid).
+ * ARU-253: whether a course's unpaid names show today: from its first payment day of the device-local month through
+ * the month's last day (during the payment days and after them, overdue), like the listener's due / overdue rule.
+ */
+export function paymentStarted(b: Pick<CourseBilling, 'startDay'>, now: number | Date = Date.now()) {
+  return new Date(now).getDate() >= b.startDay;
+}
+
+/**
+ * ARU-253 (replaces ARU-66 AC 3): the paid courses whose payment has started this month (paymentStarted) and that have
+ * unpaid listeners (not Exempt, no Paid mark this month), sorted by title, each with the names sorted A–Z. A course the
+ * user can't read (hidden, ARU-40) is left out. Shown under each course's row in the Accountant section.
  */
 export function unpaidThisMonth(input: {
   billing: CourseBilling[];
@@ -151,13 +160,11 @@ export function unpaidThisMonth(input: {
   payments: CoursePayment[];
   exemptions: PaymentExemption[];
   now: number | Date;
-}): UnpaidCourse[] | null {
+}): UnpaidCourse[] {
   const month = localMonth(input.now);
-  const open = input.billing
+  return input.billing
     .map((b) => ({ b, course: input.getCourse(b.courseId) }))
-    .filter((x): x is { b: CourseBilling; course: Course } => !!x.course && inPeriod(x.b, input.now));
-  if (open.length === 0) return null;
-  return open
+    .filter((x): x is { b: CourseBilling; course: Course } => !!x.course && paymentStarted(x.b, input.now))
     .map(({ course }) => ({
       courseId: course.id,
       title: course.title,
@@ -171,7 +178,7 @@ export function unpaidThisMonth(input: {
 
 /**
  * ARU-99 AC 6 / AC 9 / AC 10: payment requests still waiting for the accountant in `month`: the sender is a current
- * listener of the course and Unpaid (no Paid mark, not Exempt). Same helpers as "Unpaid this month", so the two can
+ * listener of the course and Unpaid (no Paid mark, not Exempt). Same helpers as the unpaid names (ARU-253), so the two can
  * never disagree. Requests of other months are never shown (AC 11).
  */
 export function waitingRequests(input: {

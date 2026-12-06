@@ -61,8 +61,10 @@ it.each(['S1', 'M'] as const)('AC 1 / 2 / 7 / 9: %s sees no Pay or request card 
 it('AC 9: the mentor-accountant still has B in the Accountant section', async () => {
   setStore(forUser('M'));
   await render(<ProfileScreen />);
-  const block = within(screen.getByTestId('unpaid-this-month'));
-  expect(block.getByText('Biology')).toBeTruthy();
+  // ARU-253: the unpaid names sit under the course's own row.
+  const row = within(screen.getByTestId('paid-B'));
+  expect(row.getByText('Biology')).toBeTruthy();
+  expect(row.getByTestId('unpaid-B')).toBeTruthy();
 });
 
 it('AC 10: no db.* text was removed', () => {

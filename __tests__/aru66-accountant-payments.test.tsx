@@ -71,7 +71,7 @@ describe('helpers', () => {
     expect(paymentStatus('A', 'S1', '2026-12-01', [pay('A', 'S1')], []).kind).toBe('unpaid');
   });
 
-  it('AC3: unpaid courses in their period, sorted by title, names sorted; null when none is in its period', () => {
+  it('ARU-253 (AC3 revised): courses whose payment has started, sorted by title, names sorted; overdue kept', () => {
     const getUser = (id: string) => allUsers.find((u) => u.id === id);
     const getCourse = (id: string) => courses.find((c) => c.id === id);
     const base = { getCourse, members: courseMembers, getUser, payments: [], exemptions: [] };
@@ -79,14 +79,20 @@ describe('helpers', () => {
       { courseId: 'A', title: 'Algebra', names: ['Abby Student', 'Student Sam', 'Student Sue'] },
       { courseId: 'C', title: 'Chemistry', names: ['Student Sue'] },
     ]);
-    expect(unpaidThisMonth({ ...base, billing: [bill('B', 10, 15)], now: NOV_3 })).toBeNull();
+    // Before the first payment day: nothing.
+    expect(unpaidThisMonth({ ...base, billing: [bill('B', 10, 15)], now: NOV_3 })).toEqual([]);
+    // After the payment days (overdue) and on the last day of the month: still listed.
+    const NOV_20 = new Date(2026, 10, 20, 10).getTime();
+    const NOV_30 = new Date(2026, 10, 30, 23, 59).getTime();
+    expect(unpaidThisMonth({ ...base, billing: [bill('A', 1, 3)], now: NOV_20 }).map((c) => c.courseId)).toEqual(['A']);
+    expect(unpaidThisMonth({ ...base, billing: [bill('B', 10, 15)], now: NOV_30 }).map((c) => c.courseId)).toEqual(['B']);
     // A paid course the user can't read (hidden, ARU-40) isn't counted.
-    expect(unpaidThisMonth({ ...base, billing: [bill('GONE')], now: NOV_3 })).toBeNull();
+    expect(unpaidThisMonth({ ...base, billing: [bill('GONE')], now: NOV_3 })).toEqual([]);
   });
 });
 
-describe('AC3 / AC6: "Unpaid this month" in the Accountant section', () => {
-  it('an accountant sees only courses in their period with unpaid listeners, names sorted', async () => {
+describe('ARU-253 (AC3 / AC6 revised): unpaid names under each paid course row', () => {
+  it('an accountant sees red names under each started course with unpaid listeners; no separate block', async () => {
     setStore(
       forUser('M', {
         courseBilling: [bill('A'), bill('B', 10, 15), bill('C')],
@@ -95,23 +101,45 @@ describe('AC3 / AC6: "Unpaid this month" in the Accountant section', () => {
       }),
     );
     await render(<ProfileScreen />);
-    const block = within(screen.getByTestId('unpaid-this-month'));
-    expect(block.getByText('Unpaid this month')).toBeTruthy();
-    expect(block.getByText('Algebra')).toBeTruthy();
-    expect(block.getByText('Abby Student, Student Sue')).toBeTruthy();
-    expect(block.queryByText('Biology')).toBeNull(); // not in its period
-    expect(block.queryByText('Chemistry')).toBeNull(); // everyone there is exempt
-    expect(block.queryByText('Everyone has paid')).toBeNull();
+    expect(screen.queryByTestId('unpaid-this-month')).toBeNull();
+    expect(screen.queryByText('Unpaid this month')).toBeNull();
+    const row = within(screen.getByTestId('paid-A'));
+    expect(row.getByTestId('unpaid-A')).toBeTruthy();
+    expect(row.getByText('Abby Student, Student Sue')).toBeTruthy();
+    expect(screen.getByTestId('unpaid-A').props.accessibilityLabel).toBe('Unpaid: Abby Student, Student Sue');
+    expect(screen.queryByTestId('unpaid-B')).toBeNull(); // before its first payment day
+    expect(screen.queryByTestId('unpaid-C')).toBeNull(); // everyone there is exempt
+    expect(screen.queryByText('Everyone has paid')).toBeNull();
+    // The row's button keeps its own label.
+    expect(screen.getByRole('button', { name: 'Payments for Algebra' })).toBeTruthy();
   });
 
-  it('the teacher sees the same list', async () => {
+  it('an overdue course keeps its names (the bug case: days 1–3, today the 5th)', async () => {
+    (Date.now as jest.Mock).mockReturnValue(new Date(2026, 11, 5, 9).getTime());
+    setStore(forUser('M', { courseBilling: [bill('A', 1, 3), bill('C', 1, 5)] }));
+    await render(<ProfileScreen />);
+    expect(within(screen.getByTestId('unpaid-A')).getByText('Abby Student, Student Sam, Student Sue')).toBeTruthy();
+    expect(within(screen.getByTestId('unpaid-C')).getByText('Student Sue')).toBeTruthy();
+  });
+
+  it('the teacher sees names under every paid course, above the «handled by» line', async () => {
     setStore(forUser('T', { courseBilling: [bill('C'), bill('A')] }));
     await render(<ProfileScreen />);
     const order = screen.getAllByTestId(/^unpaid-[A-Z]$/).map((n) => n.props.testID);
     expect(order).toEqual(['unpaid-A', 'unpaid-C']);
+    const rowIds = (id: string) => {
+      const ids: string[] = [];
+      const walk = (n: { props: { testID?: string }; children: unknown[] }) => {
+        if (n.props.testID) ids.push(n.props.testID);
+        n.children.forEach((c) => typeof c === 'object' && walk(c as never));
+      };
+      walk(screen.getByTestId(`paid-${id}`) as never);
+      return ids.filter((x) => x.startsWith('unpaid-') || x.startsWith('handled-by-'));
+    };
+    expect(rowIds('A')).toEqual(['unpaid-A', 'handled-by-A']);
   });
 
-  it('"Everyone has paid" when courses are in their period but nobody owes', async () => {
+  it('nothing under the row when everyone has paid or is exempt', async () => {
     setStore(
       forUser('M', {
         courseBilling: [bill('A')],
@@ -120,7 +148,9 @@ describe('AC3 / AC6: "Unpaid this month" in the Accountant section', () => {
       }),
     );
     await render(<ProfileScreen />);
-    expect(within(screen.getByTestId('unpaid-this-month')).getByText('Everyone has paid')).toBeTruthy();
+    expect(screen.getByTestId('paid-A')).toBeTruthy();
+    expect(screen.queryByTestId('unpaid-A')).toBeNull();
+    expect(screen.queryByText('Everyone has paid')).toBeNull();
   });
 
   it('AC2: next month everyone non-exempt is unpaid again', async () => {
@@ -130,10 +160,13 @@ describe('AC3 / AC6: "Unpaid this month" in the Accountant section', () => {
     expect(screen.getByText('Student Sam, Student Sue')).toBeTruthy();
   });
 
-  it('no block when no paid course is in its period', async () => {
-    setStore(forUser('M', { courseBilling: [bill('B', 10, 15)] }));
-    await render(<ProfileScreen />);
-    expect(screen.queryByTestId('unpaid-this-month')).toBeNull();
+  it('marking a listener Paid removes their name live', async () => {
+    setStore(forUser('M', { courseBilling: [bill('A')] }));
+    const view = await render(<ProfileScreen />);
+    expect(screen.getByText('Abby Student, Student Sam, Student Sue')).toBeTruthy();
+    setStore(forUser('M', { courseBilling: [bill('A')], coursePayments: [pay('A', 'S1')] }));
+    await view.rerender(<ProfileScreen />);
+    expect(screen.getByText('Abby Student, Student Sue')).toBeTruthy();
   });
 
   it('the paid course row opens the payments screen', async () => {

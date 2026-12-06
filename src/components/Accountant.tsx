@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 
-import { Button, Card, ErrorText, styles } from '@/components/ui';
+import { Button, Card, ErrorText, styles, ThemedSwitch } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import {
   accountantOf,
@@ -84,17 +84,22 @@ function DayStepper({ label, value, onChange, disabled }: {
   );
 }
 
-/** ARU-65: a payment period editor (start and end day, 1-28) with Save and Cancel. */
+/**
+ * ARU-65: a payment period editor (start and end day, 1-28) with Save and Cancel. ARU-254: `children` renders more
+ * fields under the steppers (given whether it is saving, so they can be disabled meanwhile).
+ */
 export function PeriodEditor({
   initial,
   saveTitle,
   onSave,
   onCancel,
+  children,
 }: {
   initial: { startDay: number; endDay: number };
   saveTitle: string;
   onSave: (startDay: number, endDay: number) => Promise<void>;
   onCancel: () => void;
+  children?: (busy: boolean) => ReactNode;
 }) {
   const [startDay, setStartDay] = useState(initial.startDay);
   const [endDay, setEndDay] = useState(initial.endDay);
@@ -107,6 +112,7 @@ export function PeriodEditor({
         <DayStepper label={t('accountant.firstDay')} value={startDay} onChange={setStartDay} disabled={busy} />
         <DayStepper label={t('accountant.lastDay')} value={endDay} onChange={setEndDay} disabled={busy} />
       </View>
+      {children?.(busy)}
       {problem ? <Text style={{ color: colors.danger }}>{te(problem)}</Text> : null}
       <ErrorText error={error} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -125,16 +131,71 @@ export function PeriodEditor({
   );
 }
 
+/**
+ * ARU-254 AC 1 / AC 7 / AC 12: «Освобождены от оплаты» with one switch per current listener (A–Z, as given). On =
+ * exempt. «Слушателей пока нет» when the course has none. Each row is at least 44 pt; long names wrap, the switch
+ * stays on the right.
+ */
+export function ExemptList({
+  courseId,
+  listeners,
+  exempt,
+  onChange,
+  disabled,
+}: {
+  courseId: string;
+  listeners: { id: string; name: string }[];
+  exempt: ReadonlySet<string>;
+  onChange: (userId: string, on: boolean) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <View style={{ gap: 2, paddingTop: 4 }} testID={`exempt-list-${courseId}`}>
+      <Text style={styles.muted} accessibilityRole="header">
+        {t('accountant.exemptListTitle')}
+      </Text>
+      {listeners.length === 0 ? (
+        <Text style={styles.muted}>{t('accountant.noListeners')}</Text>
+      ) : (
+        listeners.map((l) => (
+          <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+            <Text style={{ flex: 1, color: colors.text }}>{l.name}</Text>
+            <ThemedSwitch
+              testID={`exempt-switch-${l.id}`}
+              accessibilityLabel={t('accountant.exemptSwitchLabel', { name: l.name })}
+              value={exempt.has(l.id)}
+              disabled={disabled}
+              onValueChange={(on) => onChange(l.id, on)}
+            />
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
 /** ARU-65 AC 2 / AC 6 / AC 7: the Accountant section on the Profile tab (accountants and the teacher). */
 export function AccountantSection() {
-  const { currentUser, courseBilling, getCourse } = useStore();
+  const { currentUser, courseBilling, getCourse, courseMembers, getUser, coursePayments, paymentExemptions } = useStore();
   const { t } = useI18n();
   const now = useNow();
   if (!canSeeBilling(currentUser)) return null;
   const accountant = isAccountant(currentUser);
   // A billing row whose course the user can't read isn't listed (RLS already hides those, ARU-40). ARU-232 AC 6: an
   // accountant sees only the courses they handle; the teacher all of them.
-  const paid = ownBilling(courseBilling, currentUser)
+  const own = ownBilling(courseBilling, currentUser);
+  // ARU-253: each row's unpaid names, from the course's first payment day to the end of the month.
+  const unpaid = unpaidThisMonth({
+    billing: own,
+    getCourse,
+    members: courseMembers,
+    getUser,
+    payments: coursePayments,
+    exemptions: paymentExemptions,
+    now,
+  });
+  const paid = own
     .map((b) => ({ billing: b, course: getCourse(b.courseId) }))
     .filter((p): p is { billing: CourseBilling; course: NonNullable<typeof p.course> } => !!p.course)
     .sort((a, b) => a.course.title.localeCompare(b.course.title));
@@ -144,7 +205,6 @@ export function AccountantSection() {
       <Text style={styles.label} accessibilityRole="header">
         {t('accountant.header')}
       </Text>
-      <UnpaidThisMonth now={now} />
       {paid.length === 0 ? (
         <View style={{ gap: 2 }}>
           <Text style={styles.muted}>{t('accountant.noPaidCourses')}</Text>
@@ -152,7 +212,13 @@ export function AccountantSection() {
         </View>
       ) : (
         paid.map(({ billing, course }) => (
-          <PaidCourseRow key={billing.courseId} billing={billing} title={course.title} now={now} />
+          <PaidCourseRow
+            key={billing.courseId}
+            billing={billing}
+            title={course.title}
+            now={now}
+            unpaidNames={unpaid.find((u) => u.courseId === billing.courseId)?.names ?? []}
+          />
         ))
       )}
       {accountant && <Button title={t('accountant.selectCourses')} variant="secondary" onPress={() => router.push('/accountant/courses')} />}
@@ -162,37 +228,20 @@ export function AccountantSection() {
 }
 
 /**
- * ARU-66 AC 3 / AC 6: courses in their payment period today (device-local) with unpaid listeners, sorted by title,
- * names sorted. "Everyone has paid" when some course is in its period but nobody owes; nothing when none is.
+ * ARU-253 (replaces ARU-66 AC 3 / AC 6's block): a course's unpaid listeners this month, comma-separated A–Z, in red,
+ * under its row. Outside the row's button (like «ведёт …»), and read as one element with a prefix, since red alone
+ * means nothing to a screen reader.
  */
-function UnpaidThisMonth({ now }: { now: number }) {
-  const { currentUser, courseBilling, getCourse, courseMembers, getUser, coursePayments, paymentExemptions } = useStore();
+function UnpaidNames({ courseId, names }: { courseId: string; names: string[] }) {
   const { t } = useI18n();
-  const unpaid = unpaidThisMonth({
-    billing: ownBilling(courseBilling, currentUser),
-    getCourse,
-    members: courseMembers,
-    getUser,
-    payments: coursePayments,
-    exemptions: paymentExemptions,
-    now,
-  });
-  if (!unpaid) return null;
+  const text = names.join(', ');
   return (
-    <View testID="unpaid-this-month" style={{ gap: 6, paddingBottom: 4 }}>
-      <Text style={[styles.title, { fontSize: 15 }]} accessibilityRole="header">
-        {t('accountant.unpaidThisMonth')}
-      </Text>
-      {unpaid.length === 0 ? (
-        <Text style={{ color: colors.success, ...font(500) }}>{t('accountant.everyonePaid')}</Text>
-      ) : (
-        unpaid.map((c) => (
-          <View key={c.courseId} testID={`unpaid-${c.courseId}`} style={{ gap: 2 }}>
-            <Text style={{ ...font(500), color: colors.text }}>{c.title}</Text>
-            <Text style={{ color: colors.danger }}>{c.names.join(', ')}</Text>
-          </View>
-        ))
-      )}
+    <View
+      testID={`unpaid-${courseId}`}
+      accessible
+      accessibilityLabel={t('accountant.unpaidNames', { names: text })}
+      style={{ paddingBottom: 4 }}>
+      <Text style={{ color: colors.danger }}>{text}</Text>
     </View>
   );
 }
@@ -214,9 +263,19 @@ function HandledByLine({ billing, name }: { billing: CourseBilling; name: (id: s
 /**
  * ARU-99 AC 5 / AC 6: one row per paid course: the title with ">" at the right edge; the whole row opens the course's
  * payments page (period, Change period and Unselect live there now). A badge counts this month's waiting requests,
- * live, with the same rule as "Unpaid this month".
+ * live, with the same rule as the unpaid names under the row (ARU-253).
  */
-function PaidCourseRow({ billing, title, now }: { billing: CourseBilling; title: string; now: number }) {
+function PaidCourseRow({
+  billing,
+  title,
+  now,
+  unpaidNames,
+}: {
+  billing: CourseBilling;
+  title: string;
+  now: number;
+  unpaidNames: string[];
+}) {
   const { currentUser, getUser, paymentRequests, courseMembers, coursePayments, paymentExemptions } = useStore();
   const { t } = useI18n();
   const waiting = waitingRequests({
@@ -250,6 +309,7 @@ function PaidCourseRow({ billing, title, now }: { billing: CourseBilling; title:
         ) : null}
         <Ionicons name="chevron-forward" size={20} color={colors.muted} />
       </Pressable>
+      {unpaidNames.length > 0 ? <UnpaidNames courseId={billing.courseId} names={unpaidNames} /> : null}
       {currentUser?.role === 'teacher' ? <HandledByLine billing={billing} name={getUser} /> : null}
     </View>
   );

@@ -127,17 +127,24 @@ describe('AC3: "Unpaid this month"', () => {
     expect(screen.queryByTestId('unpaid-this-month')).toBeNull();
   });
 
-  it('the period ending on the device clock while the section is open hides the block', async () => {
+  // ARU-253 replaced ARU-66 AC 3: the separate block is gone; each course's unpaid names sit under its row from its
+  // first payment day to the end of the month, so they stay once the payment days end (overdue) and don't show earlier.
+  it('the period ending on the device clock while the section is open keeps the names under the row; a course before its first payment day shows none until that day comes', async () => {
     jest.restoreAllMocks();
     jest.useFakeTimers({ now: new Date(2026, 10, 5, 23, 59, 50), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     try {
-      setStore(forUser('M', { courseBilling: [bill('A')] }));
+      setStore(forUser('M', { courseBilling: [bill('A'), bill('B', 6, 10)] }));
       await render(<ProfileScreen />);
-      expect(screen.getByTestId('unpaid-this-month')).toBeTruthy();
+      expect(screen.queryByTestId('unpaid-this-month')).toBeNull();
+      const names = screen.getByTestId('unpaid-A').props.accessibilityLabel;
+      expect(names).toMatch(/^Unpaid: .+, .+$/);
+      expect(screen.queryByTestId('unpaid-B')).toBeNull();
       await act(async () => {
         jest.advanceTimersByTime(60_000);
       });
       expect(screen.queryByTestId('unpaid-this-month')).toBeNull();
+      expect(screen.getByTestId('unpaid-A').props.accessibilityLabel).toBe(names);
+      expect(screen.getByTestId('unpaid-B')).toBeTruthy();
     } finally {
       jest.useRealTimers();
     }
