@@ -265,7 +265,13 @@ function writeWith(l: RichLine, lineStart: boolean, italic: '_' | '*', want: Ret
   return build(ps, all, lineStart);
 }
 
+/** A line that is only a list start typed by hand, with nothing after it: "- ", "1. ". */
+const BARE_LIST_START = /^\s*(?:[-*•]|\d{1,4}[.)])\s+$/;
+
 function writeContent(l: RichLine, lineStart: boolean): string {
+  // Written without its trailing spaces (which show nothing), so it is not a list item and needs no escape. With the
+  // escape, a save that trims the text would leave `\-` or `1\.`, which shows its backslash (QA repro on #222).
+  if (lineStart && BARE_LIST_START.test(l.text) && !l.formats.some(Boolean)) return l.text.trimEnd();
   const want = expected(l);
   const hasItalic = l.formats.some((f) => f & ITALIC);
   return (hasItalic && writeWith(l, lineStart, '_', want, false)) || (writeWith(l, lineStart, '*', want, true) as string);
