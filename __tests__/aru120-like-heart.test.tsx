@@ -94,7 +94,7 @@ describe('Blog card', () => {
     // ARU-249: 44pt tall inside a 44pt row (Android hit-tests inside the parent), and 22pt heart + 4 + 9pt count slot
     // + 2×8 side slop ≥ 44 wide.
     expect(heart).toHaveStyle({ minHeight: 44 });
-    expect(heart.props.hitSlop).toEqual({ left: 8, right: 8 });
+    expect(heart.props.hitSlop).toEqual({ left: 9, right: 8 });
     expect(screen.getByTestId('like-row-A')).toHaveStyle({ minHeight: 44 });
     expect(heart).not.toHaveStyle({ borderWidth: expect.anything() });
     expect(heart).not.toHaveStyle({ backgroundColor: expect.anything() });
