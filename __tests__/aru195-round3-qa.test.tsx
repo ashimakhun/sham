@@ -548,7 +548,8 @@ describe('ARU-215 (AC 7, second revision): the 14 example rows', () => {
     [4, 'Write to _user_@example.com today_', 'Write to _user_@example.com today_', []],
     [5, 'key=_value_&x', 'key=_value_&x', []],
     [5, '#_tag_', '#_tag_', []],
-    [5, 'C:\\_temp_\\x', 'C:\\_temp_\\x', []],
+    // ARU-251 (product owner, 6 Dec): `\\_` is an escape and shows `_` without the backslash.
+    [5, 'C:\\_temp_\\x', 'C:_temp_\\x', []],
     [5, 'a-_b_-c', 'a-_b_-c', []],
     [5, 'v1._beta_', 'v1._beta_', []],
     [6, '_https://example.com/a_b_', '_https://example.com/a_b_', []],
