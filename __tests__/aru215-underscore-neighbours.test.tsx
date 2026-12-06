@@ -30,7 +30,8 @@ const ROWS: [string, string, string, string[]][] = [
   ['4', 'Write to _user_@example.com today_', 'Write to _user_@example.com today_', []],
   ['5a', 'key=_value_&x', 'key=_value_&x', []],
   ['5b', '#_tag_', '#_tag_', []],
-  ['5c', 'C:\\_temp_\\x', 'C:\\_temp_\\x', []],
+  // ARU-251 (product owner, 6 Dec): `\\_` is an escape and shows `_` without the backslash.
+  ['5c', 'C:\\_temp_\\x', 'C:_temp_\\x', []],
   ['5d', 'a-_b_-c', 'a-_b_-c', []],
   ['5e', 'v1._beta_', 'v1._beta_', []],
   ['6', '_https://example.com/a_b_', '_https://example.com/a_b_', []],
@@ -81,12 +82,17 @@ describe('7a: where an underscore can start italic', () => {
     expect(markdownToPlainText('- _item_')).toBe('item');
     expect(italics(parseInline('**_x_ y**'))).toEqual(['x']);
   });
-  it.each(['/', '\\', '-', '@', '=', '&', '#', '.', ':', ',', ';', '!', '?', ')', ']', '»', '—', '+', '~', '😀', 'a', 'я', 'қ', '5', '_'])(
+  it.each(['/', '-', '@', '=', '&', '#', '.', ':', ',', ';', '!', '?', ')', ']', '»', '—', '+', '~', '😀', 'a', 'я', 'қ', '5', '_'])(
     'not after %j',
     (before) => {
       expect(shown(`a ${before}_x_ b`)).toBe(`a ${before}_x_ b`);
     },
   );
+  // ARU-251 (product owner, 6 Dec): after a backslash the `_` is escaped. It shows without the backslash and still starts no italic.
+  it('not after "\\" (the ARU-251 escape)', () => {
+    expect(shown('a \\_x_ b')).toBe('a _x_ b');
+    expect(italics(parseInline('a \\_x_ b'))).toEqual([]);
+  });
   it('not before a space', () => {
     expect(shown('_ x_ and _ _ and _')).toBe('_ x_ and _ _ and _');
   });
