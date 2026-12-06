@@ -83,14 +83,14 @@ const NOW = new Date(2026, 10, 15, 12, 0).getTime();
 const month = localMonth(NOW);
 const accountant = (u: User): User => ({ ...u, isAccountant: true });
 
-const post: Material = {
+const post: Material & { title: string } = { // ARU-256: Material.title is optional now; this fixture has one (type only)
   id: "p1",
   teacherId: "M",
   title: "How to study",
   body: "Read **every** day",
   createdAt: "2026-10-20T10:00:00.000Z",
 };
-const orphan: Material = {
+const orphan: Material & { title: string } = { // ARU-256: type only, as for post above
   id: "p2",
   teacherId: "GONE",
   title: "Orphan post",

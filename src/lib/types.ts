@@ -155,7 +155,8 @@ export type HomeworkAssignment = {
 export type Material = {
   id: string;
   teacherId: string;
-  title: string;
+  /** ARU-256: optional; a post without a title has none (null in the database). */
+  title?: string;
   body: string;
   link?: string;
   createdAt: string;

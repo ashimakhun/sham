@@ -164,9 +164,22 @@ export default function MaterialsScreen() {
           // readers (as in ARU-27), so each link in the body is its own element; the title is the button that opens
           // the post. A tap anywhere else that isn't a link opens it too (the card's own onPress).
           <Card onPress={open} accessible={false}>
-            <Pressable accessibilityRole="button" onPress={open}>
-              <Text style={styles.title}>{item.title}</Text>
-            </Pressable>
+            {item.title ? (
+              <Pressable accessibilityRole="button" onPress={open}>
+                <Text style={styles.title}>{item.title}</Text>
+              </Pressable>
+            ) : (
+              // ARU-256 AC 8: a post without a title has no title line. Screen readers still get a button that opens
+              // the post as the card's first element: a transparent box over the card's top edge, out of the layout
+              // (so no gap), with a real size so VoiceOver and TalkBack can focus it.
+              <Pressable
+                testID={`open-post-${item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={t('materials.openPost')}
+                onPress={open}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 16 }}
+              />
+            )}
             {/* ARU-249: the author · date line under the title, as on the post page. */}
             <PersonLine
               style={styles.muted}

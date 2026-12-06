@@ -487,6 +487,13 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    to nobody (`sham:billing_reassign_teacher_only`, `sham:billing_reassign_not_accountant`,
    `sham:billing_reassign_not_paid`). Only `course_billing.accountant_id` changes; no table, column or policy change;
    deletes nothing; no Edge Function needs redeploying).
+   After `0095` (ARU-239) run `0096_optional_post_title.sql` (ARU-256: a Blog post can be published without a title.
+   `materials.title` may be null; the check becomes `title is null or length(trim(title)) > 0`, so `''` and
+   only-spaces are still refused. It only loosens a constraint: no row, policy, grant, trigger or function changes,
+   and older app versions keep working (they may show an empty title line on a post without a title). Then redeploy
+   the **`new-material-notifications`** Edge Function, which picks the no-title push texts for such a post:
+   `supabase functions deploy new-material-notifications --no-verify-jwt`. Run the migration first or together with
+   the app update; the function can be redeployed before or after it).
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
    so with it on, new accounts could never be confirmed.
