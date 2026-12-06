@@ -6,6 +6,14 @@ jest.mock('@expo/vector-icons/Ionicons', () => {
   const Ionicons = ({ name, ...props }) => createElement(Text, { ...props, testID: `icon-${name}` }, null);
   return { __esModule: true, default: Ionicons };
 });
+// ARU-252: the toolbar's list icons, mocked the same way.
+jest.mock('@expo/vector-icons/MaterialCommunityIcons', () => {
+  const { createElement } = require('react');
+  const { Text } = require('react-native');
+  const MaterialCommunityIcons = ({ name, testID, ...props }) =>
+    createElement(Text, { ...props, testID: testID ?? `icon-${name}`, iconName: name }, null);
+  return { __esModule: true, default: MaterialCommunityIcons };
+});
 
 // AsyncStorage has no native module under Jest; use the in-memory mock the package ships.
 jest.mock('@react-native-async-storage/async-storage', () =>
