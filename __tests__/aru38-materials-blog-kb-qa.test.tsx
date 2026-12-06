@@ -67,13 +67,32 @@ describe('Share material (AC 5, offline edge case)', () => {
   it.each([
     ['blank content', 'Lesson', ''],
     ['whitespace-only content', 'Lesson', '   \n  '],
-    ['blank title', '  ', '**Read**'],
   ])('Share stays disabled with %s', async (_label, title, body) => {
     setStore(fakeStore('T'));
     await render(<NewMaterialScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), title);
     await fireEvent.changeText(screen.getByLabelText('Content'), body);
     expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  });
+
+  // ARU-256 replaced the rule "a title is required": only the text is required now.
+  it.each([
+    ['blank title', ''],
+    ['whitespace-only title', '  '],
+  ])('Share is enabled with %s and text, and publishes without a title', async (_label, title) => {
+    const addMaterial = jest.fn(async (_input: { title?: string; body: string; link?: string }) => {});
+    setStore(fakeStore('T', { addMaterial }));
+    await render(<NewMaterialScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), title);
+    await fireEvent.changeText(screen.getByLabelText('Content'), '**Read**');
+    const publish = screen.getByRole('button', { name: 'Publish' });
+    expect(publish).not.toBeDisabled();
+    await fireEvent.press(publish);
+    expect(addMaterial).toHaveBeenCalledTimes(1);
+    const sent = addMaterial.mock.calls[0][0];
+    expect(sent.body).toBe('**Read**');
+    // No title is sent: nothing but spaces at most (the store saves that as NULL, see aru256-store-post-title).
+    expect((sent.title ?? '').trim()).toBe('');
   });
 
   it('a failed share shows the error and keeps Title, Content and Link', async () => {
