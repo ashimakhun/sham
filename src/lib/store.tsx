@@ -2709,7 +2709,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           location: input.location.trim() || null,
           created_by: owner.id,
           // ARU-264: a meeting that already happened is saved as Completed; the database checks the time with its own
-          // clock and stamps the status change and the homework check (0098), so it goes straight to the history.
+          // clock and stamps the status change and the homework check (0099), so it goes straight to the history.
           ...(input.past ? { status: 'completed' as const } : {}),
         }),
       );
