@@ -8,7 +8,8 @@ An educational mobile app where teachers, mentors and students work together:
 - **Teachers and mentors** create courses and add students and mentors to them as listeners.
 - **The course owner** (or the teacher) schedules meetings, named by their date and time (ARU-129); after a
   completed meeting they assign homework, and listeners mark that they attended. The pencil in the course name card
-  opens **Edit course** (description, ARU-182; discipline and owner, ARU-103).
+  opens **Edit course** (description, ARU-182; discipline and owner, ARU-103; usual schedule, ARU-268, shown under the
+  owner's name).
 - **Meeting notes** (ARU-142, ARU-143): listeners, the owner and the teacher each write their own signed notes on a
   completed meeting; a **Publish** switch keeps them private or shares them with the course (and can send a push
   notification, ARU-151).
@@ -500,6 +501,12 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    (`sham:course_title_owner_only`) and a hidden or unknown course is "Course not found". An unchanged name writes
    nothing. No table, column, policy or grant on a table changes; deletes nothing; no Edge Function needs
    redeploying, since they read the current title).
+   Then run `0100_course_usual_schedule.sql` (ARU-268: adds the nullable column `courses.usual_schedule`, at most 100
+   characters, and `set_course_schedule(course, schedule)`, a security definer function the course owner, or the
+   teacher on any course in their workspace, uses to set the course's usual schedule on Edit course. Stored trimmed;
+   empty removes it; longer is refused (`sham:course_schedule_too_long`); anyone else is refused
+   (`sham:course_schedule_owner_only`) and a hidden or unknown course is "Course not found". Existing courses get no
+   schedule; no policy or grant on a table changes; deletes nothing; no Edge Function needs redeploying).
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
    so with it on, new accounts could never be confirmed.

@@ -7,6 +7,7 @@ import { Text } from '@/components/AppText';
 
 import { canChangeCourseDiscipline, EditCourseDisciplineSection } from '@/components/Disciplines';
 import { EditCourseDescriptionSection } from '@/components/EditCourseDescription';
+import { COURSE_SCHEDULE_MAX, EditCourseScheduleSection } from '@/components/EditCourseSchedule';
 import { EditCourseTitleSection } from '@/components/EditCourseTitle';
 import { KeyboardForm } from '@/components/KeyboardForm';
 import { Button, Card, EmptyState, ErrorText, styles } from '@/components/ui';
@@ -34,16 +35,21 @@ const TAP_GUARD_MS = 800;
  * changed fields, in order name → description → discipline, and closes the screen on success (AC 6). A field that
  * saved before a failure goes back to following the saved value, so the next Save sends only the rest (AC 7).
  * Change owner stays its own immediate flow (AC 10).
+ *
+ * ARU-268: a Usual schedule section after the description, saved by the same Save (after the description, before the
+ * discipline). Empty removes the schedule.
  */
 export default function EditCourseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { currentUser, getCourse, getUser, setCourseTitle, setCourseDescription, setCourseDiscipline } = useStore();
+  const { currentUser, getCourse, getUser, setCourseTitle, setCourseDescription, setCourseSchedule, setCourseDiscipline } =
+    useStore();
   const { t } = useI18n();
   const lastTap = useRef(0);
   const { busy, error, run } = useAction();
   // What I changed; null while untouched. The discipline draft wraps its value, since "no discipline" is undefined.
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null);
+  const [scheduleDraft, setScheduleDraft] = useState<string | null>(null);
   const [disciplineDraft, setDisciplineDraft] = useState<{ id: string | undefined } | null>(null);
   // Blocks a second tap before the busy state has rendered, so a double tap sends one save (AC 8).
   const saving = useRef(false);
@@ -64,19 +70,24 @@ export default function EditCourseScreen() {
   const canEdit = canChangeCourseDiscipline(currentUser, course);
   const title = titleDraft ?? course.title;
   const description = descriptionDraft ?? course.description;
+  const schedule = scheduleDraft ?? course.usualSchedule ?? '';
   const disciplineId = disciplineDraft ? disciplineDraft.id : course.disciplineId;
   const trimmedTitle = title.trim();
   const trimmedDescription = description.trim();
   const titleChanged = trimmedTitle !== course.title;
   const descriptionChanged = trimmedDescription !== course.description;
+  const trimmedSchedule = schedule.trim();
+  // ARU-268 AC 3: '' and no schedule are the same.
+  const scheduleChanged = trimmedSchedule !== (course.usualSchedule ?? '');
   const disciplineChanged = (disciplineId ?? null) !== (course.disciplineId ?? null);
   // AC 3 / AC 4: something changed, the name is not empty and the description fits the limit.
   const canSave =
     canEdit &&
     !busy &&
-    (titleChanged || descriptionChanged || disciplineChanged) &&
+    (titleChanged || descriptionChanged || scheduleChanged || disciplineChanged) &&
     trimmedTitle.length > 0 &&
-    visibleLength(trimmedDescription) <= COURSE_DESCRIPTION_MAX;
+    visibleLength(trimmedDescription) <= COURSE_DESCRIPTION_MAX &&
+    trimmedSchedule.length <= COURSE_SCHEDULE_MAX;
 
   const courseId = course.id;
   const save = () => {
@@ -91,6 +102,10 @@ export default function EditCourseScreen() {
         if (descriptionChanged) {
           await setCourseDescription(courseId, trimmedDescription);
           setDescriptionDraft(null);
+        }
+        if (scheduleChanged) {
+          await setCourseSchedule(courseId, trimmedSchedule);
+          setScheduleDraft(null);
         }
         if (disciplineChanged) {
           await setCourseDiscipline(courseId, disciplineId ?? null);
@@ -120,6 +135,7 @@ export default function EditCourseScreen() {
         <>
           <EditCourseTitleSection value={title} onChange={setTitleDraft} disabled={busy} />
           <EditCourseDescriptionSection value={description} onChange={setDescriptionDraft} disabled={busy} />
+          <EditCourseScheduleSection value={schedule} onChange={setScheduleDraft} disabled={busy} />
         </>
       ) : null}
       <EditCourseDisciplineSection
