@@ -43,7 +43,8 @@ describe('Create hidden (AC 1)', () => {
     await fireEvent(sw(), 'valueChange', true);
     await fireEvent.press(screen.getByRole('button', { name: 'Create course' }));
     expect(store.addCourse).toHaveBeenCalledWith({ id: expect.any(String), title: 'Secret', description: '', hidden: true });
-    expect(router.back).toHaveBeenCalled();
+    // ARU-263 AC 6: a hidden course opens its details too (was: router.back).
+    expect(router.replace).toHaveBeenCalled();
   });
 
   it('switch off creates a visible course, as today', async () => {

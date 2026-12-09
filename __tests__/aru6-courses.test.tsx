@@ -96,14 +96,15 @@ describe('New course screen', () => {
     expect(button('Create course')).toBeEnabled();
   });
 
-  it('AC2: creates the course with title and optional description, then goes back to the list', async () => {
+  // ARU-263 AC 1: after creating, the course's details replace the form (was: back to the list).
+  it('AC2: creates the course with title and optional description, then opens the new course', async () => {
     const store = fakeStore('T');
     setStore(store);
     await render(<NewCourseScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText('e.g. Algebra — Grade 7'), 'Geometry');
     await fireEvent.changeText(screen.getByPlaceholderText('What is this course about?'), 'Shapes');
     await fireEvent.press(button('Create course'));
-    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
     expect(store.addCourse).toHaveBeenCalledWith({ id: expect.any(String), title: 'Geometry', description: 'Shapes' });
   });
 
@@ -122,9 +123,11 @@ describe('New course screen', () => {
     await fireEvent.press(button('Create course'));
     expect(await screen.findByText('Network request failed')).toBeTruthy();
     expect(screen.getByDisplayValue('Geometry')).toBeTruthy();
-    expect(router.back).not.toHaveBeenCalled();
+    // ARU-263 AC 5: no navigation on an error (was: router.back).
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
     await fireEvent.press(button('Create course'));
-    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    await waitFor(() => expect(router.replace).toHaveBeenCalledTimes(1));
     expect(addCourse.mock.calls[1][0].id).toBe(addCourse.mock.calls[0][0].id);
   });
 });
