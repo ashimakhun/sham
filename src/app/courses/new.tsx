@@ -42,8 +42,10 @@ export default function NewCourseScreen() {
         ...(hidden ? { hidden } : {}),
         ...(disciplineId ? { disciplineId } : {}),
       });
-      if (router.canGoBack()) router.back();
-      else router.replace('/courses');
+      // ARU-263: the new course's details replace this form, with Add listeners on top. Adding or closing there goes
+      // back to the course's details (Courses → Course details → Add listeners); New course is no longer in the stack.
+      router.replace({ pathname: '/courses/[id]', params: { id } });
+      router.push({ pathname: '/courses/[id]/listeners', params: { id } });
     });
   }
 
