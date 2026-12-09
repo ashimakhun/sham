@@ -107,33 +107,37 @@ describe('AC1-AC4: Assign homework screen', () => {
     return store;
   };
 
+  // ARU-262 AC 1–3: no Title field; the title is the description's first line.
   it('saves title, description and no deadline, then goes back', async () => {
     const store = await open('M');
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Exercises 1–10'), 'Exercises');
-    await fireEvent.changeText(screen.getByPlaceholderText('What should listeners do?'), 'All of them');
+    expect(screen.queryByPlaceholderText('e.g. Exercises 1–10')).toBeNull();
+    await fireEvent.changeText(screen.getByPlaceholderText('What should listeners do?'), 'Exercises\nAll of them');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(store.addAssignment).toHaveBeenCalledWith(
       expect.objectContaining({
         meetingId: 'C2',
         courseId: 'A',
         title: 'Exercises',
-        description: 'All of them',
+        description: 'Exercises\nAll of them',
         dueAt: undefined,
       }),
     );
     expect(router.back).toHaveBeenCalled();
   });
 
+  // ARU-262 AC 3: the derived title is cut to 200 characters (was: the Title field's maxLength).
   it('title is limited to 200 characters', async () => {
-    await open('M');
-    expect(screen.getByPlaceholderText('e.g. Exercises 1–10').props.maxLength).toBe(200);
+    const store = await open('M');
+    await fireEvent.changeText(screen.getByPlaceholderText('What should listeners do?'), 'x'.repeat(250));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect((store.addAssignment as jest.Mock).mock.calls[0][0].title).toHaveLength(200);
   });
 
   it('a past deadline blocks Save with a message; Remove deadline clears it', async () => {
     const store = await open('T');
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Exercises 1–10'), 'Exercises');
+    await fireEvent.changeText(screen.getByPlaceholderText('What should listeners do?'), 'Exercises');
     await fireEvent.press(screen.getByRole('button', { name: 'Add deadline' }));
     await fireEvent.changeText(screen.getByTestId('deadline'), at(-1));
     expect(screen.getByText('The deadline must be in the future.')).toBeTruthy();
@@ -151,10 +155,10 @@ describe('AC1-AC4: Assign homework screen', () => {
       .mockRejectedValueOnce(new Error('Network request failed'))
       .mockResolvedValueOnce(undefined);
     await open('M', 'C2', { addAssignment });
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Exercises 1–10'), 'Exercises');
+    await fireEvent.changeText(screen.getByPlaceholderText('What should listeners do?'), 'Exercises');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Network request failed')).toBeTruthy();
-    expect(screen.getByPlaceholderText('e.g. Exercises 1–10').props.value).toBe('Exercises');
+    expect(screen.getByPlaceholderText('What should listeners do?').props.value).toBe('Exercises');
     expect(router.back).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(addAssignment.mock.calls[0][0].id).toBe(addAssignment.mock.calls[1][0].id);
@@ -255,6 +259,7 @@ describe('AC5/AC6/AC9: New column', () => {
 });
 
 describe('AC7/AC8: sending homework for an assignment', () => {
+  // ARU-262 AC 5–6: no Title field; the homework is sent with the assignment's title.
   it('course and assignment are fixed, the title is prefilled; sending passes the assignment', async () => {
     params.assignmentId = 'a2';
     const store = fakeStore('S1', { courseMembers: members, meetings, assignments: [a2] });
@@ -262,12 +267,10 @@ describe('AC7/AC8: sending homework for an assignment', () => {
     await render(<NewHomeworkScreen />);
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(screen.getByText('Algebra')).toBeTruthy();
-    const title = screen.getByPlaceholderText('e.g. Fractions — exercises 1–10');
-    expect(title.props.value).toBe('Fresh one');
-    await fireEvent.changeText(title, 'My answer');
+    expect(screen.queryByPlaceholderText('e.g. Fractions — exercises 1–10')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Send to mentor' }));
     expect(store.addHomework).toHaveBeenCalledWith(
-      expect.objectContaining({ courseId: 'A', assignmentId: 'a2', title: 'My answer' }),
+      expect.objectContaining({ courseId: 'A', assignmentId: 'a2', title: 'Fresh one' }),
     );
     expect(router.back).toHaveBeenCalled();
   });

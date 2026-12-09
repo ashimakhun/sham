@@ -169,22 +169,20 @@ describe('Course details', () => {
 // What stays from ARU-6 AC 8-10: homework always has a course, the title is required, and nothing can be sent
 // without a course.
 describe('Add homework', () => {
-  const titleInput = () => screen.getByPlaceholderText('e.g. Fractions — exercises 1–10');
   const asgB = { id: 'asgB', meetingId: 'mB', courseId: 'B', title: 'Cells', description: '', createdById: 'N', createdAt: '2026-10-20T10:00:00.000Z' };
   const s1InBoth = { courseMembers: [member('A', 'S1'), member('B', 'S1')], assignments: [asgB] };
   afterEach(() => {
     params.assignmentId = undefined;
   });
 
+  // ARU-262 AC 5: no Title field, so Send to mentor needs no title (was: disabled until a title was typed).
   it('AC8: the course is shown fixed and "Send to mentor" needs a title', async () => {
     params.assignmentId = 'asgB';
     setStore(fakeStore('S1', s1InBoth));
     await render(<NewHomeworkScreen />);
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(screen.getByText('Biology')).toBeTruthy();
-    await fireEvent.changeText(titleInput(), '   ');
-    expect(button('Send to mentor')).toBeDisabled();
-    await fireEvent.changeText(titleInput(), 'Cells');
+    expect(screen.queryByPlaceholderText('e.g. Fractions — exercises 1–10')).toBeNull();
     expect(button('Send to mentor')).toBeEnabled();
   });
 

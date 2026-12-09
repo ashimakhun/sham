@@ -14,9 +14,8 @@ import { canManageMeetings } from '@/lib/roles';
 import { useStore } from '@/lib/store';
 import { colors, formatDateTime } from '@/lib/theme';
 import { useAction } from '@/lib/useAction';
+import { assignmentTitleFrom } from '@/lib/assignmentTitle';
 import { useNow } from '@/lib/useNow';
-
-const TITLE_MAX = 200;
 
 /** Assign homework to a completed meeting (ARU-32): the course's current owner or the teacher, once per meeting. */
 export default function AssignHomeworkScreen() {
@@ -24,7 +23,6 @@ export default function AssignHomeworkScreen() {
   const { currentUser, getCourse, meetings, assignments, addAssignment } = useStore();
   // One id per form: a retry after a network error cannot assign twice.
   const [id] = useState(newId);
-  const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueAt, setDueAt] = useState<Date>();
   const { busy, error, run } = useAction();
@@ -51,7 +49,9 @@ export default function AssignHomeworkScreen() {
   if (existing) return <EmptyState title={t('meetings.alreadyAssigned')} hint={t('errors.meetingHasHomework')} />;
 
   const dueOk = !dueAt || dueAt.getTime() > now;
-  const titleOk = title.trim().length > 0 && title.trim().length <= TITLE_MAX;
+  // ARU-262: no Title field. The description is the content and is required; the title is its first line.
+  const title = assignmentTitleFrom(description);
+  const titleOk = title.length > 0;
 
   function save() {
     if (saving.current) return;
@@ -79,13 +79,6 @@ export default function AssignHomeworkScreen() {
       <Text style={styles.muted} numberOfLines={2}>
         {course.title} · {formatDateTime(meeting.startsAt)}
       </Text>
-      <Field
-        label={t('meetings.hwTitleLabel')}
-        placeholder={t('meetings.hwTitlePlaceholder')}
-        value={title}
-        onChangeText={setTitle}
-        maxLength={TITLE_MAX}
-      />
       <Field
         label={t('meetings.hwDescriptionLabel')}
         placeholder={t('meetings.hwDescriptionPlaceholder')}

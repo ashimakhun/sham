@@ -15,16 +15,15 @@ import { formatSize, isAllowedPdf, OPEN_FAILED, PDF_RULE, shortFileName } from '
 import { newId } from '@/lib/id';
 import { MAX_HOMEWORK_PHOTOS } from '@/lib/photo';
 import { useStore } from '@/lib/store';
-import { colors, formatDateTime } from '@/lib/theme';
+import { colors } from '@/lib/theme';
 import type { PickedFile } from '@/lib/types';
 import { useAction } from '@/lib/useAction';
 
 /** Send homework for an assignment (ARU-32): opened from a card in New, with the course and assignment fixed. */
 export default function NewHomeworkScreen() {
   const { assignmentId } = useLocalSearchParams<{ assignmentId?: string }>();
-  const { addHomework, currentUser, getUser, getCourse, courseMembers, assignments, meetings } = useStore();
+  const { addHomework, currentUser, getUser, getCourse, courseMembers, assignments } = useStore();
   const assignment = assignments.find((a) => a.id === assignmentId);
-  const [title, setTitle] = useState(assignment?.title ?? '');
   const [description, setDescription] = useState('');
   // ARU-191: up to 10 prepared photos, in the order picked. Each has its own key: the same photo may be picked twice.
   const [photos, setPhotos] = useState<{ key: string; uri: string }[]>([]);
@@ -46,7 +45,6 @@ export default function NewHomeworkScreen() {
   if (!assignment || !course || !isListener) {
     return <EmptyState title={t('homework.noAssignmentTitle')} hint={t('homework.noAssignmentHint')} />;
   }
-  const meeting = meetings.find((m) => m.id === assignment.meetingId);
   // The course owner is its mentor (ARU-14 AC 4 / ARU-9 AC 11).
   const owner = getUser(course.createdById);
 
@@ -129,7 +127,8 @@ export default function NewHomeworkScreen() {
         id,
         courseId: course!.id,
         assignmentId: assignment!.id,
-        title,
+        // ARU-262: no Title field; the homework is named after its assignment.
+        title: assignment!.title,
         description,
         photoUris: pdf ? [] : photos.map((p) => p.uri),
         pdf: pdf ?? undefined,
@@ -154,17 +153,9 @@ export default function NewHomeworkScreen() {
             {assignment.description}
           </Text>
         ) : null}
-        <Text style={styles.muted}>
-          {meeting ? `${t('homework.meetingAt', { date: formatDateTime(meeting.startsAt) })} · ` : ''}
-          {dueText(assignment, lang)}
-        </Text>
+        {/* ARU-262: only the deadline; the meeting time is no longer shown here. */}
+        <Text style={styles.muted}>{dueText(assignment, lang)}</Text>
       </View>
-      <Field
-        label={t('homework.titleLabel')}
-        placeholder={t('homework.titlePlaceholder')}
-        value={title}
-        onChangeText={setTitle}
-      />
       <Field
         label={t('homework.descriptionLabel')}
         placeholder={t('homework.descriptionPlaceholder')}
@@ -273,7 +264,7 @@ export default function NewHomeworkScreen() {
       <Button
         title={busy ? t('homework.sending') : t('homework.sendToMentor')}
         onPress={submit}
-        disabled={!title.trim() || busy || preparing}
+        disabled={busy || preparing}
       />
       <Text style={[styles.muted, { textAlign: 'center' }]}>
         {/* The course owner is its mentor; any mentor or the teacher may check (ARU-14), so no "will check it". */}
