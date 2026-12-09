@@ -1,5 +1,5 @@
 -- ARU-264: the course owner or the teacher adds a meeting that already happened (status 'completed', start at or before
--- now()); it goes straight to the history. Rules under test: supabase/migrations/0098_past_meetings.sql.
+-- now()); it goes straight to the history. Rules under test: supabase/migrations/0099_past_meetings.sql.
 -- Seed: course A owned by mentor M; course B owned by mentor N; teacher T; S1 a student listener of A; M2 a mentor
 -- listener of A.
 select t.seed();

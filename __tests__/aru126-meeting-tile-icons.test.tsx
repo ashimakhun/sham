@@ -127,7 +127,8 @@ describe('notes pencil on the tile (AC 5)', () => {
     const labels = inMeeting('CN')
       .queryAllByRole(/button|link/)
       .map((b) => b.props.accessibilityLabel);
-    expect(labels.slice(0, 2)).toEqual(['Notes', 'Edit notes']);
+    // ARU-265: the ⋯ (Delete meeting) is tested in aru265-delete-meeting.test.tsx.
+    expect(labels.filter((l: string) => !l?.startsWith('More actions for the meeting')).slice(0, 2)).toEqual(['Notes', 'Edit notes']);
     await fireEvent.press(inMeeting('C').getByRole('button', { name: 'Add notes' }));
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/courses/[id]/meetings/[meetingId]/notes',
@@ -168,7 +169,8 @@ describe('MEETING HISTORY (AC 7, AC 8)', () => {
     expect(history.queryByText(/^Homework: /)).toBeNull();
     expect(history.queryByText(/Homework checked by/)).toBeNull();
     expect(history.queryByText(/Undo check/)).toBeNull();
-    expect(history.queryAllByRole(/button|link/).map((b) => b.props.accessibilityLabel)).toEqual([
+    // ARU-265: the ⋯ (Delete meeting) is tested in aru265-delete-meeting.test.tsx.
+    expect(history.queryAllByRole(/button|link/).map((b) => b.props.accessibilityLabel).filter((l: string) => !l?.startsWith('More actions for the meeting'))).toEqual([
       'Notes',
       'Edit notes',
       'Attended 0 of 1',

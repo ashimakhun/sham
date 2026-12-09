@@ -292,6 +292,9 @@ export type Store = {
   setMeetingStatus: (id: string, status: Exclude<MeetingStatus, 'scheduled'>) => Promise<void>;
   /** Course owner or teacher, Scheduled meetings only (ARU-15). A changed start must be in the future. */
   updateMeeting: (id: string, input: MeetingEdit) => Promise<void>;
+  /** ARU-265: course owner or teacher deletes a meeting (any status) with its attendance, notes and homework
+   *  assignment. Refused when listeners have sent homework for it. Already gone counts as done. */
+  deleteMeeting: (id: string) => Promise<void>;
   /** ARU-125 / ARU-142: a current listener, the course's owner or the teacher adds their own notes to a Completed
    *  meeting, or changes them (one entry per meeting). The text is trimmed; blank or over 10,000 characters is
    *  refused. */
@@ -2727,6 +2730,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           new_location: input.location,
         }),
       );
+      await load();
+    },
+    deleteMeeting: async (id) => {
+      requireRole('teacher', 'mentor');
+      const res = await supabase.rpc('delete_meeting', { meeting: id });
+      // AC 7: "Not found": deleted on another device (or by an earlier tap) already.
+      if (res.error?.code !== NOT_FOUND) check(res);
       await load();
     },
     saveMyMeetingNotes: async (meetingId, body, isPublic) => {

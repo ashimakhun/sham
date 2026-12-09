@@ -145,12 +145,13 @@ describe('Who manages meetings', () => {
     expect(inMeeting('F').queryByRole('button', { name: 'Mark completed' })).toBeNull();
     // AC 12: completed and canceled → no status actions. ARU-28 adds "Add notes", ARU-32 "Assign homework" and
     // ARU-60 "Mark homework checked" to completed ones.
-    expect(inMeeting('C').queryAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+    // ARU-265: the owner's / teacher's ⋯ (Delete meeting) is tested in aru265-delete-meeting.test.tsx.
+    expect(inMeeting('C').queryAllByRole('button').map((b) => b.props.accessibilityLabel).filter((l: string) => !l?.startsWith('More actions for the meeting'))).toEqual([
       'Add notes',
       'Assign homework',
       'Mark homework checked',
     ]);
-    expect(inMeeting('X').queryAllByRole('button')).toHaveLength(0);
+    expect(inMeeting('X').queryAllByRole('button').filter((b) => !b.props.accessibilityLabel?.startsWith('More actions for the meeting'))).toHaveLength(0);
   });
 
   it.each(['N', 'S1'] as const)('AC6: %s (mentor not owning it, student listener) has no actions', async (who) => {
