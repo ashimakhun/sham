@@ -154,6 +154,9 @@ export type Store = {
   /** ARU-182: the course owner, or the teacher on any course, changes its description (saved trimmed; '' clears it).
    *  Offline: NETWORK_ERROR, nothing changes. */
   setCourseDescription: (courseId: string, description: string) => Promise<void>;
+  /** ARU-260: the course owner, or the teacher on any course, renames it (saved trimmed; a name is required).
+   *  Offline: NETWORK_ERROR, nothing changes. */
+  setCourseTitle: (courseId: string, title: string) => Promise<void>;
   /** ARU-197: the course owner, or the teacher on any course, marks it Completed; its Scheduled meetings are canceled
    *  in the same step. Completing a completed course changes nothing. Offline: COURSE_SAVE_FAILED, nothing changes. */
   completeCourse: (courseId: string) => Promise<void>;
@@ -2516,6 +2519,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       requireRole('teacher', 'mentor');
       const res = await Promise.resolve(
         supabase.rpc('set_course_description', { course: courseId, description: description.trim() }),
+      ).catch(() => null);
+      if (!res) throw new Error(NETWORK_ERROR);
+      if (res.error) {
+        // No answer from the server (offline): supabase-js reports a fetch error without a code.
+        if (!res.error.hint && !res.error.code) throw new Error(NETWORK_ERROR);
+        throw new Error(dbErrorMessage(res.error));
+      }
+      await load();
+    },
+    setCourseTitle: async (courseId, title) => {
+      requireRole('teacher', 'mentor');
+      const res = await Promise.resolve(
+        supabase.rpc('set_course_title', { course: courseId, title: title.trim() }),
       ).catch(() => null);
       if (!res) throw new Error(NETWORK_ERROR);
       if (res.error) {
