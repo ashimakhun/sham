@@ -51,6 +51,7 @@ export default function HomeworkDetailScreen() {
   // ARU-184: the "Assignment: …" row is left out when it would just repeat the heading (trimmed, ignoring case).
   const showAssignmentTitle =
     !!assignment && assignment.title.trim().toLowerCase() !== item.title.trim().toLowerCase();
+  const assignmentDescription = assignment?.description.trim() ? assignment.description : '';
   // ARU-191 AC 6 / AC 8: every photo in order (a homework sent before ARU-191 has one).
   const photos = homeworkPhotos(item);
 
@@ -61,7 +62,7 @@ export default function HomeworkDetailScreen() {
           <StatusBadge status={item.status} />
           <Text style={styles.h1}>{item.title}</Text>
           <Text style={[styles.label, { color: colors.primary }]}>{getCourse(item.courseId)?.title ?? t('homework.noCourse')}</Text>
-          {assignment && (showAssignmentTitle || meeting || assignment.dueAt) ? (
+          {assignment && (showAssignmentTitle || meeting || assignment.dueAt || assignmentDescription) ? (
             // ARU-117: one row each, so a long title wraps on its own and never splits the meeting date.
             <View testID="homework-assignment">
               {showAssignmentTitle ? (
@@ -75,6 +76,12 @@ export default function HomeworkDetailScreen() {
               {assignment.dueAt ? (
                 <Text style={styles.muted} testID="homework-assignment-due">
                   {dueText(assignment, lang)}
+                </Text>
+              ) : null}
+              {/* ARU-259: the assignment's full description, so the task stays readable after sending. */}
+              {assignmentDescription ? (
+                <Text style={styles.muted} testID="homework-assignment-description" selectable>
+                  {assignmentDescription}
                 </Text>
               ) : null}
             </View>

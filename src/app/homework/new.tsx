@@ -148,6 +148,12 @@ export default function NewHomeworkScreen() {
       <View style={{ gap: 6 }}>
         <Text style={styles.label}>{t('homework.assignmentLabel')}</Text>
         <Text style={styles.body}>{assignment.title}</Text>
+        {/* ARU-259: the assignment's full description, so the listener can read the whole task. */}
+        {assignment.description.trim() ? (
+          <Text testID="assignment-description" style={styles.body} selectable>
+            {assignment.description}
+          </Text>
+        ) : null}
         <Text style={styles.muted}>
           {meeting ? `${t('homework.meetingAt', { date: formatDateTime(meeting.startsAt) })} · ` : ''}
           {dueText(assignment, lang)}
