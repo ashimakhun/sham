@@ -264,6 +264,7 @@ describe('AC8/AC9: who sees the check actions; the rest is unchanged', () => {
     const labels = history()
       .queryAllByRole(/button|link/)
       .map((b) => b.props.accessibilityLabel);
-    expect(labels).toEqual(['Notes', 'Edit notes', 'Assign homework', 'Attended 0 of 2']); // ARU-126: no Undo check
+    // ARU-265: the ⋯ (Delete meeting) is tested in aru265-delete-meeting.test.tsx.
+    expect(labels.filter((l: string) => !l?.startsWith('More actions for the meeting'))).toEqual(['Notes', 'Edit notes', 'Assign homework', 'Attended 0 of 2']); // ARU-126: no Undo check
   });
 });
