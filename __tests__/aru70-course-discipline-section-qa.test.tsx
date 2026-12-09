@@ -24,6 +24,8 @@ const math = d('DM', 'Math');
 const art = d('DA', 'Art');
 const A: Course = { ...courseA, disciplineId: 'DM' }; // owned by mentor M
 const radios = () => screen.queryAllByRole('radio').map((r) => r.props.accessibilityLabel);
+// ARU-266: a pick only selects; the one Save at the bottom of Edit course saves it.
+const pressSave = () => fireEvent.press(screen.getByTestId('edit-course-save'));
 
 let now = 0;
 beforeEach(() => {
@@ -38,10 +40,12 @@ it('AC 2: the teacher clears a mentor\'s course to "No discipline" (null) from E
   setStore(store);
   await render(<EditCourseScreen />);
   await fireEvent.press(screen.getByRole('radio', { name: 'No discipline' }));
+  await pressSave();
   await waitFor(() => expect(store.setCourseDiscipline).toHaveBeenCalledWith('A', null));
 });
 
-it('AC 7: a failed save shows the error and keeps the old value checked; a later successful pick clears it', async () => {
+// ARU-266 AC 7: a failed save keeps my pick checked (was: the old value); a later successful Save clears the error.
+it('AC 7: a failed save shows the error and keeps my pick checked; a later successful save clears it', async () => {
   let fail = true;
   const setCourseDiscipline = jest.fn(async () => {
     if (fail) throw new Error('Network request failed');
@@ -49,10 +53,11 @@ it('AC 7: a failed save shows the error and keeps the old value checked; a later
   setStore(fakeStore('T', { courses: [A], disciplines: [art, math], setCourseDiscipline }));
   await render(<EditCourseScreen />);
   await fireEvent.press(screen.getByRole('radio', { name: 'Art' }));
+  await pressSave();
   expect(await screen.findByText('Network request failed')).toBeTruthy();
-  expect(screen.getByRole('radio', { name: 'Math', checked: true })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Art', checked: true })).toBeTruthy();
   fail = false;
-  await fireEvent.press(screen.getByRole('radio', { name: 'Art' }));
+  await pressSave();
   await waitFor(() => expect(screen.queryByText('Network request failed')).toBeNull());
 });
 
@@ -66,6 +71,7 @@ it('edge: a discipline created while Edit course is open appears in the list and
   await view.rerender(<EditCourseScreen />);
   expect(radios()).toEqual(['No discipline', 'Art', 'Math']);
   await fireEvent.press(screen.getByRole('radio', { name: 'Art' }));
+  await pressSave();
   await waitFor(() => expect(next.setCourseDiscipline).toHaveBeenCalledWith('A', 'DA'));
 });
 

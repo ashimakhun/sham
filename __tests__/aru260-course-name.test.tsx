@@ -20,7 +20,8 @@ const forRole = (who: 'T' | 'M' | 'N' | 'S1', over = {}) =>
   fakeStore(who, { courses: [A], courseMembers: [member('A', 'S1')], ...over });
 
 const field = () => screen.getByTestId('edit-course-title');
-const saveButton = () => screen.getByRole('button', { name: 'Save name' });
+// ARU-266: the Name section has no Save of its own; the one Save at the bottom of Edit course saves it.
+const saveButton = () => screen.getByTestId('edit-course-save');
 const isDisabled = (el: ReturnType<typeof saveButton>) => !!el.props.accessibilityState?.disabled;
 
 beforeEach(() => {
@@ -29,14 +30,15 @@ beforeEach(() => {
 });
 
 describe('AC 1 / AC 2: who sees the Name section', () => {
-  it.each(['T', 'M'] as const)('%s sees the Name field with the current name and its own Save', async (who) => {
+  it.each(['T', 'M'] as const)('%s sees the Name field with the current name and the one Save (ARU-266)', async (who) => {
     setStore(forRole(who));
     await render(<EditCourseScreen />);
     expect(screen.getByText('Name')).toBeTruthy();
     expect(field().props.value).toBe('Algebra');
     expect(saveButton()).toBeTruthy();
-    // The Description section keeps its own Save.
-    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    // ARU-266 AC 1: one Save for the whole screen, no "Save name".
+    expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull();
   });
 
   it('the Name section comes first, before Description', async () => {
