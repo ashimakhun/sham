@@ -136,9 +136,10 @@ describe('AC1/AC2: Assign homework screen', () => {
     return store;
   };
 
+  // ARU-262 AC 2: the description is now required (was: a whitespace-only title).
   it('a whitespace-only title keeps Save disabled', async () => {
     await open();
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Exercises 1–10'), '    ');
+    await fireEvent.changeText(screen.getByPlaceholderText('What should listeners do?'), '  \n  ');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
@@ -146,7 +147,7 @@ describe('AC1/AC2: Assign homework screen', () => {
     let finish!: () => void;
     const addAssignment = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     await open({ addAssignment });
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Exercises 1–10'), 'Exercises');
+    await fireEvent.changeText(screen.getByPlaceholderText('What should listeners do?'), 'Exercises');
     // Not awaited: the save stays pending until finish() is called.
     void fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     const saving = await screen.findByRole('button', { name: 'Saving…' });

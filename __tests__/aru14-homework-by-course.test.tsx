@@ -17,7 +17,6 @@ jest.mock('@/lib/store', () => require('./helpers/mocks').store);
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
-const titleInput = () => screen.getByPlaceholderText('e.g. Fractions — exercises 1–10');
 
 // TEST DESIGN: M owns A, N owns B and is a listener of A; S1 is a listener of A only here.
 const members = [member('A', 'S1'), member('A', 'N')];
@@ -61,11 +60,10 @@ describe('Add homework', () => {
     const store = fakeStore('N', { courseMembers: members, assignments: [asgA] });
     setStore(store);
     await render(<NewHomeworkScreen />);
-    await fireEvent.changeText(titleInput(), 'Mentor homework');
     await fireEvent.press(button('Send to mentor'));
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     expect(store.addHomework).toHaveBeenCalledWith(
-      expect.objectContaining({ courseId: 'A', assignmentId: 'asgA', title: 'Mentor homework' }),
+      expect.objectContaining({ courseId: 'A', assignmentId: 'asgA', title: 'Exercises 1-10' }),
     );
   });
 
