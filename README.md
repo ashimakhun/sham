@@ -494,6 +494,12 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    the **`new-material-notifications`** Edge Function, which picks the no-title push texts for such a post:
    `supabase functions deploy new-material-notifications --no-verify-jwt`. Run the migration first or together with
    the app update; the function can be redeployed before or after it).
+   After `0096` (ARU-256) run `0097_course_title.sql` (ARU-260: adds `set_course_title(course, title)`, a security
+   definer function the course owner, or the teacher on any course in their workspace, uses to rename a course on
+   Edit course. The name is stored trimmed and is required (`sham:course_title_required`); anyone else is refused
+   (`sham:course_title_owner_only`) and a hidden or unknown course is "Course not found". An unchanged name writes
+   nothing. No table, column, policy or grant on a table changes; deletes nothing; no Edge Function needs
+   redeploying, since they read the current title).
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
    so with it on, new accounts could never be confirmed.

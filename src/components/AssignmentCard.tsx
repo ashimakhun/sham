@@ -65,8 +65,16 @@ export function AssignmentCard({ item, now }: { item: HomeworkAssignment; now: n
   const highlight = needsAttention(item, now);
   // One flag drives both the border and the testID: "due-today" for today's cards, "overdue" for earlier days.
   const testID = highlight ? `assignment-${dueToday ? 'due-today' : 'overdue'}-${item.id}` : undefined;
+  // ARU-259: tapping the card opens the assignment, where its full description is shown; ADD HOMEWORK opens the same.
+  const open = () => router.push({ pathname: '/homework/new', params: { assignmentId: item.id } });
   return (
-    <Card testID={testID} style={highlight ? attentionBorder : undefined}>
+    // accessible={false}: the card holds its own button, so it is no button role or Tab stop (ARU-204, ARU-205);
+    // screen reader and keyboard users reach the same screen through ADD HOMEWORK.
+    <Card
+      testID={testID ?? `assignment-${item.id}`}
+      onPress={open}
+      accessible={false}
+      style={highlight ? attentionBorder : undefined}>
       <View style={[styles.row, { alignItems: 'flex-start' }]}>
         <Text style={[styles.title, { flex: 1 }]} numberOfLines={2}>
           {item.title}
@@ -85,11 +93,7 @@ export function AssignmentCard({ item, now }: { item: HomeworkAssignment; now: n
         </Text>
       ) : null}
       <Text style={styles.muted}>{dueText(item, lang)}</Text>
-      <Button
-        title={t('homework.addButton')}
-        variant="secondary"
-        onPress={() => router.push({ pathname: '/homework/new', params: { assignmentId: item.id } })}
-      />
+      <Button title={t('homework.addButton')} variant="secondary" onPress={open} />
     </Card>
   );
 }
