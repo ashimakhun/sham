@@ -60,8 +60,8 @@ select t.throws($$insert into course_meetings (course_id, starts_at, created_by)
   ('00000000-0000-0000-0000-0000000000d1', now() + interval '1 day', '00000000-0000-0000-0000-0000000000a1')$$, '42501',
   'AC6 the owner cannot schedule as someone else');
 select t.throws($$insert into course_meetings (course_id, starts_at, status, created_by) values
-  ('00000000-0000-0000-0000-0000000000d1', now() + interval '1 day', 'completed', '00000000-0000-0000-0000-0000000000b1')$$, '42501',
-  'AC7 a new meeting must be Scheduled');
+  ('00000000-0000-0000-0000-0000000000d1', now() + interval '1 day', 'completed', '00000000-0000-0000-0000-0000000000b1')$$, '23514',
+  'AC7 a new future meeting must be Scheduled (ARU-264: only a past one may be added as Completed, sham:past_meeting_in_future)');
 select t.throws($$insert into course_meetings (course_id, starts_at, created_by, status_changed_by, status_changed_at) values
   ('00000000-0000-0000-0000-0000000000d1', now() + interval '1 day', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b1', now())$$, '42501',
   'AC7 a new meeting has no status change yet');
