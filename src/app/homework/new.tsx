@@ -14,6 +14,7 @@ import { PHOTO_PREPARE_ERROR, preparePhoto } from '@/lib/compressPhoto';
 import { formatSize, isAllowedPdf, OPEN_FAILED, PDF_RULE, shortFileName } from '@/lib/files';
 import { newId } from '@/lib/id';
 import { MAX_HOMEWORK_PHOTOS } from '@/lib/photo';
+import { canScan, scanToPdf } from '@/lib/scanDocument';
 import { useStore } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import type { PickedFile } from '@/lib/types';
@@ -34,6 +35,8 @@ export default function NewHomeworkScreen() {
   // ARU-192: one PDF instead of photos (never both), and the picker's own error.
   const [pdf, setPdf] = useState<PickedFile | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  // ARU-269: the scanned pages are being made into a PDF.
+  const [scanning, setScanning] = useState(false);
   // One id per form: a retry after a network error cannot save the homework twice.
   const [id] = useState(newId);
   const { busy, error, run } = useAction();
@@ -114,6 +117,21 @@ export default function NewHomeworkScreen() {
       return;
     }
     setPdf(file);
+  }
+
+  // ARU-269: scan paper pages into one PDF, attached as a picked PDF would be (AC 3). A new scan replaces the attached
+  // PDF (AC 5); closing the scanner keeps it (AC 6); a refused scan leaves the form as it was (AC 7–9).
+  async function scanPdf() {
+    if (photos.length) return;
+    setPdfError(null);
+    try {
+      const file = await scanToPdf(() => setScanning(true));
+      if (file) setPdf(file);
+    } catch (e) {
+      setPdfError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setScanning(false);
+    }
   }
 
   function removePhoto(key: string) {
@@ -211,7 +229,7 @@ export default function NewHomeworkScreen() {
           }
           variant="secondary"
           onPress={pickPhotos}
-          disabled={preparing || busy || free <= 0 || !!pdf}
+          disabled={preparing || scanning || busy || free <= 0 || !!pdf}
         />
         {/* ARU-192 AC 4: photos or a PDF. */}
         {pdf ? <Text style={styles.muted}>{t('homework.photosNeedNoPdf')}</Text> : null}
@@ -251,11 +269,20 @@ export default function NewHomeworkScreen() {
             </Pressable>
           </View>
         ) : null}
+        {/* ARU-269 AC 1, AC 10: between the photo and PDF buttons, on the phone apps only. */}
+        {canScan() ? (
+          <Button
+            title={scanning ? t('homework.photosPreparing') : t('homework.scanDocument')}
+            variant="secondary"
+            onPress={scanPdf}
+            disabled={preparing || scanning || busy || photos.length > 0}
+          />
+        ) : null}
         <Button
           title={pdf ? t('homework.changePdf') : t('homework.attachPdf')}
           variant="secondary"
           onPress={pickPdf}
-          disabled={preparing || busy || photos.length > 0}
+          disabled={preparing || scanning || busy || photos.length > 0}
         />
         {photos.length > 0 ? <Text style={styles.muted}>{t('homework.pdfNeedsNoPhotos')}</Text> : null}
         <ErrorText error={pdfError} />
@@ -264,7 +291,7 @@ export default function NewHomeworkScreen() {
       <Button
         title={busy ? t('homework.sending') : t('homework.sendToMentor')}
         onPress={submit}
-        disabled={busy || preparing}
+        disabled={busy || preparing || scanning}
       />
       <Text style={[styles.muted, { textAlign: 'center' }]}>
         {/* The course owner is its mentor; any mentor or the teacher may check (ARU-14), so no "will check it". */}

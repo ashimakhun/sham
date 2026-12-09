@@ -1,5 +1,6 @@
 {
   "ios": {
-    "NSPhotoLibraryUsageDescription": "Sham использует ваши фото, чтобы вы могли прикрепить снимки домашнего задания."
+    "NSPhotoLibraryUsageDescription": "Sham использует ваши фото, чтобы вы могли прикрепить снимки домашнего задания.",
+    "NSCameraUsageDescription": "Sham использует камеру, чтобы вы могли отсканировать бумажное домашнее задание в PDF."
   }
 }

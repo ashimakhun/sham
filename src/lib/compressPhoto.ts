@@ -17,7 +17,8 @@ export function resizeFor(width: number, height: number): { width: number } | { 
   return width >= height ? { width: PHOTO_MAX_SIDE } : { height: PHOTO_MAX_SIDE };
 }
 
-export type PreparedPhoto = { uri: string; width: number; height: number; size: number };
+/** ARU-269: `base64` is the saved JPEG, so a scanned page can go into the PDF without reading the file again. */
+export type PreparedPhoto = { uri: string; width: number; height: number; size: number; base64: string };
 
 /**
  * Loads the picked photo (any format the platform reads: JPEG, PNG, HEIC on iOS, a blob/data URL on web), applies
@@ -35,7 +36,7 @@ export async function preparePhoto(uri: string): Promise<PreparedPhoto> {
     const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: PHOTO_QUALITY, base64: true });
     const size = base64Bytes(saved.base64 ?? '');
     if (!size) throw new Error('empty photo');
-    return { uri: saved.uri, width: saved.width, height: saved.height, size };
+    return { uri: saved.uri, width: saved.width, height: saved.height, size, base64: saved.base64 ?? '' };
   } catch {
     throw new Error(PHOTO_PREPARE_ERROR);
   }
