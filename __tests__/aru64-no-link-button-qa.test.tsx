@@ -9,10 +9,13 @@ import { Dimensions, Linking, StyleSheet } from 'react-native';
 import MeetingNotesScreen from '@/app/courses/[id]/meetings/[meetingId]/notes';
 import MaterialDetailScreen from '@/app/materials/[id]';
 import NewMaterialScreen from '@/app/materials/new';
+import { font } from '@/lib/fonts';
+import { colors } from '@/lib/theme';
 import type { Material, Meeting } from '@/lib/types';
 
 import { fakeStore, member } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
+import { fieldText, pieceFont, pieceStyle } from './helpers/richField';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -87,18 +90,22 @@ describe('AC 1 / AC 5: Share material', () => {
 });
 
 describe('AC 2 / AC 5: meeting notes', () => {
-  it.each(['M', 'T'] as const)('%s editing notes with a saved link: four tools, raw markup, and Save keeps it', async (who) => {
+  // ARU-250 AC 8: the field shows the link text (underlined), not the raw markup; Save still keeps the link.
+  it.each(['M', 'T'] as const)('%s editing notes with a saved link: four tools, the link text, and Save keeps it', async (who) => {
     Object.assign(params, { id: 'A', meetingId: 'C', edit: '1' });
     const store = fakeStore(who, { courseMembers: [member('A', 'S1')], meetings: [done], meetingListenerNotes: [linkedNote(who)] });
     setStore(store);
     await render(<MeetingNotesScreen />);
     expect(toolbar()).toEqual(FOUR);
     const field = screen.getByLabelText('Notes');
-    expect(field.props.value).toBe(LINKED);
+    const shownText = 'Read docs first';
+    expect(fieldText(field)).toBe(shownText);
+    expect(pieceStyle(field, 'docs')).toMatchObject({ color: colors.primary, textDecorationLine: 'underline' });
     // Bold "first" (the last word), away from the link.
-    await fireEvent(field, 'selectionChange', { nativeEvent: { selection: { start: LINKED.length - 5, end: LINKED.length } } });
+    await fireEvent(field, 'selectionChange', { nativeEvent: { selection: { start: shownText.length - 5, end: shownText.length } } });
     await fireEvent.press(screen.getByRole('button', { name: 'Bold' }));
-    expect(screen.getByLabelText('Notes').props.value).toBe('Read [docs](https://x.io) **first**');
+    expect(fieldText(screen.getByLabelText('Notes'))).toBe(shownText);
+    expect(pieceFont(screen.getByLabelText('Notes'), 'first')).toBe(font(600).fontFamily);
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(store.saveMyMeetingNotes).toHaveBeenCalledWith('C', 'Read [docs](https://x.io) **first**', true));
   });

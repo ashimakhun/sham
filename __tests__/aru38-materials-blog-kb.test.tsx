@@ -118,7 +118,10 @@ describe('Share material with the Markdown editor (AC 5–6)', () => {
     expect(screen.queryByRole('button', { name: 'Link' })).toBeNull();
     expect(screen.getByText('Content')).toBeTruthy();
     await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), 'Lesson');
-    await fireEvent.changeText(screen.getByLabelText('Content'), '**Read** chapter 2');
+    // ARU-250 AC 1 / AC 6: bold comes from the toolbar (typed `**` stays literal); the Markdown is still sent.
+    await fireEvent.changeText(screen.getByLabelText('Content'), 'Read chapter 2');
+    await fireEvent(screen.getByLabelText('Content'), 'selectionChange', { nativeEvent: { selection: { start: 0, end: 4 } } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Bold' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     expect(store.addMaterial).toHaveBeenCalledWith({ title: 'Lesson', body: '**Read** chapter 2', link: '' });
   });

@@ -11,6 +11,7 @@ import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { type CountBy, fitEdit, visibleLength } from '@/lib/markdown';
 
 import { courseA, fakeStore } from './helpers/fakeStore';
+import { fieldText } from './helpers/richField';
 import { params, setStore } from './helpers/mocks';
 import { seeded } from './helpers/seeded';
 
@@ -300,30 +301,32 @@ describe.each(['Intl.Segmenter', 'the fallback without Intl.Segmenter'])('counti
     const field = () => screen.getByTestId('editor');
     const cursorAt = (at: number) => fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start: at, end: at } } });
 
+    // ARU-250: Bold or Italic with no selection no longer writes an empty pair of marks (it turns the format on for
+    // what is typed next), so where the toolbar acts is checked through its state (AC 4): the cursor is put back
+    // inside a bold word, and the refused text would have left it in plain text.
+    const boldOn = () => screen.getByRole('button', { name: 'Bold' }).props.accessibilityState?.selected;
+
     it('the toolbar acts where the cursor was put back, not where the refused text left it', async () => {
-      await render(<Editor start="abcdefghijkl" countBy="visible" />);
-      await cursorAt(4);
-      await fireEvent.changeText(field(), 'abcdXXXefghijkl');
-      expect(field().props.value).toBe('abcdefghijkl');
-      expect(field().props.selection).toEqual({ start: 4, end: 4 });
-      // The field reports the cursor behind the refused text once; that report is not where the cursor is.
-      await cursorAt(7);
-      // Room is made at the end (the cursor report that comes with it is left out here on purpose).
-      await fireEvent.changeText(field(), 'abcdefgh');
-      await fireEvent.press(screen.getByRole('button', { name: 'Italic' }));
-      expect(field().props.value).toBe('abcd**efgh');
-      expect(field().props.selection).toEqual({ start: 5, end: 5 });
+      await render(<Editor start="ab**cd**efgh" countBy="visible" />);
+      expect(fieldText(field())).toBe('abcdefgh');
+      await cursorAt(3);
+      expect(boldOn()).toBe(true);
+      await fireEvent.changeText(field(), 'abcXXXdefgh');
+      expect(fieldText(field())).toBe('abcdefgh');
+      expect(field().props.selection).toEqual({ start: 3, end: 3 });
+      // The field reports the cursor behind the refused text once (in the plain "efgh"); that report is not where the
+      // cursor is.
+      await cursorAt(6);
+      expect(boldOn()).toBe(true);
     });
 
     it('a real move of the cursor after a refused edit is followed', async () => {
-      await render(<Editor start="abcdefghijkl" countBy="visible" />);
-      await cursorAt(4);
-      await fireEvent.changeText(field(), 'abcdXefghijkl');
-      await cursorAt(2); // the user taps somewhere else
+      await render(<Editor start="ab**cd**efgh" countBy="visible" />);
+      await cursorAt(3);
+      await fireEvent.changeText(field(), 'abcXdefgh');
+      await cursorAt(7); // the user taps somewhere else
       expect(field().props.selection).toBeUndefined();
-      await fireEvent.changeText(field(), 'abcdefgh');
-      await fireEvent.press(screen.getByRole('button', { name: 'Italic' }));
-      expect(field().props.value).toBe('ab**cdefgh');
+      expect(boldOn()).toBe(false);
     });
   });
 

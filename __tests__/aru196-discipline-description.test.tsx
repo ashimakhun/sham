@@ -12,11 +12,13 @@ import NewDisciplineScreen from '@/app/disciplines/new';
 import { DisciplineCard } from '@/components/Disciplines';
 import { LanguageProvider } from '@/i18n/LanguageProvider';
 import { DISCIPLINE_DESCRIPTION_MAX } from '@/lib/disciplines';
+import { font } from '@/lib/fonts';
 import { COURSE_DESCRIPTION_MAX } from '@/lib/markdown';
 import type { CourseFeedback, Discipline } from '@/lib/types';
 
 import { courseA, fakeStore, users } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
+import { fieldText, GAP, pieceFont } from './helpers/richField';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
@@ -127,7 +129,8 @@ describe('AC 1: New discipline', () => {
     await fireEvent.changeText(field(), 'Scales');
     await fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start: 0, end: 0 } } });
     await fireEvent.press(tool('Bulleted list'));
-    expect(field().props.value).toBe('- Scales');
+    // ARU-250 AC 2: the field shows a bullet, with no `- ` typed into the text; the created description has it.
+    expect(fieldText(field())).toBe(`•${GAP}Scales`);
     await fireEvent.press(create());
     await waitFor(() =>
       expect(s.addDiscipline).toHaveBeenCalledWith({ id: expect.any(String), name: 'Music', hidden: false, description: '- Scales' }),
@@ -216,7 +219,9 @@ describe('AC 2 / AC 5: the teacher changes it on the discipline page', () => {
     await fireEvent.changeText(field(), 'Numbers');
     await fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start: 0, end: 7 } } });
     await fireEvent.press(tool('Bold'));
-    expect(field().props.value).toBe('**Numbers**');
+    // ARU-250 AC 1: the field shows the word bold with no asterisks; Save stores the marks.
+    expect(fieldText(field())).toBe('Numbers');
+    expect(pieceFont(field(), 'Numbers')).toBe(font(600).fontFamily);
     expect(isDisabled(save())).toBe(false);
     await fireEvent.press(save());
     await waitFor(() => expect(s.setDisciplineDescription).toHaveBeenCalledWith('D1', '**Numbers**'));

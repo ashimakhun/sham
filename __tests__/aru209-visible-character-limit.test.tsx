@@ -9,10 +9,12 @@ import EditCourseScreen from '@/app/courses/[id]/edit';
 import NewCourseScreen from '@/app/courses/new';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { I18nContext, make } from '@/i18n/context';
+import { font } from '@/lib/fonts';
 import { cutToLimit, visibleLength } from '@/lib/markdown';
 import { colors } from '@/lib/theme';
 
 import { courseA, fakeStore } from './helpers/fakeStore';
+import { fieldText, pieceFont } from './helpers/richField';
 import { params, setStore } from './helpers/mocks';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
@@ -213,15 +215,20 @@ describe.each(['Intl.Segmenter', 'the fallback without Intl.Segmenter'])('counti
       await fireEvent.changeText(field(), at9996);
       await fireEvent(field(), 'selectionChange', select);
       await fireEvent.press(screen.getByRole('button', { name: 'Bold' }));
-      expect(field().props.value).toBe('**word**' + SMILE.repeat(9_992));
+      // ARU-250: the field shows "word" bold with no marks; the saved text is "**word**" + 9,992 emoji = 10,000.
+      expect(fieldText(field())).toBe(at9996);
+      expect(pieceFont(field(), 'word')).toBe(font(600).fontFamily);
       expect(screen.getByText('10,000 / 10,000')).toBeTruthy();
       expect(screen.queryByText(TOO_LONG)).toBeNull();
 
+      // A fresh form (the field now shows bold, so typing into it would keep the bold).
+      await open();
       const at9997 = 'word' + SMILE.repeat(9_993);
       await fireEvent.changeText(field(), at9997);
       await fireEvent(field(), 'selectionChange', select);
       await fireEvent.press(screen.getByRole('button', { name: 'Bold' }));
       expect(field().props.value).toBe(at9997);
+      expect(pieceFont(field(), 'word')).toBeUndefined();
       expect(screen.getByText(TOO_LONG)).toBeTruthy();
     });
 

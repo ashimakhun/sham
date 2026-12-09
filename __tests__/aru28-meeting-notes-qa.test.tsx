@@ -8,11 +8,13 @@ import { Alert } from 'react-native';
 
 import CourseDetailScreen from '@/app/courses/[id]';
 import MeetingNotesScreen from '@/app/courses/[id]/meetings/[meetingId]/notes';
+import { font } from '@/lib/fonts';
 import { insertLink, notesCounter } from '@/lib/markdown';
 import type { Meeting, MeetingListenerNote } from '@/lib/types';
 
 import { courseA, fakeStore, member } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
+import { fieldText, GAP, pieceFont } from './helpers/richField';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -74,27 +76,38 @@ describe('AC1: Upcoming and History while the screen is open', () => {
 describe('AC4: toolbar toggles off', () => {
   beforeEach(() => Object.assign(params, { meetingId: 'C', edit: '1' }));
 
+  // ARU-250 AC 1: the field shows italic with no `_`; the Markdown is checked in what Save stores.
   it('Italic on a selected word wraps it; tapping Italic again removes it', async () => {
-    setStore(fakeStore('M', { courseMembers: members, meetings: [C] }));
+    const store = fakeStore('M', { courseMembers: members, meetings: [C] });
+    setStore(store);
     await render(<MeetingNotesScreen />);
     await fireEvent.changeText(notes(), 'read chapter one');
     await select(5, 12);
     await tool('Italic');
-    expect(notes().props.value).toBe('read _chapter_ one');
+    expect(fieldText(notes())).toBe('read chapter one');
+    expect(pieceFont(notes(), 'chapter')).toBe(font(300, true).fontFamily);
     // The formatted text stays selected, so the second tap toggles it back.
     await tool('Italic');
     expect(notes().props.value).toBe('read chapter one');
+    await tool('Italic');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(store.saveMyMeetingNotes).toHaveBeenCalledWith('C', 'read _chapter_ one', expect.any(Boolean));
   });
 
   it('Numbered list numbers every selected line and a second tap removes the numbers', async () => {
-    setStore(fakeStore('M', { courseMembers: members, meetings: [C] }));
+    const store = fakeStore('M', { courseMembers: members, meetings: [C] });
+    setStore(store);
     await render(<MeetingNotesScreen />);
     await fireEvent.changeText(notes(), 'intro\nloops\nrecap');
     await select(0, 17);
     await tool('Numbered list');
-    expect(notes().props.value).toBe('1. intro\n2. loops\n3. recap');
+    // ARU-250 AC 2: the field shows the numbers, with no digits typed into the text.
+    expect(fieldText(notes())).toBe(`1.${GAP}intro\n2.${GAP}loops\n3.${GAP}recap`);
     await tool('Numbered list');
     expect(notes().props.value).toBe('intro\nloops\nrecap');
+    await tool('Numbered list');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(store.saveMyMeetingNotes).toHaveBeenCalledWith('C', '1. intro\n2. loops\n3. recap', expect.any(Boolean));
   });
 
   it('a toolbar edit that would pass 10,000 characters is refused and the text is unchanged', async () => {

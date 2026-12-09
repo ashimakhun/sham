@@ -218,6 +218,8 @@ export type Edit = { text: string; selection: Selection };
 const BULLET = /^(\s*)[-*•] (.*)$/;
 const NUMBER = /^(\s*)(\d{1,4})[.)] (.*)$/;
 const LIST_PREFIX = /^\s*(?:[-*•]|\d{1,4}[.)]) /;
+/** ARU-250: the list rules of the parser, for the editor that reads and writes this Markdown. */
+export const LIST_RULES = { bullet: BULLET, number: NUMBER, prefix: LIST_PREFIX } as const;
 
 // ARU-251: a backslash escape. `\*` and `\_` anywhere in a line are a plain "*" / "_", never a mark; `\\` right before
 // "*" or "_" is a plain "\" and the mark after it is read as usual (a run of backslashes before a mark is read left to
@@ -513,8 +515,16 @@ function parseLine(line: string): Inline[] {
  * (`SHOWN_BOLD`, `SHOWN_ITALIC`) and its link. The toolbar edits are checked against this.
  */
 export function showLine(text: string): Shown {
+  return showText(text, false);
+}
+
+/**
+ * ARU-250: as `showLine`, for a list item's text (`lineStart` false) or a whole paragraph line (`lineStart` true: an
+ * escaped list start, `\- ` or `1\. `, shows without its backslash).
+ */
+export function showText(text: string, lineStart: boolean): Shown {
   const shown: Shown = { chars: [], at: [], formats: [], links: [], spans: [] };
-  parseAt(text, escapeScan(text, false), 0, 0, shown);
+  parseAt(text, escapeScan(text, lineStart), 0, 0, shown);
   return shown;
 }
 

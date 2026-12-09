@@ -7,9 +7,11 @@ import { useState } from 'react';
 import { CourseCard } from '@/components/CourseCard';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { MarkdownText } from '@/components/MarkdownText';
+import { font } from '@/lib/fonts';
 import { type Inline, markdownToPlainText, parseInline, toggleWrap } from '@/lib/markdown';
 
 import { courseA, fakeStore } from './helpers/fakeStore';
+import { fieldText, pieceFont } from './helpers/richField';
 import { setStore } from './helpers/mocks';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
@@ -158,8 +160,11 @@ describe('the Italic button always gives visible italic', () => {
     expect(press('a ****', 4, 4).text).toBe('a **__**');
   });
 
+  // ARU-250: the field shows the words with no marks; the Markdown it writes is checked through `saved`.
+  let saved: string;
   function Editor({ start }: { start: string }) {
     const [value, setValue] = useState(start);
+    saved = value;
     return <MarkdownEditor value={value} onChange={setValue} testID="editor" />;
   }
 
@@ -169,11 +174,13 @@ describe('the Italic button always gives visible italic', () => {
     // "believ" inside "unbelievable"
     await fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start: 5, end: 11 } } });
     await fireEvent.press(screen.getByRole('button', { name: 'Italic' }));
-    expect(field().props.value).toBe('An un*believ*able day');
-    expect(field().props.value).not.toContain('_');
-    expect(italics(parseInline(field().props.value))).toEqual(['believ']);
+    expect(saved).not.toContain('_');
+    expect(markdownToPlainText(saved)).toBe('An unbelievable day');
+    expect(italics(parseInline(saved))).toEqual(['believ']);
+    expect(fieldText(field())).toBe('An unbelievable day');
+    expect(pieceFont(field(), 'believ')).toBe(font(300, true).fontFamily);
     await fireEvent.press(screen.getByRole('button', { name: 'Italic' }));
-    expect(field().props.value).toBe('An unbelievable day');
+    expect(saved).toBe('An unbelievable day');
   });
 });
 

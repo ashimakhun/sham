@@ -6,10 +6,22 @@ import { Linking } from 'react-native';
 
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { MarkdownText } from '@/components/MarkdownText';
+import { font } from '@/lib/fonts';
+import { colors } from '@/lib/theme';
 
-function Harness({ initial = '' }: { initial?: string }) {
+import { fieldText, pieceFont, pieceStyle } from './helpers/richField';
+
+function Harness({ initial = '', onChange }: { initial?: string; onChange?: (v: string) => void }) {
   const [v, setV] = useState(initial);
-  return <MarkdownEditor value={v} onChange={setV} />;
+  return (
+    <MarkdownEditor
+      value={v}
+      onChange={(next) => {
+        onChange?.(next);
+        setV(next);
+      }}
+    />
+  );
 }
 
 const FOUR = ['Bold', 'Italic', 'Bulleted list', 'Numbered list'];
@@ -37,16 +49,26 @@ describe('ARU-64 formatting toolbar', () => {
   });
 
   it('Bold still wraps the selection', async () => {
-    await render(<Harness initial="hello" />);
+    // ARU-250 AC 1: the field shows the word bold with no marks; the Markdown handed back still wraps it.
+    const onChange = jest.fn();
+    await render(<Harness initial="hello" onChange={onChange} />);
     const notes = screen.getByLabelText('Notes');
     await fireEvent(notes, 'selectionChange', { nativeEvent: { selection: { start: 0, end: 5 } } });
     await fireEvent.press(screen.getByRole('button', { name: 'Bold' }));
-    expect(screen.getByLabelText('Notes').props.value).toBe('**hello**');
+    expect(onChange).toHaveBeenLastCalledWith('**hello**');
+    expect(fieldText(screen.getByLabelText('Notes'))).toBe('hello');
+    expect(pieceFont(screen.getByLabelText('Notes'), 'hello')).toBe(font(600).fontFamily);
   });
 
-  it('keeps existing link markup as plain text in the field', async () => {
-    await render(<Harness initial="see [docs](https://x.io)" />);
-    expect(screen.getByLabelText('Notes').props.value).toBe('see [docs](https://x.io)');
+  it('keeps an existing link: shown as link text in the field, and handed back unchanged', async () => {
+    // ARU-250 AC 8 replaces "raw link markup in the field": the link text shows underlined in primary, and the link
+    // is kept in the stored text.
+    const onChange = jest.fn();
+    await render(<Harness initial="see [docs](https://x.io)" onChange={onChange} />);
+    const notes = screen.getByLabelText('Notes');
+    expect(fieldText(notes)).toBe('see docs');
+    expect(pieceStyle(notes, 'docs')).toMatchObject({ color: colors.primary, textDecorationLine: 'underline' });
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('saved links still render and open', async () => {

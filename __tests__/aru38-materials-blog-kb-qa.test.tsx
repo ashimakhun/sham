@@ -84,7 +84,10 @@ describe('Share material (AC 5, offline edge case)', () => {
     setStore(fakeStore('T', { addMaterial }));
     await render(<NewMaterialScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText('e.g. Lesson 3: Decimals'), title);
-    await fireEvent.changeText(screen.getByLabelText('Content'), '**Read**');
+    // ARU-250 AC 1 / AC 6: bold comes from the toolbar (typed `**` stays literal).
+    await fireEvent.changeText(screen.getByLabelText('Content'), 'Read');
+    await fireEvent(screen.getByLabelText('Content'), 'selectionChange', { nativeEvent: { selection: { start: 0, end: 4 } } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Bold' }));
     const publish = screen.getByRole('button', { name: 'Publish' });
     expect(publish).not.toBeDisabled();
     await fireEvent.press(publish);

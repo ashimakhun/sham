@@ -8,11 +8,13 @@ import EditCourseScreen from '@/app/courses/[id]/edit';
 import NewCourseScreen from '@/app/courses/new';
 import { CourseCard } from '@/components/CourseCard';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
+import { font } from '@/lib/fonts';
 import { COURSE_DESCRIPTION_MAX, counterFrom, NOTES_COUNTER_FROM, NOTES_MAX } from '@/lib/markdown';
 import type { Course } from '@/lib/types';
 
 import { courseA, fakeStore, member } from './helpers/fakeStore';
 import { params, setStore } from './helpers/mocks';
+import { fieldText, GAP, pieceFont } from './helpers/richField';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
@@ -54,7 +56,9 @@ describe('AC 1 / AC 8 / AC 9: Edit course', () => {
     const field = screen.getByTestId('edit-course-description');
     await fireEvent(field, 'selectionChange', { nativeEvent: { selection: { start: 0, end: 9 } } });
     await fireEvent.press(tool('Bold'));
-    expect(screen.getByTestId('edit-course-description').props.value).toBe('**Equations**');
+    // ARU-250 AC 1: the field shows the word bold with no asterisks; Save stores the marks.
+    expect(fieldText(screen.getByTestId('edit-course-description'))).toBe('Equations');
+    expect(pieceFont(screen.getByTestId('edit-course-description'), 'Equations')).toBe(font(600).fontFamily);
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(s.setCourseDescription).toHaveBeenCalledWith('A', '**Equations**'));
   });
@@ -121,7 +125,8 @@ describe('AC 1 / AC 10: New course', () => {
       nativeEvent: { selection: { start: 0, end: 0 } },
     });
     await fireEvent.press(tool('Bulleted list'));
-    expect(screen.getByTestId('new-course-description').props.value).toBe('- Shapes');
+    // ARU-250 AC 2: the field shows a bullet, with no `- ` typed into the text; the course is created with it.
+    expect(fieldText(screen.getByTestId('new-course-description'))).toBe(`•${GAP}Shapes`);
     await fireEvent.press(screen.getByRole('button', { name: 'Create course' }));
     await waitFor(() =>
       expect(s.addCourse).toHaveBeenCalledWith(expect.objectContaining({ title: 'Geo', description: '- Shapes' })),

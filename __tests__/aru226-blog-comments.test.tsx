@@ -15,6 +15,7 @@ import type { ContentReport, Material, MaterialComment } from '@/lib/types';
 
 import { fakeStore, users } from './helpers/fakeStore';
 import { params, refocus, setStore } from './helpers/mocks';
+import { fieldText } from './helpers/richField';
 
 jest.mock('expo-router', () => require('./helpers/mocks').expoRouter);
 jest.mock('@/lib/store', () => require('./helpers/mocks').store);
@@ -207,10 +208,14 @@ describe('AC 2 / 3: adding a comment', () => {
     expect(screen.getByLabelText('Formatting')).toBeTruthy();
     expect(button('Bold')).toBeTruthy();
     expect(editor()).toHaveAccessibleName('Comment');
-    await fireEvent.changeText(editor(), 'Nice **post**');
+    // ARU-250 AC 1 / AC 6: bold comes from the toolbar (typed `**` stays literal); the field shows no marks.
+    await fireEvent.changeText(editor(), 'Nice post');
+    await fireEvent(editor(), 'selectionChange', { nativeEvent: { selection: { start: 5, end: 9 } } });
+    await fireEvent.press(button('Bold'));
+    expect(fieldText(editor())).toBe('Nice post');
     await fireEvent.press(button('Send'));
     await waitFor(() => expect(s.addMaterialComment).toHaveBeenCalledWith('A', 'Nice **post**'));
-    await waitFor(() => expect(editor().props.value).toBe(''));
+    await waitFor(() => expect(fieldText(editor())).toBe(''));
     expect(button('Send')).toBeDisabled();
   });
 
