@@ -381,7 +381,8 @@ export type NewAssignment = {
 };
 export type NewCourse = { id: string; title: string; description: string; hidden?: boolean; disciplineId?: string };
 export type NewMaterial = Pick<Material, 'title' | 'body' | 'link'>;
-export type NewMeeting = { id: string; courseId: string; startsAt: string; location: string };
+/** `past` (ARU-264): the meeting already happened; it is saved as Completed and goes straight to Meeting history. */
+export type NewMeeting = { id: string; courseId: string; startsAt: string; location: string; past?: boolean };
 /** `startsAt` is sent back exactly as loaded when the time wasn't changed, so it doesn't count as a reschedule. */
 /** `topic` is the stored one, sent back unchanged: there is no Topic field (ARU-129). */
 export type MeetingEdit = { startsAt: string; topic: string; location: string };

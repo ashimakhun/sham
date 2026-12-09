@@ -508,8 +508,15 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    anyone else is refused (`sham:meeting_delete_role`) and a hidden, unknown or other workspace's meeting is "Meeting
    not found". `course_meetings` still has no delete policy. No table, column or policy changes; no Edge Function
    needs redeploying).
-   After `0099` (ARU-264) run `0100_course_usual_schedule.sql` (ARU-268: adds the nullable column `courses.usual_schedule`, at most 100
-   characters, and `set_course_schedule(course, schedule)`, a security definer function the course owner, or the
+   After `0098` (ARU-265) run `0099_past_meetings.sql` (ARU-264: the course owner or the teacher adds a meeting that
+   already happened. Adds a second insert policy on `course_meetings` for `status = 'completed'` with a start at or
+   before now(), and a BEFORE INSERT trigger that stamps the status change and the homework check as done by the
+   caller (so the meeting goes straight to Meeting history) and sets `start_notified_at` (no "Meeting started" push).
+   A completed insert with a start still in the future is refused (`sham:past_meeting_in_future`). No table or column
+   changes; existing rows are untouched; no Edge Function needs redeploying. Older app versions keep working: they
+   still only schedule future meetings).
+   After `0099` (ARU-264) run `0100_course_usual_schedule.sql` (ARU-268: adds the nullable column
+   `courses.usual_schedule`, at most 100 characters, and `set_course_schedule(course, schedule)`, a security definer function the course owner, or the
    teacher on any course in their workspace, uses to set the course's usual schedule on Edit course. Stored trimmed;
    empty removes it; longer is refused (`sham:course_schedule_too_long`); anyone else is refused
    (`sham:course_schedule_owner_only`) and a hidden or unknown course is "Course not found". Existing courses get no

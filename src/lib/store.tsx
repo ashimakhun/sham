@@ -2727,6 +2727,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // No topic (ARU-129): the column default 'Meeting' is stored.
           location: input.location.trim() || null,
           created_by: owner.id,
+          // ARU-264: a meeting that already happened is saved as Completed; the database checks the time with its own
+          // clock and stamps the status change and the homework check (0099), so it goes straight to the history.
+          ...(input.past ? { status: 'completed' as const } : {}),
         }),
       );
       await load();

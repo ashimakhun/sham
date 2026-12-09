@@ -10,7 +10,8 @@ import { canManageMeetings } from '@/lib/roles';
 import { useStore } from '@/lib/store';
 import { useAction } from '@/lib/useAction';
 
-/** Schedule a meeting for a course (ARU-10): the course owner or the teacher. */
+/** Schedule a meeting for a course (ARU-10): the course owner or the teacher. A past time adds a meeting that
+ *  already happened straight to Meeting history (ARU-264). */
 export default function ScheduleMeetingScreen() {
   const { id: courseId } = useLocalSearchParams<{ id: string }>();
   const { currentUser, getCourse, addMeeting } = useStore();
@@ -35,6 +36,7 @@ export default function ScheduleMeetingScreen() {
       initial={initial}
       submitTitle={t('meetings.schedule')}
       busyTitle={t('meetings.scheduling')}
+      allowPast={{ pastTitle: t('meetings.addToHistory'), pastBusyTitle: t('meetings.adding') }}
       busy={busy}
       error={error}
       onSubmit={(values) =>
@@ -44,6 +46,8 @@ export default function ScheduleMeetingScreen() {
             courseId: course.id,
             startsAt: values.startsAt.toISOString(),
             location: values.location,
+            // ARU-264: only a past time adds `past`; a future one is sent exactly as before.
+            ...(values.past ? { past: true } : {}),
           });
           if (router.canGoBack()) router.back();
           else router.replace({ pathname: '/courses/[id]', params: { id: course.id } });
