@@ -500,6 +500,13 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    (`sham:course_title_owner_only`) and a hidden or unknown course is "Course not found". An unchanged name writes
    nothing. No table, column, policy or grant on a table changes; deletes nothing; no Edge Function needs
    redeploying, since they read the current title).
+   After `0097` (ARU-260) run `0098_delete_meeting.sql` (ARU-265: adds `delete_meeting(meeting)`, a security definer
+   function the course owner, or the teacher on any course in their workspace, uses to delete a meeting added by
+   mistake from the ⋯ on its tile. Its attendance, notes, homework assignment and homework reminders go with it (on
+   delete cascade); a meeting whose assignment has any homework is refused (`sham:meeting_delete_has_homework`),
+   anyone else is refused (`sham:meeting_delete_role`) and a hidden, unknown or other workspace's meeting is "Meeting
+   not found". `course_meetings` still has no delete policy. No table, column or policy changes; no Edge Function
+   needs redeploying).
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
    so with it on, new accounts could never be confirmed.
@@ -1381,6 +1388,7 @@ teacher" is that workspace's teacher, and nobody can see or change anything in a
 | See course meetings        | courses they're in | ✓ (all courses)  | ✓       |
 | Schedule meetings, mark completed / canceled | | own courses    | any course |
 | Edit / reschedule a scheduled meeting | | own courses           | any course |
+| Delete a meeting with no homework sent (ARU-265, ⋯ on the tile) | | own courses | any course |
 | Read meeting notes (ARU-142; ARU-143: public ones, plus their own private ones) | courses they're in | own courses + courses they're in | ✓ |
 | Add / edit own notes on a completed meeting (ARU-142; one each) | courses they're in | own courses + courses they're in | any course |
 | Delete own notes | courses they're in | ✓ | ✓ |

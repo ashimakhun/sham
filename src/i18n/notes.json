@@ -428,6 +428,11 @@
   "meetings.attendYes": "Meeting tile · ✓ icon label and sheet option: the listener attended",
   "meetings.attendNo": "Meeting tile · ✕ icon label and sheet option: the listener didn't attend",
   "meetings.attendMenuLabel": "Meeting history · label of the ⋯ button that changes the attendance answer; {when} is the date",
+  "meetings.moreActionsLabel": "Course page, meeting tile · label of the owner's / teacher's ⋯ button (ARU-265); {when} is the date",
+  "meetings.deleteMeeting": "Meeting tile ⋯ menu · deletes the meeting (ARU-265)",
+  "meetings.confirmDeleteTitle": "Delete meeting confirmation · title; {when} meeting date and time",
+  "meetings.confirmDeleteMessage": "Delete meeting confirmation · what is deleted with the meeting",
+  "meetings.deleteButton": "Delete meeting confirmation · the confirm button",
   "meetings.notAttended": "Attendance · heading of the listeners who answered they didn't attend",
   "notes.title": "Course page meetings card, Notes · link, Notes screen and notes editor title, screen reader name of the notes field",
   "notes.edit": "Meeting tile and Notes screen · hidden screen reader label of the pencil when I have notes on the meeting (never shown)",
@@ -1175,5 +1180,7 @@
   "db.comment_not_found": "Database error · Blog comments · the comment was deleted meanwhile",
   "db.comment_post_not_found": "Database error · Blog comments · the post was deleted meanwhile",
   "notifications.switch.comments": "Notifications (ARU-227) · switch for every role, right after New materials: pushes for a new comment on my Blog post and a like on my comment",
-  "db.comment_like_own": "Database error · Blog comments · liking one's own comment"
+  "db.comment_like_own": "Database error · Blog comments · liking one's own comment",
+  "db.meeting_delete_role": "Meeting · Delete by someone who isn't the owner or teacher (ARU-265)",
+  "db.meeting_delete_has_homework": "Meeting · Delete refused because homework was sent (ARU-265)"
 }
