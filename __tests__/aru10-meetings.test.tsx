@@ -258,12 +258,14 @@ describe('Schedule meeting screen', () => {
     expect(screen.queryByText('Pick a time in the future')).toBeNull();
   });
 
-  it('AC8: a past time disables Schedule with a hint', async () => {
+  // ARU-264 AC 1–2 replaced "a past time disables Schedule": a past time is allowed and adds the meeting to history.
+  it('AC8 (ARU-264): a past time shows the history hint and "Add to history" instead of Schedule', async () => {
     setStore(fakeStore('M', { courseMembers: members }));
     await render(<ScheduleMeetingScreen />);
     await fireEvent.changeText(screen.getByTestId('starts-at'), at(-1));
-    expect(screen.getByText('Pick a time in the future')).toBeTruthy();
-    expect(button('Schedule')).toBeDisabled();
+    expect(screen.queryByText('Pick a time in the future')).toBeNull();
+    expect(screen.getByTestId('meeting-past-hint')).toBeTruthy();
+    expect(button('Add to history')).toBeEnabled();
   });
 
   it('edge: a rejection is shown, values are kept, and the retry reuses the same id', async () => {

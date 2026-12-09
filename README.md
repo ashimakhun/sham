@@ -507,6 +507,13 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    anyone else is refused (`sham:meeting_delete_role`) and a hidden, unknown or other workspace's meeting is "Meeting
    not found". `course_meetings` still has no delete policy. No table, column or policy changes; no Edge Function
    needs redeploying).
+   After `0098` (ARU-265) run `0099_past_meetings.sql` (ARU-264: the course owner or the teacher adds a meeting that
+   already happened. Adds a second insert policy on `course_meetings` for `status = 'completed'` with a start at or
+   before now(), and a BEFORE INSERT trigger that stamps the status change and the homework check as done by the
+   caller (so the meeting goes straight to Meeting history) and sets `start_notified_at` (no "Meeting started" push).
+   A completed insert with a start still in the future is refused (`sham:past_meeting_in_future`). No table or column
+   changes; existing rows are untouched; no Edge Function needs redeploying. Older app versions keep working: they
+   still only schedule future meetings).
 3. Turn off **Authentication → Email → Confirm email**, in development and production, **before** applying
    `0067_username_sign_in.sql` (ARU-164). Username accounts sign up with an internal address that can't receive mail,
    so with it on, new accounts could never be confirmed.
