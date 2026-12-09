@@ -527,7 +527,7 @@ type CourseRow = {
   discipline_id?: string | null;
   completed_at?: string | null;
   completed_by?: string | null;
-  /** ARU-268: missing before 0099 runs. */
+  /** ARU-268: missing before 0100 runs. */
   usual_schedule?: string | null;
 };
 type DisciplineRow = {
@@ -754,7 +754,7 @@ const toCourse = (r: CourseRow): Course => ({
   // ARU-197: undefined before 0082 runs, and for an active course.
   completedAt: r.completed_at ?? undefined,
   completedById: r.completed_by ?? undefined,
-  // ARU-268: undefined before 0099 runs, and when the course has no usual schedule.
+  // ARU-268: undefined before 0100 runs, and when the course has no usual schedule.
   usualSchedule: r.usual_schedule ?? undefined,
 });
 

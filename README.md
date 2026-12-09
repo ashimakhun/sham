@@ -508,7 +508,7 @@ Built with [Expo](https://expo.dev) (SDK 58, React Native, TypeScript), Expo Rou
    anyone else is refused (`sham:meeting_delete_role`) and a hidden, unknown or other workspace's meeting is "Meeting
    not found". `course_meetings` still has no delete policy. No table, column or policy changes; no Edge Function
    needs redeploying).
-   After `0098` (ARU-265) run `0099_course_usual_schedule.sql` (ARU-268: adds the nullable column `courses.usual_schedule`, at most 100
+   After `0099` (ARU-264) run `0100_course_usual_schedule.sql` (ARU-268: adds the nullable column `courses.usual_schedule`, at most 100
    characters, and `set_course_schedule(course, schedule)`, a security definer function the course owner, or the
    teacher on any course in their workspace, uses to set the course's usual schedule on Edit course. Stored trimmed;
    empty removes it; longer is refused (`sham:course_schedule_too_long`); anyone else is refused

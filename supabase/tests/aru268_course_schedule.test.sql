@@ -1,5 +1,5 @@
 -- ARU-268: the course owner, and the teacher on any course in their workspace, sets the course's usual schedule.
--- Rules under test: supabase/migrations/0099_course_usual_schedule.sql.
+-- Rules under test: supabase/migrations/0100_course_usual_schedule.sql.
 -- Fixture: teacher T; mentors M (owns A), N (owns B), M2 (listener of A, owns nothing); students S1 (listener of A),
 -- S2 (in nothing); P is a pending mentor; H is a hidden course owned by N.
 select t.seed();
