@@ -25,6 +25,9 @@ const pluginOptions = (name: string) => {
 
 const EN_PHOTO = 'Sham uses your photos so you can attach pictures of your homework.';
 const RU_PHOTO = 'Sham использует ваши фото, чтобы вы могли прикрепить снимки домашнего задания.';
+// ARU-269 AC 11: the document scanner needs the camera on iOS (Android's ML Kit scanner does not).
+const EN_CAMERA = 'Sham uses the camera so you can scan paper homework into a PDF.';
+const RU_CAMERA = 'Sham использует камеру, чтобы вы могли отсканировать бумажное домашнее задание в PDF.';
 
 describe('AC 1–2: Android asks for no microphone and no camera', () => {
   it('RECORD_AUDIO and CAMERA are not requested and are blocked, so no library can add them back', () => {
@@ -35,9 +38,11 @@ describe('AC 1–2: Android asks for no microphone and no camera', () => {
     );
   });
 
-  it('expo-image-picker is configured once, with camera and microphone turned off (it adds RECORD_AUDIO by default)', () => {
+  // ARU-269 AC 11: the picker's camera text is the scanner's (with `false` it deleted the scanner's Info.plist text);
+  // the camera stays blocked on Android by blockedPermissions above.
+  it('expo-image-picker is configured once, with the microphone turned off and the scanner camera text (it adds RECORD_AUDIO by default)', () => {
     expect(pluginEntries('expo-image-picker')).toHaveLength(1);
-    expect(pluginOptions('expo-image-picker')).toMatchObject({ cameraPermission: false, microphonePermission: false });
+    expect(pluginOptions('expo-image-picker')).toMatchObject({ cameraPermission: EN_CAMERA, microphonePermission: false });
   });
 
   it('no plugin that records audio or video is in the config', () => {
@@ -45,17 +50,18 @@ describe('AC 1–2: Android asks for no microphone and no camera', () => {
   });
 });
 
-describe('AC 3: iOS keeps only the photo permission text', () => {
+describe('AC 3: iOS keeps only the photo permission text (and, since ARU-269, the scanner camera text)', () => {
   it('the English photo text is unchanged, byte for byte', () => {
     expect(pluginOptions('expo-image-picker').photosPermission).toBe(EN_PHOTO);
   });
 
-  it('no microphone or camera usage text is set anywhere in the config', () => {
+  it('no microphone usage text is set anywhere in the config; the camera text is only the scanner one (ARU-269)', () => {
     const infoPlist = expo.ios.infoPlist ?? {};
     expect(infoPlist).not.toHaveProperty('NSMicrophoneUsageDescription');
     expect(infoPlist).not.toHaveProperty('NSCameraUsageDescription');
     const picker = pluginOptions('expo-image-picker');
-    expect(typeof picker.cameraPermission).not.toBe('string');
+    expect(picker.cameraPermission).toBe(EN_CAMERA);
+    expect(pluginOptions('react-native-document-scanner-plugin')).toEqual({ cameraPermission: EN_CAMERA });
     expect(typeof picker.microphonePermission).not.toBe('string');
   });
 });
@@ -67,10 +73,10 @@ describe('AC 4: iPhone-only', () => {
 });
 
 describe('AC 5: the photo permission text is in Russian too', () => {
-  it('the ru locale file holds exactly the Russian photo text and nothing else', () => {
+  it('the ru locale file holds exactly the Russian photo and scanner camera texts and nothing else (ARU-269)', () => {
     expect(expo.locales?.ru).toBeDefined();
     const ru = JSON.parse(fs.readFileSync(expo.locales!.ru.replace(/^\.\//, ''), 'utf8'));
-    expect(ru).toEqual({ ios: { NSPhotoLibraryUsageDescription: RU_PHOTO } });
+    expect(ru).toEqual({ ios: { NSPhotoLibraryUsageDescription: RU_PHOTO, NSCameraUsageDescription: RU_CAMERA } });
   });
 
   it('iOS declares en and ru (CFBundleLocalizations) and allows mixed localizations, via one expo-localization entry', () => {
