@@ -12,7 +12,7 @@ import {
   focusAfterClose,
 } from '@/components/CourseDescription';
 import { RatingSummary } from '@/components/RatingSummary';
-import { Card, ErrorText, HiddenBadge, styles } from '@/components/ui';
+import { Card, HiddenBadge, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { disciplineFeedback } from '@/lib/disciplines';
 import { ratingSummaryLabel } from '@/lib/feedback';
@@ -20,7 +20,6 @@ import { markdownToPlainText } from '@/lib/markdown';
 import { useStore } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import type { Course, Discipline, User } from '@/lib/types';
-import { useAction } from '@/lib/useAction';
 import { font } from '@/lib/fonts';
 
 /** ARU-63 AC 6: "Discipline: <name>" when the course has a discipline the viewer can see; nothing otherwise. */
@@ -158,32 +157,30 @@ export function EditCoursePencil({ courseId }: { courseId: string }) {
 
 /**
  * ARU-103 (was ARU-70 / ARU-63 AC 5 on course details): the Discipline section of Edit course. The teacher (any
- * course) or the current owner sees the current value and the option list; picking another option saves at once,
- * picking the current one saves nothing. Permission is worked out at render time, so a mentor who hands the course
+ * course) or the current owner sees the selected value and the option list. ARU-266: picking an option only selects
+ * it; the screen's single Save saves it. Permission is worked out at render time, so a mentor who hands the course
  * to someone else loses the section on the next update.
  */
-export function EditCourseDisciplineSection({ course }: { course: Course }) {
-  const { currentUser, disciplines, getDiscipline, setCourseDiscipline } = useStore();
-  const { busy, error, run } = useAction();
-  const saving = useRef(false);
-  const { options, current } = useDisciplineOptions(course.disciplineId);
+export function EditCourseDisciplineSection({
+  course,
+  value,
+  onChange,
+  disabled,
+}: {
+  course: Course;
+  /** The selected discipline on screen (saved, or picked and not yet saved). */
+  value: string | undefined;
+  onChange: (disciplineId: string | undefined) => void;
+  disabled?: boolean;
+}) {
+  const { currentUser, disciplines, getDiscipline } = useStore();
+  const { options, current } = useDisciplineOptions(value);
   const { t } = useI18n();
   if (!canChangeCourseDiscipline(currentUser, course)) return null;
   // Nothing to pick and nothing set: no section (as on the Create course form); it appears once a discipline exists.
   if (disciplines.length === 0 && !course.disciplineId) return null;
 
-  const pick = (id: string | undefined) => {
-    // Keeping the current value (also a hidden one) saves nothing.
-    if (id === course.disciplineId) return;
-    if (saving.current) return; // a second tap before the first save finished
-    saving.current = true;
-    run(async () => {
-      await setCourseDiscipline(course.id, id ?? null);
-    }).finally(() => {
-      saving.current = false;
-    });
-  };
-  const hidden = !!getDiscipline(course.disciplineId)?.hidden;
+  const hidden = !!getDiscipline(value)?.hidden;
 
   return (
     <Card style={{ gap: 8 }}>
@@ -196,9 +193,8 @@ export function EditCourseDisciplineSection({ course }: { course: Course }) {
           {hidden ? <HiddenBadge /> : null}
         </View>
       </View>
-      <DisciplineOptions options={options} value={course.disciplineId} onChange={pick} disabled={busy} />
-      {busy ? <Text style={styles.muted}>{t('common.saving')}</Text> : null}
-      <ErrorText error={error} />
+      {/* ARU-266 AC 2: a tap only selects; the screen's single Save at the bottom saves it. */}
+      <DisciplineOptions options={options} value={value} onChange={onChange} disabled={disabled} />
     </Card>
   );
 }

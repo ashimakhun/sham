@@ -32,6 +32,8 @@ const forRole = (who: 'T' | 'M' | 'N' | 'S1', over = {}) =>
 
 const radios = () => screen.queryAllByRole('radio').map((r) => [r.props.accessibilityLabel, !!r.props.accessibilityState?.checked]);
 const hasSection = () => screen.queryAllByRole('radio').length > 0;
+// ARU-266: a pick only selects; the one Save at the bottom of Edit course saves it.
+const pressSave = () => fireEvent.press(screen.getByTestId('edit-course-save'));
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -161,9 +163,12 @@ describe('AC6–AC8: options and saving', () => {
     setStore(store);
     await render(<EditCourseScreen />);
     await fireEvent.press(screen.getByRole('radio', { name: 'Secret' }));
+    expect(store.setCourseDiscipline).not.toHaveBeenCalled();
+    await pressSave();
     await waitFor(() => expect(store.setCourseDiscipline).toHaveBeenCalledWith('A', 'DS'));
     await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
     await fireEvent.press(screen.getByRole('radio', { name: 'No discipline' }));
+    await pressSave();
     await waitFor(() => expect(store.setCourseDiscipline).toHaveBeenLastCalledWith('A', null));
   });
 
@@ -173,9 +178,12 @@ describe('AC6–AC8: options and saving', () => {
     const setCourseDiscipline = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     setStore(forRole('M', { setCourseDiscipline }));
     await render(<EditCourseScreen />);
-    const art1 = screen.getByRole('radio', { name: 'Art' });
-    await fireEvent.press(art1);
-    await fireEvent.press(art1);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Art' }));
+    const save = screen.getByTestId('edit-course-save');
+    await act(async () => {
+      fireEvent.press(save);
+      fireEvent.press(save);
+    });
     expect(setCourseDiscipline).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Saving…')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Art' })).toBeDisabled();
@@ -183,7 +191,8 @@ describe('AC6–AC8: options and saving', () => {
     await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
   });
 
-  it('AC7: an error keeps the previous value checked and shows the message', async () => {
+  // ARU-266 AC 7: a failed save keeps what I picked (was: the previous value).
+  it('AC7: an error keeps my pick checked and shows the message', async () => {
     params.id = 'A';
     const setCourseDiscipline = jest.fn(async () => {
       throw new Error('Network request failed');
@@ -191,8 +200,9 @@ describe('AC6–AC8: options and saving', () => {
     setStore(forRole('M', { setCourseDiscipline }));
     await render(<EditCourseScreen />);
     await fireEvent.press(screen.getByRole('radio', { name: 'Art' }));
+    await pressSave();
     expect(await screen.findByText('Network request failed')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Math', checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Art', checked: true })).toBeTruthy();
   });
 
   it('AC8: the current option saves nothing', async () => {
@@ -202,5 +212,7 @@ describe('AC6–AC8: options and saving', () => {
     await render(<EditCourseScreen />);
     await fireEvent.press(screen.getByRole('radio', { name: 'Math' }));
     expect(store.setCourseDiscipline).not.toHaveBeenCalled();
+    // ARU-266 AC 3: nothing changed, so Save stays disabled.
+    expect(screen.getByTestId('edit-course-save')).toBeDisabled();
   });
 });

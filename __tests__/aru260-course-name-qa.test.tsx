@@ -1,7 +1,7 @@
 // QA ARU-260: gaps in aru260-course-name.test.tsx: Russian texts (label «Название», «Сохранить название» →
 // «Сохранение…»); the Russian owner-only error shows under the field with the typed name kept; a mentor listener and an
 // accountant mentor who don't own the course get no Name section; course details, the chat header and the course card
-// show the new name for a listener and a non-listener student (AC 3); saving the name leaves the description draft alone.
+// show the new name for a listener and a non-listener student (AC 3); saving the name also saves the description draft (ARU-266).
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import EditCourseScreen from '@/app/courses/[id]/edit';
@@ -28,14 +28,14 @@ beforeEach(() => {
 });
 
 describe('QA ARU-260', () => {
-  it('Russian: label «Название», «Сохранить название» → «Сохранение…» while saving', async () => {
+  it('Russian: label «Название», the one «Сохранить» (ARU-266) → «Сохранение…» while saving', async () => {
     let finish!: () => void;
     const setCourseTitle = jest.fn(() => new Promise<void>((r) => (finish = r)));
     setStore(fakeStore('M', { courses: [A], courseMembers: [member('A', 'S1')], setCourseTitle }));
     await render(ru(<EditCourseScreen />));
     expect(screen.getByText('Название')).toBeTruthy();
     await fireEvent.changeText(field(), 'Алгебра');
-    const save = screen.getByRole('button', { name: 'Сохранить название' });
+    const save = screen.getByRole('button', { name: 'Сохранить' });
     expect(isDisabled(save)).toBe(false);
     await fireEvent.press(save);
     expect(isDisabled(screen.getByRole('button', { name: 'Сохранение…' }))).toBe(true);
@@ -50,7 +50,7 @@ describe('QA ARU-260', () => {
     setStore(fakeStore('M', { courses: [A], courseMembers: [member('A', 'S1')], setCourseTitle }));
     await render(ru(<EditCourseScreen />));
     await fireEvent.changeText(field(), 'Моё название');
-    await fireEvent.press(screen.getByRole('button', { name: 'Сохранить название' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Сохранить' }));
     expect(screen.getByText('Изменить название курса может только его преподаватель.')).toBeTruthy();
     expect(field().props.value).toBe('Моё название');
   });
@@ -67,16 +67,18 @@ describe('QA ARU-260', () => {
     expect(screen.queryByTestId('edit-course-title')).toBeNull();
   });
 
-  it('saving the name does not send or clear what I typed in the description', async () => {
+  // ARU-266 AC 5: the one Save now sends the typed description together with the name.
+  it('saving the name also saves what I typed in the description (ARU-266)', async () => {
     const store = fakeStore('M', { courses: [A], courseMembers: [member('A', 'S1')] });
     setStore(store);
     await render(<EditCourseScreen />);
     await fireEvent.changeText(screen.getByTestId('edit-course-description'), 'Draft description');
     await fireEvent.changeText(field(), 'Algebra 2');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    });
     expect(store.setCourseTitle).toHaveBeenCalledWith('A', 'Algebra 2');
-    expect(store.setCourseDescription).not.toHaveBeenCalled();
-    expect(screen.getByTestId('edit-course-description').props.value).toBe('Draft description');
+    expect(store.setCourseDescription).toHaveBeenCalledWith('A', 'Draft description');
   });
 
   it.each([

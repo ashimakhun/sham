@@ -311,6 +311,9 @@ describe('AC4: New course picker', () => {
   });
 });
 
+// ARU-266: a pick only selects; the one Save at the bottom of Edit course saves it.
+const pressSave = () => fireEvent.press(screen.getByTestId('edit-course-save'));
+
 describe('AC5: the owner changes the discipline (ARU-103: on Edit course)', () => {
   it('M (owner of A) picks another discipline or "No discipline"; tapping the current one does nothing', async () => {
     params.id = 'A';
@@ -321,9 +324,11 @@ describe('AC5: the owner changes the discipline (ARU-103: on Edit course)', () =
     await fireEvent.press(screen.getByRole('radio', { name: 'Math' }));
     expect(store.setCourseDiscipline).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('radio', { name: 'Art' }));
+    await pressSave();
     await waitFor(() => expect(store.setCourseDiscipline).toHaveBeenCalledWith('A', 'DA'));
     await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
     await fireEvent.press(screen.getByRole('radio', { name: 'No discipline' }));
+    await pressSave();
     await waitFor(() => expect(store.setCourseDiscipline).toHaveBeenLastCalledWith('A', null));
   });
 
@@ -338,6 +343,7 @@ describe('AC5: the owner changes the discipline (ARU-103: on Edit course)', () =
     await fireEvent.press(screen.getByRole('radio', { name: 'Hidden discipline' }));
     expect(store.setCourseDiscipline).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('radio', { name: 'Math' }));
+    await pressSave();
     await waitFor(() => expect(store.setCourseDiscipline).toHaveBeenCalledWith('B', 'DM'));
   });
 
@@ -360,6 +366,7 @@ describe('AC5: the owner changes the discipline (ARU-103: on Edit course)', () =
     setStore(forRole('M', { setCourseDiscipline }));
     await render(<EditCourseScreen />);
     await fireEvent.press(screen.getByRole('radio', { name: 'Art' }));
+    await pressSave();
     expect(await screen.findByText('Only the course owner can change its discipline.')).toBeTruthy();
   });
 });

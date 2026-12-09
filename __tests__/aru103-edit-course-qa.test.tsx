@@ -46,6 +46,8 @@ it('AC 4: while a save runs, "Saving…" shows and the options are disabled; the
   setStore(fakeStore('T', { courses: [A], courseMembers: members, disciplines: [art, math], setCourseDiscipline }));
   await render(<EditCourseScreen />);
   await fireEvent.press(screen.getByRole('radio', { name: 'Art' }));
+  // ARU-266: a pick only selects; the one Save at the bottom saves it.
+  await fireEvent.press(screen.getByTestId('edit-course-save'));
   expect(await screen.findByText('Saving…')).toBeTruthy();
   expect(screen.getByRole('radio', { name: 'No discipline' })).toBeDisabled();
   await fireEvent.press(screen.getByRole('radio', { name: 'No discipline' }));
