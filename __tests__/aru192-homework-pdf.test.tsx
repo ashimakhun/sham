@@ -85,7 +85,8 @@ describe('Send homework form', () => {
     );
   });
 
-  it('AC 1: the button is directly below the photo button', async () => {
+  // ARU-269 AC 1: Scan a document now sits between the photo button and Attach a PDF.
+  it('AC 1: the button is directly below the photo button and Scan a document', async () => {
     openForm();
     await render(<NewHomeworkScreen />);
     const buttons = screen
@@ -93,7 +94,8 @@ describe('Send homework form', () => {
       .map((b) => b.props.accessibilityLabel ?? within(b).queryAllByText(/.+/).map((t) => t.props.children).join(''));
     const photo = buttons.indexOf('Attach photos');
     expect(photo).toBeGreaterThanOrEqual(0);
-    expect(buttons[photo + 1]).toBe('Attach a PDF');
+    expect(buttons[photo + 1]).toBe('Scan a document');
+    expect(buttons[photo + 2]).toBe('Attach a PDF');
   });
 
   it('AC 3: Change PDF replaces it (never more than one); ✕ removes it', async () => {

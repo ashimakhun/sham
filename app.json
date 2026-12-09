@@ -37,7 +37,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Sham uses your photos so you can attach pictures of your homework.",
-          "cameraPermission": false,
+          "cameraPermission": "Sham uses the camera so you can scan paper homework into a PDF.",
           "microphonePermission": false
         }
       ],
@@ -57,6 +57,12 @@
               "ru"
             ]
           }
+        }
+      ],
+      [
+        "react-native-document-scanner-plugin",
+        {
+          "cameraPermission": "Sham uses the camera so you can scan paper homework into a PDF."
         }
       ]
     ],

@@ -185,6 +185,9 @@ const APP_MESSAGE_IDS: [TextId, Params?][] = [
   ['reports.cantDelete'],
   // ARU-197: Complete / Reopen course with no answer from the server.
   ['notifications.saveFailed'],
+  // ARU-269: Scan a document on Add homework.
+  ['homework.scanPageLimit'],
+  ['homework.scanFailed'],
 ];
 /**
  * ARU-113: app messages that carry a value only known at run time; the named groups fill the text's placeholders.
