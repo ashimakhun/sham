@@ -12,7 +12,7 @@ import { FeedbackSection } from '@/components/FeedbackSection';
 import { ListenersSection } from '@/components/ListenersSection';
 import { MarkdownText } from '@/components/MarkdownText';
 import { MeetingsSection } from '@/components/MeetingsSection';
-import { Card, CompletedBadge, EmptyState, HiddenBadge, OwnerLine, styles } from '@/components/ui';
+import { Card, CompletedBadge, EmptyState, HiddenBadge, OwnerLine, styles, UsualScheduleLine } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
 import { isCourseCompleted } from '@/lib/courseCompletion';
 import { canChangeOwner, seesOnlyCourseSummary } from '@/lib/roles';
@@ -62,6 +62,8 @@ export default function CourseDetailScreen() {
             <Text style={styles.h1}>{course.title}</Text>
           )}
           {completedLine}
+          {/* ARU-268 AC 5: a student outside the course sees the usual schedule too (no owner line here). */}
+          {course.usualSchedule ? <UsualScheduleLine schedule={course.usualSchedule} /> : null}
           <DisciplineLabel course={course} />
           {/* ARU-195: formatted, as meeting notes. */}
           {course.description ? <MarkdownText source={course.description} /> : null}
@@ -102,6 +104,8 @@ export default function CourseDetailScreen() {
               role={getUser(course.createdById)?.role}
               unknown={!getUser(course.createdById)}
             />
+            {/* ARU-268 AC 5: the usual schedule, right under the owner; nothing when there is none. */}
+            {course.usualSchedule ? <UsualScheduleLine schedule={course.usualSchedule} /> : null}
             {/* ARU-63 AC 6: only a discipline the viewer can see. */}
             <DisciplineLabel course={course} />
             {/* ARU-195: formatted, as meeting notes. */}

@@ -192,6 +192,8 @@ export type Course = {
   completedAt?: string;
   /** ARU-197: who completed it; undefined when active, or when that account was deleted. DB: completed_by. */
   completedById?: string;
+  /** ARU-268: the usual meeting time as free text ("Mon and Wed, 19:00"); undefined = none. Information only. */
+  usualSchedule?: string;
 };
 
 /** ARU-63: a group of courses, created by the teacher. Hidden ones are visible only to the teacher. */

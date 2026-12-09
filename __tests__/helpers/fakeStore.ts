@@ -135,6 +135,7 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     setCourseDiscipline: jest.fn(async () => {}),
     setCourseDescription: jest.fn(async () => {}),
     setCourseTitle: jest.fn(async () => {}),
+    setCourseSchedule: jest.fn(async () => {}),
     completeCourse: jest.fn(async () => {}),
     reopenCourse: jest.fn(async () => {}),
     setMeetingHomeworkChecked: jest.fn(async () => {}),

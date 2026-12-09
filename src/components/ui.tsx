@@ -198,6 +198,24 @@ export function OwnerLine({ name, date, role, unknown }: { name: string; date: s
   );
 }
 
+/**
+ * ARU-268 AC 5: the course's usual schedule under the owner line on Course details: a small clock and the text as the
+ * owner wrote it, thin and muted, wrapping when long (never cut).
+ */
+export function UsualScheduleLine({ schedule }: { schedule: string }) {
+  const { t } = useI18n();
+  return (
+    <View
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}
+      accessible
+      accessibilityLabel={t('courses.scheduleA11y', { schedule })}
+      testID="course-usual-schedule">
+      <Ionicons name="time-outline" size={14} color={colors.muted} style={{ marginTop: 2 }} />
+      <Text style={[styles.muted, { flex: 1 }]}>{schedule}</Text>
+    </View>
+  );
+}
+
 /** "Hidden" next to a hidden course's title (ARU-40); read with the title by screen readers. */
 export function HiddenBadge() {
   const { t } = useI18n();
