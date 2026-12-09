@@ -123,6 +123,7 @@ export function fakeStore(who: keyof typeof users | null, over: Partial<Store> =
     addMeeting: jest.fn(async () => {}),
     setMeetingStatus: jest.fn(async () => {}),
     updateMeeting: jest.fn(async () => {}),
+    deleteMeeting: jest.fn(async () => {}),
     saveMyMeetingNotes: jest.fn(async () => {}),
     refreshMeetingNotes: jest.fn(async () => {}),
     deleteMeetingListenerNotes: jest.fn(async () => {}),

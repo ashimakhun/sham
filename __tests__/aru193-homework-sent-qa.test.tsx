@@ -148,7 +148,7 @@ describe('texts', () => {
     expect(translate('en', 'homeworkSent.sent', { n: 5 })).toBe('Sent (5)');
     expect(E['homeworkSent.everyoneSent']).toBe('Everyone has sent their homework.');
     expect(E['homeworkSent.noListeners']).toBe('This course has no listeners yet.');
-    expect(translate('en', 'homeworkSent.remindAll', { n: 3 })).toBe("Remind all who didn't send (3)");
+    expect(translate('en', 'homeworkSent.remindAll')).toBe('Remind') // ARU-267;
     expect(translate('en', 'homeworkSent.confirmTitle', { count: 3 })).toBe('Send a reminder to 3 listeners?');
     expect(E['homeworkSent.loadError']).toBe('Could not load. Please try again.');
     expect(E['homeworkSent.sendFailed']).toBe("Couldn't send the reminder. Check your connection and try again.");

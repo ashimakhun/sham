@@ -431,6 +431,11 @@
   "meetings.attendYes": "Был(а) на встрече",
   "meetings.attendNo": "Не был(а) на встрече",
   "meetings.attendMenuLabel": "Ответ о посещении, {when}",
+  "meetings.moreActionsLabel": "Другие действия со встречей {when}",
+  "meetings.deleteMeeting": "Удалить встречу",
+  "meetings.confirmDeleteTitle": "Удалить встречу {when}?",
+  "meetings.confirmDeleteMessage": "Отметки посещения, заметки и домашнее задание этой встречи тоже будут удалены. Это нельзя отменить.",
+  "meetings.deleteButton": "Удалить",
   "meetings.notAttended": "Не присутствовали",
   "notes.title": "Заметки",
   "notes.edit": "Изменить заметки",
@@ -1106,7 +1111,7 @@
   "homeworkSent.sent": "Отправили ({n})",
   "homeworkSent.everyoneSent": "Все отправили домашнее задание.",
   "homeworkSent.noListeners": "В этом курсе пока нет слушателей.",
-  "homeworkSent.remindAll": "Напомнить всем, кто не отправил ({n})",
+  "homeworkSent.remindAll": "Напомнить",
   "homeworkSent.sending": "Отправка…",
   "homeworkSent.confirmTitle_one": "Отправить напоминание {count} слушателю?",
   "homeworkSent.confirmTitle_few": "Отправить напоминание {count} слушателям?",
@@ -1180,5 +1185,7 @@
   "db.comment_not_found": "Этого комментария больше нет.",
   "db.comment_post_not_found": "Этого поста больше нет.",
   "notifications.switch.comments": "Комментарии и лайки",
-  "db.comment_like_own": "Нельзя поставить лайк своему комментарию."
+  "db.comment_like_own": "Нельзя поставить лайк своему комментарию.",
+  "db.meeting_delete_role": "Удалить встречу может только преподаватель курса или учитель.",
+  "db.meeting_delete_has_homework": "Слушатели уже отправили домашнее задание по этой встрече, поэтому её нельзя удалить."
 }

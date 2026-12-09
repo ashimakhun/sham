@@ -431,6 +431,11 @@
   "meetings.attendYes": "I attended",
   "meetings.attendNo": "I didn't attend",
   "meetings.attendMenuLabel": "Attendance answer, {when}",
+  "meetings.moreActionsLabel": "More actions for the meeting on {when}",
+  "meetings.deleteMeeting": "Delete meeting",
+  "meetings.confirmDeleteTitle": "Delete the meeting on {when}?",
+  "meetings.confirmDeleteMessage": "Its attendance answers, notes and homework assignment are deleted too. This can't be undone.",
+  "meetings.deleteButton": "Delete",
   "meetings.notAttended": "Didn't attend",
   "notes.title": "Notes",
   "notes.edit": "Edit notes",
@@ -1106,7 +1111,7 @@
   "homeworkSent.sent": "Sent ({n})",
   "homeworkSent.everyoneSent": "Everyone has sent their homework.",
   "homeworkSent.noListeners": "This course has no listeners yet.",
-  "homeworkSent.remindAll": "Remind all who didn't send ({n})",
+  "homeworkSent.remindAll": "Remind",
   "homeworkSent.sending": "Sending…",
   "homeworkSent.confirmTitle_one": "Send a reminder to {count} listener?",
   "homeworkSent.confirmTitle_few": "Send a reminder to {count} listeners?",
@@ -1180,5 +1185,7 @@
   "db.comment_not_found": "This comment no longer exists.",
   "db.comment_post_not_found": "This post no longer exists.",
   "notifications.switch.comments": "Comments and likes",
-  "db.comment_like_own": "You can't like your own comment."
+  "db.comment_like_own": "You can't like your own comment.",
+  "db.meeting_delete_role": "Only the course's owner or the teacher can delete a meeting.",
+  "db.meeting_delete_has_homework": "Listeners have sent homework for this meeting, so it can't be deleted."
 }

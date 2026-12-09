@@ -47,10 +47,12 @@ const notes = [mNote];
 const X = meeting({ id: 'X', startsAt: at(-5), status: 'canceled' });
 const members = [member('A', 'S1')];
 const inMeeting = (id: string) => within(screen.getByTestId(`meeting-${id}`));
+// ARU-265: without the owner's / teacher's ⋯ (Delete meeting), tested in aru265-delete-meeting.test.tsx.
 const labels = (id: string) =>
   inMeeting(id)
     .queryAllByRole(/button|link/)
-    .map((b) => b.props.accessibilityLabel);
+    .map((b) => b.props.accessibilityLabel)
+    .filter((l: string) => !l?.startsWith('More actions for the meeting'));
 
 beforeEach(() => {
   jest.clearAllMocks();

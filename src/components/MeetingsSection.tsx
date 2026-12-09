@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ComponentProps, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
-import { ActionMenu, MoreButton } from '@/components/ContentMenu';
+import { ActionMenu, type MenuAction, MoreButton } from '@/components/ContentMenu';
 
 import { Button, Card, ErrorText, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
@@ -129,6 +129,7 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     setMeetingStatus,
     setMeetingHomeworkChecked,
     setAttendance,
+    deleteMeeting,
   } = useStore();
   const { busy, error, run } = useAction();
   const { t } = useI18n();
@@ -137,6 +138,10 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
   // saved answer, AC 5), the meeting whose answer is saving (both icons disabled, AC 6), and the history ⋯ sheet.
   const [pendingAnswer, setPendingAnswer] = useState<{ meetingId: string; attended: boolean }>();
   const [answerMenu, setAnswerMenu] = useState<Meeting>();
+  // ARU-265: the owner's / teacher's ⋯ sheet (Delete meeting) and the meeting being deleted (its ⋯ turns into a
+  // spinner, AC 6).
+  const [manageMenu, setManageMenu] = useState<Meeting>();
+  const [deleting, setDeleting] = useState<string>();
   const now = useNow();
 
   if (!canSeeMeetings(currentUser, course, courseMembers)) return null;
@@ -243,6 +248,63 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     />
   );
 
+  // ARU-265 AC 3–7: delete a meeting added by mistake. Sent homework blocks it (AC 5): the loaded "sent n of m" count
+  // catches most cases before asking; the database refuses the rest with the same text.
+  function removeMeeting(meeting: Meeting) {
+    if (deleting) return;
+    run(async () => {
+      const a = assignments.find((x) => x.meetingId === meeting.id);
+      const sentCount = a ? assignmentSentCounts[a.id] : undefined;
+      if (sentCount && sentCount.sent > 0) throw new Error(t('db.meeting_delete_has_homework'));
+      const values = { when: formatDateTime(meeting.startsAt) };
+      const confirmed = await confirmAction(
+        t('meetings.confirmDeleteTitle', values),
+        t('meetings.confirmDeleteMessage'),
+        t('meetings.deleteButton'),
+        { destructive: true },
+      );
+      if (!confirmed) return;
+      setDeleting(meeting.id);
+      try {
+        await deleteMeeting(meeting.id);
+      } finally {
+        setDeleting(undefined);
+      }
+    });
+  }
+
+  // ARU-265 AC 2: the owner's / teacher's ⋯ sheet: the date as its header, the ARU-235 answers first when this person
+  // also answers attendance on a history tile, then Delete meeting (warning colour), Cancel.
+  const manageAnswer = manageMenu ? savedAnswer(manageMenu.id) : null;
+  const manageAnswers =
+    manageMenu && canMarkAttendance(currentUser, course, courseMembers, manageMenu, now) && history.some((h) => h.id === manageMenu.id)
+      ? [
+          { key: 'attend-yes', label: t('meetings.attendYes'), checked: manageAnswer === true, onPress: () => answer(manageMenu, true) },
+          {
+            key: 'attend-no',
+            label: t('meetings.attendNo'),
+            destructive: true,
+            checked: manageAnswer === false,
+            onPress: () => answer(manageMenu, false),
+          },
+        ]
+      : [];
+  const manageMenuSheet = (
+    <ActionMenu
+      visible={!!manageMenu}
+      title={manageMenu ? formatDateTime(manageMenu.startsAt) : undefined}
+      onClose={() => setManageMenu(undefined)}
+      actions={
+        manageMenu
+          ? ([
+              ...manageAnswers,
+              { key: 'delete-meeting', label: t('meetings.deleteMeeting'), destructive: true, onPress: () => removeMeeting(manageMenu) },
+            ] as MenuAction[])
+          : []
+      }
+    />
+  );
+
   if (part === 'history') {
     if (history.length === 0) return null;
     return (
@@ -255,6 +317,7 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
           <ErrorText error={error} />
         </Card>
         {answerMenuSheet}
+        {manageMenuSheet}
       </View>
     );
   }
@@ -262,6 +325,7 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
   return (
     <Card style={{ gap: 12 }}>
       {answerMenuSheet}
+      {manageMenuSheet}
       <Text style={styles.label}>{t('meetings.heading', { n: current.length })}</Text>
       {current.length === 0 ? (
         <Text style={styles.muted}>{t(history.length > 0 ? 'meetings.noCurrent' : 'meetings.noneYet')}</Text>
@@ -338,8 +402,22 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
     const answerBorder = listener && m.status !== 'canceled' && myAnswer !== null ? (myAnswer ? colors.success : colors.dangerBorder) : null;
     // AC 1 / AC 2: the question and ✓ / ✕ on current meetings once started; AC 7: a ⋯ on the date row in history.
     const asksAnswer = canMark && group !== 'history';
+    // ARU-265 AC 1: the owner and the teacher get a ⋯ on every tile (Delete meeting); it also holds the attendance
+    // answers when they would have had the ARU-235 ⋯ (AC 2), so a tile never shows two. A spinner while deleting.
+    const manageMenuButton = !canManage ? null : deleting === m.id ? (
+      <View style={tile.spinner} testID={`meeting-deleting-${m.id}`}>
+        <ActivityIndicator size="small" color={colors.muted} accessibilityLabel={t('common.saving')} />
+      </View>
+    ) : (
+      <MoreButton
+        testID={`meeting-menu-${m.id}`}
+        accessibilityLabel={t('meetings.moreActionsLabel', { when: formatDateTime(m.startsAt) })}
+        disabled={busy || !!deleting}
+        onPress={() => setManageMenu(m)}
+      />
+    );
     const answerMenuButton =
-      canMark && group === 'history' ? (
+      canManage ? null : canMark && group === 'history' ? (
         <MoreButton
           testID={`attend-menu-${m.id}`}
           accessibilityLabel={t('meetings.attendMenuLabel', { when: formatDateTime(m.startsAt) })}
@@ -585,8 +663,17 @@ export function MeetingsSection({ course, part = 'current' }: { course: Course; 
             testID={`meeting-date-${m.id}`}>
             {when}
           </Text>
-          {linkPill}
-          {answerMenuButton}
+          {manageMenuButton ? (
+            <View style={tile.dateRight}>
+              {linkPill}
+              {manageMenuButton}
+            </View>
+          ) : (
+            <>
+              {linkPill}
+              {answerMenuButton}
+            </>
+          )}
         </View>
         {m.rescheduledAt ? (
           <Text style={tile.rescheduled} testID={`rescheduled-${m.id}`}>
@@ -724,6 +811,10 @@ const tile = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   blockText: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 2 },
+  // ARU-265 AC 6: the spinner takes the ⋯ button's place (same 44 pt touch area).
+  spinner: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  // ARU-265 AC 1: the link pill and the ⋯ together at the right end of the date row.
+  dateRight: { flexDirection: 'row', alignItems: 'center', columnGap: 4, marginLeft: 'auto' },
   // ARU-234 AC 5 / AC 6: the date on the left, the link pill on the right; the pill wraps under the date when needed.
   dateRow: {
     flexDirection: 'row',
