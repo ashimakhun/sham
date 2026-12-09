@@ -206,7 +206,7 @@ describe('AC 5: the Homework sent screen', () => {
   it('the owner reminds: both missing listeners are counted, the checker included', async () => {
     await showScreen('M');
     const button = await screen.findByTestId('homework-sent-remind');
-    expect(within(button).getByText("Remind all who didn't send (2)")).toBeTruthy();
+    expect(within(button).getByText('Remind')).toBeTruthy(); // ARU-267: the count is in the confirmation
     await fireEvent.press(button);
     expect(mockConfirm).toHaveBeenCalledWith('Send a reminder to 2 listeners?', expect.any(String), expect.any(String));
     expect(calls('remind_missing_homework')).toBe(1);
@@ -218,7 +218,7 @@ describe('AC 5: the Homework sent screen', () => {
     expect(within(missing).getByText("Didn't send (2)")).toBeTruthy();
     expect(within(missing).getByText('Mentor Mo')).toBeTruthy();
     const button = screen.getByTestId('homework-sent-remind');
-    expect(within(button).getByText("Remind all who didn't send (1)")).toBeTruthy();
+    expect(within(button).getByText('Remind')).toBeTruthy(); // ARU-267: the count is in the confirmation
     await fireEvent.press(button);
     expect(mockConfirm).toHaveBeenCalledWith('Send a reminder to 1 listener?', expect.any(String), expect.any(String));
     expect(mockRpc).toHaveBeenCalledWith('remind_missing_homework', { assignment: 'a-C' });
@@ -237,7 +237,10 @@ describe('AC 5: the Homework sent screen', () => {
   it('for the owner the same list still offers the button (the checker can be reminded)', async () => {
     db.list = [row('S1', 'Student Sam', true), row('M2', 'Mentor Mo', false), row('N', 'Mentor Nina', true)];
     await showScreen('M');
-    expect(within(await screen.findByTestId('homework-sent-remind')).getByText("Remind all who didn't send (1)")).toBeTruthy();
+    const button = await screen.findByTestId('homework-sent-remind');
+    expect(within(button).getByText('Remind')).toBeTruthy();
+    await fireEvent.press(button); // ARU-267: the count moved from the button to the confirmation
+    expect(mockConfirm).toHaveBeenCalledWith('Send a reminder to 1 listener?', expect.any(String), expect.any(String));
   });
 
   it('a checker removed while the screen is open: the server refuses with the new text, shown on the screen', async () => {

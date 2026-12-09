@@ -1101,7 +1101,7 @@
   "homeworkSent.sent": "Homework sent screen · heading of the second list; {n} listeners who sent the homework",
   "homeworkSent.everyoneSent": "Homework sent screen · under Didn't send when nobody is missing",
   "homeworkSent.noListeners": "Homework sent screen · when the course has no listeners",
-  "homeworkSent.remindAll": "Homework sent screen · the reminder button under the Didn't send list; {n} listeners who haven't sent",
+  "homeworkSent.remindAll": "Homework sent screen · the reminder button under the Didn't send list (short, fits on one line)",
   "homeworkSent.sending": "Homework sent screen · the reminder button while the reminder is being sent",
   "homeworkSent.confirmTitle_one": "Homework sent screen · title of the confirmation before sending a reminder (1, 21, 31…)",
   "homeworkSent.confirmTitle_few": "Homework sent screen · title of the confirmation before sending a reminder (2–4, 22–24…; Russian only)",

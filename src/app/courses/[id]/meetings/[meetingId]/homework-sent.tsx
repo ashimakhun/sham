@@ -194,7 +194,7 @@ export default function HomeworkSentScreen() {
                   remindable > 0 ? (
                     <Button
                       testID="homework-sent-remind"
-                      title={sending ? t('homeworkSent.sending') : t('homeworkSent.remindAll', { n: remindable })}
+                      title={sending ? t('homeworkSent.sending') : t('homeworkSent.remindAll')}
                       disabled={sending || loading}
                       onPress={() => remind(remindable)}
                     />

@@ -1,5 +1,5 @@
 // ARU-193: the "Homework sent: x of y" line opens a Homework sent screen for the teacher, the owner and non-listener
-// mentors: who didn't send and who did, one "Remind all who didn't send" button, at most once every 24 hours.
+// mentors: who didn't send and who did, one "Remind" button (ARU-267: before, "Remind all who didn't send (n)"), at most once every 24 hours.
 // The screen talks to a fake Supabase rpc(); the store is the usual fake.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
@@ -108,7 +108,7 @@ const showScreen = async (who: string, meetingId = 'C', over: Record<string, unk
 };
 const names = (testID: string) =>
   within(screen.getByTestId(testID))
-    .getAllByText(/^[A-Z][a-z]+( Whose.*)?$/)
+    .getAllByText(/^(?!Remind$)[A-Z][a-z]+( Whose.*)?$/) // ARU-267: the button now reads just "Remind"
     .map((n) => String(n.props.children));
 
 beforeEach(() => {
@@ -237,10 +237,10 @@ describe('AC 4: empty states', () => {
 });
 
 describe('AC 5: remind everyone who didn\'t send', () => {
-  it('the button shows the number, asks to confirm with it, sends, reloads and shows when it was sent', async () => {
+  it('the button reads "Remind" (ARU-267), asks to confirm with the number, sends, reloads and shows when it was sent', async () => {
     await showScreen('M'); // ARU-224: the owner (before: N, a mentor outside the course)
     const button = await screen.findByTestId('homework-sent-remind');
-    expect(within(button).getByText("Remind all who didn't send (3)")).toBeTruthy();
+    expect(within(button).getByText('Remind')).toBeTruthy();
     // The server records the reminder; the reload after sending then finds it.
     mockRpc.mockImplementation(async (fn) => {
       if (fn === 'remind_missing_homework') {
@@ -319,8 +319,10 @@ describe('AC 6: once a day', () => {
     db.list = LIST.map((r) => (r.user_id === 'u2' ? { ...r, sent: true } : r));
     await showScreen('M');
     const button = await screen.findByTestId('homework-sent-remind');
-    expect(within(button).getByText("Remind all who didn't send (2)")).toBeTruthy();
+    expect(within(button).getByText('Remind')).toBeTruthy(); // ARU-267: the number is in the confirmation now
     expect(screen.queryByTestId('homework-sent-reminder')).toBeNull();
+    await fireEvent.press(button);
+    expect(mockConfirm).toHaveBeenCalledWith('Send a reminder to 2 listeners?', expect.any(String), 'Send reminder');
   });
 
   // 14:05 on 27 Nov 2026 in Almaty (UTC+5) is 09:05 UTC.
@@ -474,7 +476,7 @@ describe('Russian texts', () => {
     expect(translate('ru', 'homeworkSent.title')).toBe('Кто отправил задание');
     expect(translate('ru', 'homeworkSent.didntSend', { n: 3 })).toBe('Не отправили (3)');
     expect(translate('ru', 'homeworkSent.sent', { n: 5 })).toBe('Отправили (5)');
-    expect(translate('ru', 'homeworkSent.remindAll', { n: 3 })).toBe('Напомнить всем, кто не отправил (3)');
+    expect(translate('ru', 'homeworkSent.remindAll')).toBe('Напомнить') // ARU-267;
     expect(translate('ru', 'homeworkSent.confirmTitle', { count: 1 })).toBe('Отправить напоминание 1 слушателю?');
     expect(translate('ru', 'homeworkSent.confirmTitle', { count: 3 })).toBe('Отправить напоминание 3 слушателям?');
     expect(translate('ru', 'homeworkSent.everyoneSent')).toBe('Все отправили домашнее задание.');

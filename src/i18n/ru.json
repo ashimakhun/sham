@@ -1101,7 +1101,7 @@
   "homeworkSent.sent": "Отправили ({n})",
   "homeworkSent.everyoneSent": "Все отправили домашнее задание.",
   "homeworkSent.noListeners": "В этом курсе пока нет слушателей.",
-  "homeworkSent.remindAll": "Напомнить всем, кто не отправил ({n})",
+  "homeworkSent.remindAll": "Напомнить",
   "homeworkSent.sending": "Отправка…",
   "homeworkSent.confirmTitle_one": "Отправить напоминание {count} слушателю?",
   "homeworkSent.confirmTitle_few": "Отправить напоминание {count} слушателям?",
