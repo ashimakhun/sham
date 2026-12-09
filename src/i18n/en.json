@@ -1105,7 +1105,7 @@
   "homeworkSent.sent": "Sent ({n})",
   "homeworkSent.everyoneSent": "Everyone has sent their homework.",
   "homeworkSent.noListeners": "This course has no listeners yet.",
-  "homeworkSent.remindAll": "Remind all who didn't send ({n})",
+  "homeworkSent.remindAll": "Remind",
   "homeworkSent.sending": "Sending…",
   "homeworkSent.confirmTitle_one": "Send a reminder to {count} listener?",
   "homeworkSent.confirmTitle_few": "Send a reminder to {count} listeners?",
