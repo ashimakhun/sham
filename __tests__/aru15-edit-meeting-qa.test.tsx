@@ -24,6 +24,11 @@ const { DateTimePickerAndroid } = jest.requireMock('@react-native-community/date
 const originalOS = Platform.OS;
 const setOS = (os: typeof Platform.OS) => Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
 
+// Pin the clock at local midday so "two hours ago" and "one hour earlier than that" stay on the same day.
+// Unpinned, the "earlier time today" test failed when it ran between 02:00 and 03:00 (ARU-261).
+jest.useFakeTimers({ now: new Date(2026, 5, 15, 12, 0), advanceTimers: true });
+afterAll(() => jest.useRealTimers());
+
 // A past, unmarked meeting at a whole minute, as the app schedules them (two hours ago, rounded to the minute).
 const start = new Date(Date.now() - 2 * 3600_000);
 start.setSeconds(0, 0);
