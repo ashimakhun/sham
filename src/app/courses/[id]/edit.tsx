@@ -7,6 +7,7 @@ import { Text } from '@/components/AppText';
 
 import { EditCourseDisciplineSection } from '@/components/Disciplines';
 import { EditCourseDescriptionSection } from '@/components/EditCourseDescription';
+import { EditCourseTitleSection } from '@/components/EditCourseTitle';
 import { KeyboardForm } from '@/components/KeyboardForm';
 import { Card, EmptyState, styles } from '@/components/ui';
 import { useI18n } from '@/i18n/context';
@@ -18,7 +19,8 @@ import { colors } from '@/lib/theme';
 const TAP_GUARD_MS = 800;
 
 /**
- * ARU-103: Edit course, opened as a modal from the pencil in the course name card. A Description section (ARU-182) and
+ * ARU-103: Edit course, opened as a modal from the pencil in the course name card. A Name section (ARU-260), a
+ * Description section (ARU-182) and
  * a Discipline section (both: teacher on any course, a mentor on a course they own) and an Owner section whose
  * "Change owner" row opens the existing picker. ARU-182 AC 9: a KeyboardForm, so the keyboard never covers the
  * description field or its Save button and can be dismissed.
@@ -55,6 +57,8 @@ export default function EditCourseScreen() {
 
   return (
     <KeyboardForm contentContainerStyle={styles.content}>
+      {/* ARU-260: the Name section comes first. */}
+      <EditCourseTitleSection key={`title-${course.id}`} course={course} />
       <EditCourseDescriptionSection key={course.id} course={course} />
       <EditCourseDisciplineSection course={course} />
       <Card style={{ gap: 8 }}>
